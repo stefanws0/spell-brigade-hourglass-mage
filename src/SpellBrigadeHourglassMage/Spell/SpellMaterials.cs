@@ -25,6 +25,13 @@ internal static class SpellMaterials
     /// SawBlade_default_b + emission map SawBlade_em). The cog bolt uses it with <see cref="Shapes.GearUv"/>.</summary>
     public const string SawbladeName = "SawBlade_mesh_Default";
 
+    /// <summary>The Sawblade's animated energy core (MagicCone: V-gradient mask x noise scrolling along V, between _Color2
+    /// (1, 0.81, 0) and _Color1 (2, 1.1, 0), HDR emission (4.9, 3.3, 0)), drawn on its VfxSwirl mesh.</summary>
+    public const string CoreName = "SawBlade_Core_Default";
+
+    /// <summary>The Sawblade's energy swirl round its rim (MagicCone, Tx_Mask_28 / Tx_Noise_36), on its VfxSwirlRim mesh.</summary>
+    public const string RimSwirlName = "Sawblade_Swirl_Default";
+
     /// <summary>Bell's radial progress ring texture (white ring, soft edges), the game's own "timer" ring.</summary>
     public const string ProgressRingTexture = "ProgressCircle";
 
@@ -78,6 +85,39 @@ internal static class SpellMaterials
         m.hideFlags = HideFlags.HideAndDontSave;
         Log(name, SawbladeName);
         return m;
+    }
+
+    /// <summary>
+    /// A clone of one of the Sawblade's energy materials (<see cref="CoreName"/>, <see cref="RimSwirlName"/>), or a
+    /// see-through yellow fallback while it isn't in memory. <see cref="SetEnergy"/> tints it.
+    /// </summary>
+    public static Material? Energy(string name, string source, int queue, out bool fromGame)
+    {
+        var src = Find(source);
+        fromGame = src != null;
+        if (src == null) return Fx.TexturedMaterial("HourglassMage_" + name, null, new Color(1f, 0.85f, 0.2f, 0.55f), queue);
+        var m = new Material(src) { name = "HourglassMage_" + name };
+        m.hideFlags = HideFlags.HideAndDontSave;
+        m.renderQueue = queue;
+        Log(name, source);
+        return m;
+    }
+
+    /// <summary>
+    /// Tints an energy clone: the two MagicCone colours (_Color1 bright, _Color2 base), its emission scaled by
+    /// <paramref name="bright"/>, and the fade. On the fallback material only the colour and alpha apply.
+    /// </summary>
+    public static void SetEnergy(Material? m, Color c1, Color c2, float bright, float fade)
+    {
+        if (m == null) return;
+        fade = Mathf.Clamp01(fade);
+        if (m.HasProperty("_Color1")) m.SetColor("_Color1", new Color(c1.r * bright, c1.g * bright, c1.b * bright, 0f));
+        if (m.HasProperty("_Color2")) m.SetColor("_Color2", new Color(c2.r * bright, c2.g * bright, c2.b * bright, 0f));
+        if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", new Color(c1.r * 2.4f * bright, c1.g * 2.4f * bright, c1.b * 2.4f * bright, 1f));
+        if (m.HasProperty("_alpha")) m.SetFloat("_alpha", fade);
+        var baseCol = new Color(c2.r, c2.g, c2.b, (m.HasProperty("_Color1") ? 1f : 0.55f) * fade);
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", baseCol);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", baseCol);
     }
 
     private static readonly Dictionary<string, Texture2D?> Textures = new();
@@ -147,6 +187,6 @@ internal static class SpellMaterials
 
     private static void Log(string what, string from)
     {
-        if (_logged++ < 6) ModLog.Info($"Borrowed Time: {what} drawn with the game's '{from}' ({(from == GlowName ? "MagicGlow" : from == HaloName ? "UniversalUnlit additive" : from == SawbladeName ? "PlantSpell, painted" : "fallback")}).");
+        if (_logged++ < 6) ModLog.Info($"Borrowed Time: {what} drawn with the game's '{from}' ({(from == GlowName ? "MagicGlow" : from == HaloName ? "UniversalUnlit additive" : from == SawbladeName ? "PlantSpell, painted" : from == CoreName || from == RimSwirlName ? "MagicCone energy" : "fallback")}).");
     }
 }
