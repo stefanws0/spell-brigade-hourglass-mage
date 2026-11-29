@@ -33,6 +33,8 @@ internal static class ProjectileLook
         public readonly List<Behaviour> Effects = new();
         public bool Ours;
         public float Spin;
+        public float Born;
+        public TrailRenderer? Trail;
     }
 
     private static readonly Dictionary<IntPtr, Look> Looks = new();
@@ -75,6 +77,12 @@ internal static class ProjectileLook
             if (!ours && look == null) return;
             look ??= Create(__result.gameObject, __result.Pointer);
             look.Ours = ours;
+            if (ours)
+            {
+                look.Born = Time.time; // launch squash
+                look.Trail?.Clear();
+            }
+
             if (ours) Hide(look);
             else Restore(look);
         }
@@ -110,7 +118,22 @@ internal static class ProjectileLook
         float size = SpellConfig.BoltSize.Value;
         float lossy = Mathf.Max(0.0001f, projectile.transform.lossyScale.x);
         holder.transform.localScale = Vector3.one * (size / 2f / lossy);
-        look.Body = Part(holder.transform, "Body", Body(), 1f, 0f);
+        // the vanilla stack (like the Sawblade): the solid painted cog (Stefan's Meshy cog, or the code gear), the
+        // Sawblade's energy core in its hole and between its spokes, a faint rim swirl as a rotational smear, sparks
+        var meshy = FrameMeshes.Get(FrameMeshes.CogName);
+        look.Body = Part(holder.transform, "Body", meshy != null ? FrameMeshes.Material(FrameMeshes.CogName) : Body(), 1f, 0f, meshy);
+        float hole = meshy != null ? FrameMeshes.CogHole : 0.3f;
+        var field = MeshBuild.New("HourglassMage_CogField");
+        MeshBuild.Swirl(field, Solids.Swirl(0f, hole, 1f, 0f, 32, 3));
+        var fm = Field.Create("CogField", 3001);
+        Field.Set(fm, (1f, 0.82f, 0.30f), 1.2f, 1f);
+        MeshBuild.Part(holder.transform, "Field", field, fm, Vector3.zero);
+        var smear = MeshBuild.New("HourglassMage_CogSmear");
+        MeshBuild.Swirl(smear, Solids.Swirl(0.92f, 1.2f, 1f, 0f, 48, 2));
+        var sm = SpellMaterials.Energy("CogSmear", SpellMaterials.RimSwirlName, 3002, out _);
+        SpellMaterials.SetEnergy(sm, new Color(2f, 1.6f, 0.6f, 1f), new Color(1f, 0.85f, 0.4f, 1f), 1f, 0.33f);
+        MeshBuild.Part(holder.transform, "Smear", smear, sm, Vector3.zero);
+        look.Trail = SandTrail(projectile.transform);
         look.Gear = holder.transform;
         Looks[key] = look;
         if (_logged++ < 3)
@@ -124,13 +147,13 @@ internal static class ProjectileLook
         return look;
     }
 
-    private static MeshRenderer Part(Transform holder, string name, Material? mat, float scale, float z)
+    private static MeshRenderer Part(Transform holder, string name, Material? mat, float scale, float z, Mesh? mesh = null)
     {
         var go = new GameObject(name);
         go.transform.SetParent(holder, false);
         go.transform.localScale = new Vector3(scale, scale, 1f);
         go.transform.localPosition = new Vector3(0f, 0f, z);
-        go.AddComponent<MeshFilter>().sharedMesh = GearMesh();
+        go.AddComponent<MeshFilter>().sharedMesh = mesh ?? GearMesh();
         var mr = go.AddComponent<MeshRenderer>();
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
@@ -141,7 +164,7 @@ internal static class ProjectileLook
     private static void Hide(Look look)
     {
         // the painted material may only have loaded after this bolt was made
-        var body = Body();
+        var body = FrameMeshes.Get(FrameMeshes.CogName) != null ? FrameMeshes.Material(FrameMeshes.CogName) : Body();
         if (look.Body != null && body != null && look.Body.sharedMaterial != body) look.Body.sharedMaterial = body;
         foreach (var r in look.Renderers)
             if (r != null && r.enabled)
@@ -182,8 +205,10 @@ internal static class ProjectileLook
 
             if (!look.Ours || !look.Projectile.activeInHierarchy) continue;
             Hide(look);
-            look.Spin = (look.Spin + 720f * dt) % 360f;
+            look.Spin = (look.Spin + WatchMath.CogSpin * dt) % 360f;
             look.Gear.rotation = Quaternion.Euler(0f, look.Spin, 0f) * Quaternion.Euler(90f, 0f, 0f);
+            float lossy = Mathf.Max(0.0001f, look.Projectile.transform.lossyScale.x);
+            look.Gear.localScale = Vector3.one * (SpellConfig.BoltSize.Value / 2f / lossy * WatchMath.Squash(Time.time - look.Born));
         }
 
         if (dead != null)
@@ -209,6 +234,31 @@ internal static class ProjectileLook
 
         return _body;
     }
+
+    /// <summary>A thin sand-coloured trail, 0.25 s long (the game's Trail6 texture when it's in memory).</summary>
+    private static TrailRenderer? SandTrail(Transform projectile)
+    {
+        try
+        {
+            var go = new GameObject("HourglassMage_SandTrail");
+            go.transform.SetParent(projectile, false);
+            var tr = go.AddComponent<TrailRenderer>();
+            tr.time = 0.25f;
+            tr.widthMultiplier = 0.12f;
+            tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            tr.receiveShadows = false;
+            _trailMat ??= Fx.TexturedMaterial("HourglassMage_SandTrail", SpellMaterials.GameTexture("Trail6"), new Color(0.88f, 0.70f, 0.42f, 0.7f), 3000);
+            if (_trailMat != null) tr.sharedMaterial = _trailMat;
+            return tr;
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("bt-trail", $"Borrowed Time: no sand trail on the bolt ({ex.Message}).");
+            return null;
+        }
+    }
+
+    private static Material? _trailMat;
 
     private static Mesh GearMesh()
     {

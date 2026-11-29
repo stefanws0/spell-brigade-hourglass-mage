@@ -164,6 +164,9 @@ internal static class SpellMaterials
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
     }
 
+    /// <summary>A game material by name (null while it isn't in memory).</summary>
+    public static Material? FindByName(string name) => Find(name);
+
     private static Material? Find(string name)
     {
         if (Found.TryGetValue(name, out var m) && m != null && !m.WasCollected) return m;

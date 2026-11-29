@@ -75,13 +75,17 @@ public static class Solids
     }
 
     /// <summary>A flat-shaded ring (rim) from <paramref name="inner"/> to <paramref name="outer"/>.</summary>
-    public static Mesh Tube(float outer, float inner, float thickness, int segments)
+    public static Mesh Tube(float outer, float inner, float thickness, int segments) => TubeArc(outer, inner, thickness, 0f, 1f, segments);
+
+    /// <summary>Part of a ring: <paramref name="fraction"/> of a turn from <paramref name="start"/> (turns after 12, clockwise), closed with end caps.</summary>
+    public static Mesh TubeArc(float outer, float inner, float thickness, float start, float fraction, int segmentsPerCircle)
     {
+        int segments = Math.Max(1, (int)Math.Round(segmentsPerCircle * fraction));
         var m = new Mesh();
         float h = thickness / 2f;
         for (int i = 0; i < segments; i++)
         {
-            double a0 = 2 * Math.PI * i / segments, a1 = 2 * Math.PI * (i + 1) / segments, am = (a0 + a1) / 2;
+            double a0 = 2 * Math.PI * (start + fraction * i / segments), a1 = 2 * Math.PI * (start + fraction * (i + 1) / segments), am = (a0 + a1) / 2;
             float s0 = (float)Math.Sin(a0), c0 = (float)Math.Cos(a0), s1 = (float)Math.Sin(a1), c1 = (float)Math.Cos(a1);
             float sm = (float)Math.Sin(am), cm = (float)Math.Cos(am);
             (float, float, float) O(float s, float c, float z) => (s * outer, c * outer, z);
@@ -90,6 +94,18 @@ public static class Solids
             m.Quad(I(s0, c0, h), O(s0, c0, h), O(s1, c1, h), I(s1, c1, h), (0, 0, 1));
             m.Quad(O(s0, c0, -h), O(s1, c1, -h), O(s1, c1, h), O(s0, c0, h), (sm, cm, 0));
             m.Quad(I(s0, c0, -h), I(s1, c1, -h), I(s1, c1, h), I(s0, c0, h), (-sm, -cm, 0));
+        }
+
+        if (fraction < 0.999f)
+        {
+            foreach (var (turn, sign) in new[] { (start, -1f), (start + fraction, 1f) })
+            {
+                double a = 2 * Math.PI * turn;
+                float sa = (float)Math.Sin(a), ca = (float)Math.Cos(a);
+                // the cap's normal is along the clockwise tangent (cos a, -sin a), outwards at the end, backwards at the start
+                var n = (ca * sign, -sa * sign, 0f);
+                m.Quad((sa * inner, ca * inner, -h), (sa * outer, ca * outer, -h), (sa * outer, ca * outer, h), (sa * inner, ca * inner, h), n);
+            }
         }
 
         return m;
@@ -130,7 +146,7 @@ public static class Solids
     /// <paramref name="fraction"/> of the circle starting <paramref name="start"/> of a turn after 12, clockwise as seen
     /// from -Z. Returns xy, uv and triangles (front facing -Z).
     /// </summary>
-    public static (float[] Xy, float[] Uv, int[] Tris) Swirl(float inner, float outer, float fraction, float start, int segmentsPerCircle, int rings = 4)
+    public static (float[] Xy, float[] Uv, int[] Tris) Swirl(float inner, float outer, float fraction, float start, int segmentsPerCircle, int rings = 4, float uOffset = 0f)
     {
         fraction = Math.Clamp(fraction, 0f, 1f);
         int segs = (int)Math.Round(fraction * segmentsPerCircle);
@@ -149,7 +165,7 @@ public static class Solids
                 double a = 2 * Math.PI * turn;
                 xy.Add((float)Math.Sin(a) * r);
                 xy.Add((float)Math.Cos(a) * r);
-                uv.Add(turn);
+                uv.Add(turn + uOffset);
                 uv.Add(v);
             }
         }

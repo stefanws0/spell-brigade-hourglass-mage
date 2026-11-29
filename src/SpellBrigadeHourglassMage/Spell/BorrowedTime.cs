@@ -42,7 +42,8 @@ public class BorrowedTimeRunner : MonoBehaviour
         Run("bt-horatios", Horatios.Tick, real);
         Run("bt-ui", () => SpellUi.Tick(real), real);
         Run("bt-clocks", () => ClockSystem.Tick(now), real);
-        Run("bt-dying", () => OverheadClock.TickDying(now), real);
+        Run("bt-dying", () => PocketWatch.TickDying(now), real);
+        Run("bt-impact", () => ImpactFx.Tick(now), real);
         Run("bt-bursts", () => BurstFx.Tick(now), real);
         Run("bt-gears", () => ProjectileLook.Tick(Time.deltaTime), real);
     }

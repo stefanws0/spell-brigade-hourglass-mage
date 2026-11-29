@@ -14,7 +14,7 @@ using UObject = UnityEngine.Object;
 /// </summary>
 internal static class BurstFx
 {
-    private const float Life = 0.55f;
+    private const float Life = WatchMath.RingTime; // one ring, 20 % -> 110 % of the splash radius in 0.35 s
 
     private sealed class Burst
     {
@@ -58,7 +58,7 @@ internal static class BurstFx
             main.startSpeed = new ParticleSystem.MinMaxCurve(strong ? 3.2f : 1.6f);
             b.Sand.transform.localPosition = new Vector3(0f, 0.6f, 0f);
             if (!b.Sand.isPlaying) b.Sand.Play();
-            b.Sand.Emit(strong ? 36 : 12);
+            b.Sand.Emit(strong ? 18 : 8);
             Update(b, Time.time);
         }
         catch (Exception ex)
@@ -91,10 +91,10 @@ internal static class BurstFx
         }
 
         float k = SpellConfig.Intensity.Value * (b.Strong ? 1f : 0.5f);
-        float grow = 1f - (1f - t) * (1f - t) * (1f - t); // ease out
-        float d = 2f * b.Radius * (0.15f + 0.85f * grow);
+        var (rr, ra) = WatchMath.Ring(t * Life);
+        float d = 2f * b.Radius * rr;
         b.Ring.localScale = new Vector3(d, d, 1f);
-        float ringA = (1f - t) * k;
+        float ringA = ra * k;
         float flashT = Mathf.Clamp01(t / 0.35f);
         float fd = b.Radius * (0.6f + 0.6f * flashT);
         b.Flash.localScale = new Vector3(fd, fd, 1f);
@@ -127,7 +127,7 @@ internal static class BurstFx
         var b = new Burst { Root = new GameObject("Burst") };
         b.Root.transform.SetParent(_holder.transform, false);
         bool glow = GameVfx.Available;
-        var ringTex = (Texture?)GameVfx.Texture("MagicCircleEdge") ?? TextureFiles.Texture("DialTicks.png");
+        var ringTex = (Texture?)GameVfx.Texture("ps_circle_soft_outline") ?? GameVfx.Texture("ps_circle_soft") ?? TextureFiles.Texture("DialTicks.png");
         var flashTex = (Texture?)GameVfx.Texture("ps_circle_soft") ?? TextureFiles.Texture("Grain.png");
         b.RingMat = glow ? GameVfx.Glow("BT_BurstRing", ringTex, Col(P.RimTint), Col(P.RimGlow), 3105, edge: true) : null;
         b.RingMat ??= Fx.TexturedMaterial("HourglassMage_BT_BurstRing", ringTex as Texture2D, Color.white, 3105);

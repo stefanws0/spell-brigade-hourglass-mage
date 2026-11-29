@@ -1,0 +1,54 @@
+namespace SpellBrigadeHourglassMage.Spell;
+
+using SpellBrigadeHourglassMage.Game;
+using UnityEngine;
+
+/// <summary>
+/// The magic inside a frame (the watch face, the cog's hole), copying how vanilla does it:
+///  * Swirl: the Sawblade's energy core, SawBlade_Core_Default ("Shader Graphs/MagicCone": a V-gradient mask times a
+///    noise scrolling along V at _Speed -1.5, between _Color2 and the HDR _Color1, emission (4.9, 3.3, 0)), on a flat
+///    swirl mesh laid out like the Sawblade's VfxSwirl (u round, v outer → inner). The swirl turns by moving u.
+///  * Dice: the Dice's own material ("Shader Graphs/Dice": an opaque painted surface whose emission map glows with the
+///    HDR _Emission_Color (3.48, 2.44, 0), plus a fresnel noise), with a white emission map: a solid glowing face.
+/// Both are clones of the game's materials found in memory; a see-through yellow stands in until they load.
+/// </summary>
+internal static class Field
+{
+    public const string DiceName = "Dice_Default";
+
+    public static Material? Create(string name, int queue)
+    {
+        if (SpellConfig.FieldStyle.Value == FieldStyleMode.Dice)
+        {
+            var dice = SpellMaterials.FindByName(DiceName);
+            if (dice != null)
+            {
+                var m = new Material(dice) { name = "HourglassMage_" + name };
+                m.hideFlags = HideFlags.HideAndDontSave;
+                if (m.HasProperty("_Color_Texture")) m.SetTexture("_Color_Texture", Texture2D.blackTexture);
+                if (m.HasProperty("_Emission_texture")) m.SetTexture("_Emission_texture", Texture2D.whiteTexture);
+                m.renderQueue = queue;
+                return m;
+            }
+        }
+
+        return SpellMaterials.Energy(name, SpellMaterials.CoreName, queue, out _);
+    }
+
+    /// <summary>Colour and brightness (1 = normal) of a field made by <see cref="Create"/>.</summary>
+    public static void Set(Material? m, (float R, float G, float B) c, float bright, float fade)
+    {
+        if (m == null) return;
+        if (m.HasProperty("_Emission_Color"))
+        {
+            // Dice: HDR emission like the pips (3.48, 2.44, 0) at full gold
+            float k = 3.4f * bright * fade;
+            m.SetColor("_Emission_Color", new Color(c.R * k, c.G * k, c.B * k * 0.6f, 0f));
+            return;
+        }
+
+        var c1 = new Color(c.R * 2f, c.G * 1.3f, c.B * 0.5f, 1f);   // the core's bright end, like _Color1 (2, 1.1, 0)
+        var c2 = new Color(c.R, c.G, c.B, 1f);                    // its base, like _Color2 (1, 0.81, 0)
+        SpellMaterials.SetEnergy(m, c1, c2, bright, fade);
+    }
+}

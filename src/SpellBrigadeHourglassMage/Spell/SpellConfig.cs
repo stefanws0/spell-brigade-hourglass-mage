@@ -2,6 +2,27 @@ namespace SpellBrigadeHourglassMage.Spell;
 
 using BepInEx.Configuration;
 
+/// <summary>What the watch case and the cog are painted with.</summary>
+public enum FrameMaterialMode
+{
+    /// <summary>The Meshy models' own painted texture, in the Sawblade's lit shader with a matching glow map.</summary>
+    Meshy,
+
+    /// <summary>The Sawblade's own painted gold texture, laid over the models.</summary>
+    Sawblade,
+}
+
+/// <summary>The magic inside the frames (the watch face, the cog's hole).</summary>
+public enum FieldStyleMode
+{
+    /// <summary>The Sawblade's energy core (MagicCone swirl), as the Sawblade has it inside its ring.</summary>
+    Swirl,
+
+    /// <summary>The Dice's way: an opaque painted face whose emission glows.</summary>
+    Dice,
+}
+
+
 /// <summary>Borrowed Time's settings, in the mod's config file under [BorrowedTime] and [BorrowedTime.Visual].</summary>
 internal static class SpellConfig
 {
@@ -21,6 +42,11 @@ internal static class SpellConfig
     public static ConfigEntry<bool> ShowClocks = null!;
     public static ConfigEntry<float> ClockSize = null!;
     public static ConfigEntry<float> BoltSize = null!;
+    public static ConfigEntry<float> WatchSize = null!;
+    public static ConfigEntry<FrameMaterialMode> FrameMaterial = null!;
+    public static ConfigEntry<FieldStyleMode> FieldStyle = null!;
+    public static ConfigEntry<bool> Sounds = null!;
+    public static ConfigEntry<string> SoundPin = null!, SoundHit = null!, SoundTick = null!, SoundBurst = null!;
     public static ConfigEntry<float> ClockHeight = null!;
     public static ConfigEntry<float> Intensity = null!;
 
@@ -57,6 +83,18 @@ internal static class SpellConfig
             new ConfigDescription("Diameter of the clock above the enemy in metres.", new AcceptableValueRange<float>(0.2f, 4f)));
         BoltSize = cfg.Bind(V, "BoltSize", 0.6f,
             new ConfigDescription("Diameter of the spinning cogwheel bolt in metres.", new AcceptableValueRange<float>(0.2f, 2f)));
+        WatchSize = cfg.Bind(V, "WatchSize", 0.55f,
+            new ConfigDescription("Diameter of the pocket watch above a clocked enemy, in metres (about half an enemy's width).", new AcceptableValueRange<float>(0.2f, 2f)));
+        FrameMaterial = cfg.Bind(V, "FrameMaterial", FrameMaterialMode.Meshy,
+            "What the watch case and the cog are painted with: Meshy (their own painted texture in the game's lit Sawblade shader, " +
+            "with a glow map like the Sawblade's) or Sawblade (the Sawblade's own painted gold).");
+        FieldStyle = cfg.Bind(V, "FieldStyle", FieldStyleMode.Swirl,
+            "The magic inside the watch face and the cog's hole: Swirl (the Sawblade's energy core) or Dice (a glowing painted face, like the Dice's pips).");
+        Sounds = cfg.Bind(S, "Sounds", true, "Game sounds for Borrowed Time: pin, bolt hit, watch ticks, burst.");
+        SoundPin = cfg.Bind(S, "PinSound", "timertick", "FMOD event when a watch appears (words that must all be in the event path, or a full event:/ path; logged).");
+        SoundHit = cfg.Bind(S, "HitSound", "buzzsaw impact", "FMOD event when a bolt hits (e.g. 'buzzsaw impact' or 'timertick').");
+        SoundTick = cfg.Bind(S, "TickSound", "timertick", "FMOD event for a watch's ticking (faster once the burst will kill).");
+        SoundBurst = cfg.Bind(S, "BurstSound", "bell detonate", "FMOD event for the burst (the 'ding').");
         ClockHeight = cfg.Bind(V, "ClockHeight", 0.6f,
             new ConfigDescription("How far above the top of the enemy the clock floats, in metres.", new AcceptableValueRange<float>(-2f, 5f)));
         Intensity = cfg.Bind(V, "Intensity", 1f,

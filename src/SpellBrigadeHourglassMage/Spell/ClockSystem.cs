@@ -18,7 +18,7 @@ internal static class ClockSystem
     {
         public EnemyHealthContainer Health = null!;
         public Enemy? Enemy;
-        public OverheadClock? Visual;
+        public PocketWatch? Visual;
     }
 
     private static readonly ClockBook<Refs> Book = new();
@@ -62,6 +62,8 @@ internal static class ClockSystem
                 foreach (var c in Book.RemoveEnemy(e))
                     c.Payload.Visual?.Vanish();
 
+        // TODO (step 2): with Last Grain, frozen watches all come due when the dial ends (LastGrainSystem.LastGrainEnded,
+        // on the last-grain-brass branch), each delayed WatchMath.Stagger(distance to Horatio, radius) so it ripples.
         foreach (var c in Book.TakeDue(now))
         {
             try
@@ -78,7 +80,7 @@ internal static class ClockSystem
         foreach (var c in Book.All)
         {
             var hc = c.Payload.Health;
-            c.Payload.Visual ??= OverheadClock.Create();
+            c.Payload.Visual ??= PocketWatch.Create();
             c.Payload.Visual?.Show(TopOf(c.Payload), BorrowedTimeMath.Progress(now, c.Start, c.Duration),
                 BorrowedTimeMath.Fill(c.Bank, hc.CurrentHealth), now);
         }
@@ -95,6 +97,8 @@ internal static class ClockSystem
         var refs = new Refs { Health = hc, Enemy = FindEnemy(hc) };
         var c = Book.TryPin(key, owner, now, duration, hc.MaxHealth, _s.BankCapMultiplier, refs);
         if (c == null) return;
+        // the bolt's hit: flash on the enemy, the cog shrinking into it, the click (the watch pops in on the next frame)
+        ImpactFx.BoltHit((refs.Enemy != null ? refs.Enemy.transform.position : hc.transform.position) + Vector3.up * 0.6f);
         if (SpellConfig.VerboseLog.Value || _loggedPins < 5)
         {
             _loggedPins++;
@@ -107,6 +111,10 @@ internal static class ClockSystem
     public static void OnDamage(EnemyHealthContainer hc, float lost)
     {
         int n = Book.Bank(Key(hc), lost, _s.BankShare);
+        if (n > 0)
+            foreach (var c in Book.All)
+                if (c.Enemy == Key(hc))
+                    c.Payload.Visual?.Hit(); // the watch jumps and its field flashes
         if (n > 0 && SpellConfig.VerboseLog.Value)
             ModLog.Info(FormattableString.Invariant($"Borrowed Time: banked {lost * _s.BankShare:0.#} of {lost:0.#} into {n} clock(s) on '{hc.gameObject.name}'."));
     }
@@ -124,8 +132,26 @@ internal static class ClockSystem
         float radius = BorrowedTimeMath.ScaleByStat(_s.SplashRadius, sizeNow, sizeBase);
         float splash = BorrowedTimeMath.Splash(c.Bank, _s.SplashShare);
 
-        refs.Visual?.Pop();
+        // the watch cracks, the field flashes; one ring and gold sparks; a flash on the enemy, the ding, a 50 ms
+        // hit-stop on that enemy only, and a very small shake for big bursts of your own
+        refs.Visual?.Burst();
         BurstFx.Play(center, radius, c.Bank > 0f);
+        ImpactFx.BurstFlash(center + Vector3.up * 0.6f);
+        ImpactFx.HitStop(refs.Enemy);
+        SpellSound.Burst(center);
+        var local = Horatios.LocalHoratio;
+        if (local != null && local.OwnerClientId == c.Owner && WatchMath.BigBurst(c.Bank, c.Cap / Math.Max(0.01f, _s.BankCapMultiplier)))
+        {
+            try
+            {
+                var cs = Singleton<CameraShaker>.Instance;
+                if (cs != null) cs.StartScreenShake(0.15f, 20f, 0.12f, center);
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarnOnce("bt-shake", $"Borrowed Time: screen shake unavailable ({ex.Message}).");
+            }
+        }
         if (stats == null || playerStats == null || c.Bank <= 0f) return;
 
         // collect first: a kill changes the enemy list
