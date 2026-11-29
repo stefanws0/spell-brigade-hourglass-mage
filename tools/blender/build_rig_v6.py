@@ -157,6 +157,9 @@ for _v in _bm.verts:
             if NW[i] != {'Head': 1.0}: _moved += 1; NW[i] = {'Head': 1.0}
 _bm.free()
 print('GLASS PARTS: moved', _moved, 'vertices of glass parts onto Head')
+# Shoulder seam (checked, left as is): 5 edges where a sleeve top meets the collar flange stretch 1.4-2x at rest pose
+# and up to 4x in the run. Blending the seam across Neck/UpperArm/Chest only took the worst from 4.1x to 3.6x and made
+# the collar follow a raised arm, so the weights stay hard there.
 for g in list(body.vertex_groups): body.vertex_groups.remove(g)
 groups = {b.name: body.vertex_groups.new(name=b.name) for b in ad.bones}
 for i, n in enumerate(NW):
@@ -188,7 +191,7 @@ def key(action_name, frames, pose_fn, loop):
         pose = pose_fn(t)
         for pb in rig.pose.bones:
             r, l = pose.get(pb.name, ((0, 0, 0), (0, 0, 0)))
-            pb.rotation_quaternion = qlocal(pb.name, r); pb.location = vlocal(pb.name, l)
+            pb.rotation_quaternion = r if isinstance(r, Quaternion) else qlocal(pb.name, r); pb.location = vlocal(pb.name, l)
             pb.keyframe_insert('rotation_quaternion', frame=f); pb.keyframe_insert('location', frame=f)
     act.use_fake_user = True
     act['frames'] = frames; act['loop'] = loop
@@ -328,61 +331,84 @@ def flip(t):
     return p
 
 # ---------- select screen ----------
-# Ticking clock: the right mitt rests on the hip; the LEFT arm (on the viewer's right, so its sweep goes outward and
-# never crosses the glass) is a stiff clock hand pivoting at the shoulder in the frontal plane. It ticks clockwise as
-# seen from the front, 30 degrees per tick every 14 frames (0.47 s), from 12 o'clock to 5; each tick snaps in 2 frames
-# with an overshoot and settles, the body bobs and the glass jiggles with it. Then the arm winds up a little and
-# whooshes back counter-clockwise to 12 (time rewinding) and the loop starts again.
+# Ticking clock (two hands): both arms together go round the whole dial, clockwise as seen from the front, one hour
+# per tick (14 frames, 0.47 s; 2-frame snap, overshoot, settle; the body bobs and the glass jiggles on every tick).
+# The LEFT arm (viewer's right) ticks 12 -> 6 down its own side while the right mitt rests on the hip; the right arm has
+# come down to hang at 6 and takes over (both at 6 for a beat), ticking 6 -> 12 up its own side while the left mitt
+# goes back to the hip. The left arm swings up its side to meet 12 (both up, the hands overlapping at 12), then the
+# right arm sweeps down its side to the hip and the left ticks on. Relays move smoothly; only the ticks snap.
 TICK = 14
-HOURS = 5                          # 12 -> 5 o'clock
-REWIND = 10
-MENU_FRAMES = TICK * (HOURS + 1) + REWIND
-ARM_REST_ANGLE = 0.0               # clock angle of the left arm at rest (measured below)
-def shoulder_out(a):
+MENU_FRAMES = 12 * TICK
+ARM_REST_ANGLE = 0.0               # clock angles of the arms at rest (measured below)
+ARM_REST = {}
+def shoulder_out(a, side='L'):
     """The shoulder pops out (and up) as the arm rises, so the hand at 12 o'clock clears the glass."""
     k = max(0.0, C(math.radians(a)))
-    return (0.05 + 0.11 * k, 0, 0.02 + 0.05 * k)
+    return ((1 if side == 'L' else -1) * (0.05 + 0.11 * k), 0, 0.02 + 0.05 * k)
 
-def clock_angle(f):
-    """Clock angle of the arm (0 = 12 o'clock, clockwise as seen from the front) and the tick impulse, by frame."""
-    f = f % MENU_FRAMES
-    ticking = TICK * (HOURS + 1)
-    if f < ticking:
-        k, u = divmod(f, TICK)                     # k = hour shown (0 = 12), u frames since the tick
-        a = 30 * k
-        if k > 0:
-            if u == 0: a = 30 * (k - 1) + 30 * 0.55                                   # 2-frame snap
-            elif u == 1: a = 30 * k + 30 * 0.2                                        # overshoot
-            else: a += 30 * 0.2 * math.exp(-(u - 1) * 0.9) * C((u - 1) * 1.9)         # settle
-        impulse = math.exp(-u * 0.55) if k > 0 else 0
-        return a, impulse
-    r = (f - ticking) / REWIND                      # rewind: wind up, whoosh back, tiny overshoot past 12
-    top = 30 * HOURS
-    if r < 0.25: return top + 8 * S(math.pi * r / 0.25 * 0.5), 0
-    x = (r - 0.25) / 0.75
-    return (top + 8) * (1 - smooth(x)) - 6 * S(math.pi * x) * x, 0
+def tick_to(hour, u):
+    """Clock angle (degrees) u frames after the tick that brings the hand to `hour`: snap, overshoot, settle."""
+    if u == 0: return 30 * (hour - 1) + 30 * 0.55
+    if u == 1: return 30 * hour + 6
+    return 30 * hour + 6 * math.exp(-(u - 1) * 0.9) * C((u - 1) * 1.9)
+
+def disp(a):
+    """Dial angle -> arm angle on screen: 12 and 6 are pulled 10 degrees out to each side, clear of glass and coat."""
+    return 10 + a * 160 / 180 if a <= 180 else 190 + (a - 180) * 160 / 180
+
+def ramp(f, f0, f1): return smooth((f - f0) / (f1 - f0))
+
+def arm_states(f):
+    """(left, right): each (hip weight 0..1, arm angle on screen in degrees)."""
+    T = TICK
+    # left: ticks 12 -> 6, to the hip, back out at 6, winds up its side to 12
+    if f < T: L = (0.0, disp(0))
+    elif f < 6 * T + 4: L = (0.0, disp(tick_to(min(6, f // T), f - min(6, f // T) * T)))
+    elif f < 10 * T: L = (ramp(f, 6 * T + 4, 6 * T + 16), disp(180))
+    elif f < 10 * T + 7: L = (1 - ramp(f, 10 * T, 10 * T + 7), disp(180))
+    else: L = (0.0, disp(180) + (disp(0) - disp(180)) * ramp(f, 10 * T + 7, 11 * T + 8))
+    # right: arrives at 12, sweeps down its side to the hip, comes out to hang at 6, ticks 6 -> 12
+    if f < 6: R = (0.0, disp(tick_to(12, f)))
+    elif f < 20: R = (0.0, disp(360) + (disp(180) - disp(360)) * ramp(f, 6, 20))
+    elif f < 4 * T: R = (ramp(f, 20, 27), disp(180))
+    elif f < 7 * T: R = (1 - ramp(f, 4 * T, 4 * T + 7), disp(180))
+    else:
+        k = f // T
+        R = (0.0, disp(tick_to(k, f - k * T)))
+    return L, R
+
+HIP = {'L': {'UpperArm.L': (18, 48, -18), 'LowerArm.L': (0, -20, 75), 'Hand.L': (0, 0, 25)},
+       'R': {'UpperArm.R': (18, -48, 18), 'LowerArm.R': (0, 20, -75), 'Hand.R': (0, 0, -25)}}
+
+def arm_pose(side, w_hip, a):
+    """The arm as a straight clock hand at screen angle a, slerped towards the mitt-on-hip pose by w_hip."""
+    up, lo, ha = f'UpperArm.{side}', f'LowerArm.{side}', f'Hand.{side}'
+    clock = {up: ((0, a - ARM_REST[side], 0), shoulder_out(a, side)),
+             lo: (STRAIGHT[side][0], (0, 0, 0)), ha: (STRAIGHT[side][1], (0, 0, 0))}
+    out = {}
+    for n in (up, lo, ha):
+        rc, lc = clock[n]
+        q = qlocal(n, rc).slerp(qlocal(n, HIP[side][n]), w_hip)
+        out[n] = (q, tuple(x * (1 - w_hip) for x in lc))
+    return out
 
 def menu_idle(t):
-    f = round(t * MENU_FRAMES)
-    a, imp = clock_angle(f)
-    a = 10 + a * 140 / 150          # 12 o'clock tilted 10 degrees out so the mitt clears the glass on screen
+    f = round(t * MENU_FRAMES) % MENU_FRAMES
+    (wl, al), (wr, ar) = arm_states(f)
+    u = f % TICK
+    imp = math.exp(-u * 0.55)
+    lean = -3 * max(0.0, C(math.radians(al))) * (1 - wl) + 3 * max(0.0, C(math.radians(ar))) * (1 - wr)
     p = {
         'Pelvis': ((0, 0, 0), (0, 0, -0.012 * imp)),
-        'Spine': ((0, -2 - 3 * max(0.0, C(math.radians(a))), 0), (0, 0, 0)),   # leans away from the raised arm
-        'Chest': ((0, -2 - 1.5 * imp, 0), (0, 0, 0)),
+        'Spine': ((0, -1 + lean, 0), (0, 0, 0)),                      # leans away from a raised arm
+        'Chest': ((0, -1.5 * imp, 0), (0, 0, 0)),
         'Neck': ((0, 0, 0), (0, 0, 0)),
-        'Head': ((0, -3 * imp * C((f % TICK) * 1.6), 0), (0, 0, 0)),   # the glass jiggles on each tick
-        # right mitt on the hip: arm out and back, forearm folded in, hand turned in
-        'UpperArm.R': ((18, -48, 18), (0, 0, 0)),
-        'LowerArm.R': ((0, 20, -75), (0, 0, 0)),
-        'Hand.R': ((0, 0, -25), (0, 0, 0)),
-        # left arm = the clock hand: one rigid rotation in the frontal plane (armature Y), straight elbow and wrist
-        'UpperArm.L': ((0, a - ARM_REST_ANGLE, 0), shoulder_out(a)),
-        'LowerArm.L': (STRAIGHT_LOWER_L, (0, 0, 0)),     # elbow locked: forearm in line with the upper arm
-        'Hand.L': (STRAIGHT_HAND_L, (0, 0, 0)),          # mitt pointing along the arm, the tip of the clock hand
-        'Thigh.L': ((0, 3, 0), (0, 0, 0)), 'Thigh.R': ((0, -5, 0), (0, 0, 0)),
+        'Head': ((0, -3 * imp * C(u * 1.6), 0), (0, 0, 0)),           # the glass jiggles on each tick
+        'Thigh.L': ((0, 3, 0), (0, 0, 0)), 'Thigh.R': ((0, -3, 0), (0, 0, 0)),
         'FlapFront': ((-2 * imp, 0, 0), (0, 0, 0)), 'FlapBack': ((2 * imp, 0, 0), (0, 0, 0)),
     }
+    p.update(arm_pose('L', wl, al))
+    p.update(arm_pose('R', wr, ar))
     return p
 
 SELECT_FRAMES = 24
@@ -390,7 +416,9 @@ def select(t):
     """Picked in character select (0.5.5): from the clock pose, a small crouch and hop while the glass twirls (the same
     twirl as the gameplay Flip); the clock arm ticks one hour forward on take-off and back to 12 after the landing."""
     f = t * (SELECT_FRAMES - 1)
-    p = flip_pose(menu_idle(0), f)
+    base = dict(menu_idle(0))
+    base.update(arm_pose('R', 1.0, disp(180)))     # in the select reaction the right mitt stays on the hip
+    p = flip_pose(base, f)
     crouch, lift, spin, wobble, land, hop = turn_glass(f)
     for s_ in ('L', 'R'):
         p[f'Thigh.{s_}'] = ((-16 * hop - 10 * crouch - 6 * land, menu_idle(0).get(f'Thigh.{s_}', ((0, 0, 0),))[0][1], 0), (0, 0, 0))
@@ -402,34 +430,33 @@ def select(t):
         if u < 2: return 1.2
         return 1 + 0.2 * math.exp(-(u - 2) * 0.9) * C((u - 2) * 1.9)
     hour = tick(f - 4) - tick(f - 18)
-    a = 10 + 28 * hour
-    p['UpperArm.L'] = ((0, a - ARM_REST_ANGLE, 0), shoulder_out(a))
+    p.update(arm_pose('L', 0.0, disp(30 * hour)))
     return p
 
-# the left arm's clock angle at rest (shoulder -> hand, frontal plane, 0 = up, clockwise from the front = toward +X)
-_sh = rig.data.bones['UpperArm.L'].head_local; _hd = rig.data.bones['UpperArm.L'].tail_local   # the straightened arm follows the upper arm
-ARM_REST_ANGLE = math.degrees(math.atan2(_hd.x - _sh.x, _hd.z - _sh.z))
-print('ARM rest clock angle', round(ARM_REST_ANGLE, 1))
+# each arm's clock angle at rest (shoulder -> elbow, frontal plane, 0 = up, clockwise from the front = toward +X)
+for _s in ('L', 'R'):
+    _b = rig.data.bones[f'UpperArm.{_s}']
+    ARM_REST[_s] = math.degrees(math.atan2(_b.tail_local.x - _b.head_local.x, _b.tail_local.z - _b.head_local.z)) % 360
+ARM_REST_ANGLE = ARM_REST['L']
+print('ARM rest clock angles', {k: round(v, 1) for k, v in ARM_REST.items()})
 # rotations (armature-axis Euler degrees, as qlocal takes them) that bring the forearm and the mitt in line with the
 # upper arm, so the whole arm is one straight hand
+from mathutils import Euler
 def _align(child, ref):
     bones = rig.data.bones
     d_ref = (bones[ref].tail_local - bones[ref].head_local).normalized()
     d_ch = (bones[child].tail_local - bones[child].head_local).normalized()
-    q = d_ch.rotation_difference(d_ref)
-    e = q.to_matrix().to_euler('XYZ')
-    return tuple(math.degrees(x) for x in e)
-STRAIGHT_LOWER_L = _align('LowerArm.L', 'UpperArm.L')
-STRAIGHT_HAND_L = _align('Hand.L', 'UpperArm.L')
-# the hand is a child of the forearm: its alignment must not count the forearm's correction twice
-from mathutils import Euler
-_q_low = Euler([math.radians(x) for x in STRAIGHT_LOWER_L], 'XYZ').to_quaternion()
-_q_hand = Euler([math.radians(x) for x in STRAIGHT_HAND_L], 'XYZ').to_quaternion()
+    return d_ch.rotation_difference(d_ref)
 HAND_ROLL = float(__import__('os').environ.get('HAND_ROLL', '0'))    # mitt roll about the arm; 0 = narrowest tip (90 shows the palm: reads as waving)
-_d_up = (rig.data.bones['UpperArm.L'].tail_local - rig.data.bones['UpperArm.L'].head_local).normalized()
-from mathutils import Quaternion
-_q_hand = Quaternion(_d_up, math.radians(HAND_ROLL)) @ _q_hand
-STRAIGHT_HAND_L = tuple(math.degrees(x) for x in (_q_low.inverted() @ _q_hand).to_matrix().to_euler('XYZ'))
+STRAIGHT = {}
+for _s in ('L', 'R'):
+    _q_low = _align(f'LowerArm.{_s}', f'UpperArm.{_s}')
+    _d_up = (rig.data.bones[f'UpperArm.{_s}'].tail_local - rig.data.bones[f'UpperArm.{_s}'].head_local).normalized()
+    _q_hand = Quaternion(_d_up, math.radians(HAND_ROLL if _s == 'L' else -HAND_ROLL)) @ _align(f'Hand.{_s}', f'UpperArm.{_s}')
+    # the hand is a child of the forearm: do not count the forearm's correction twice
+    STRAIGHT[_s] = (tuple(math.degrees(x) for x in _q_low.to_matrix().to_euler('XYZ')),
+                    tuple(math.degrees(x) for x in (_q_low.inverted() @ _q_hand).to_matrix().to_euler('XYZ')))
+STRAIGHT_LOWER_L, STRAIGHT_HAND_L = STRAIGHT['L']
 print('ARM straighten lower', [round(x, 1) for x in STRAIGHT_LOWER_L], 'hand', [round(x, 1) for x in STRAIGHT_HAND_L])
 
 

@@ -38,7 +38,8 @@ def place(view):
 gi = {g.index: g.name for g in body.vertex_groups}
 def dominant(v): return gi[max(v.groups, key=lambda g: g.weight).group] if len(v.groups) else None
 DOM = [dominant(v) for v in body.data.vertices]
-ARM = [i for i, d in enumerate(DOM) if d in ('UpperArm.L', 'LowerArm.L', 'Hand.L')]
+ARM = [i for i, d in enumerate(DOM) if d in ('UpperArm.L', 'LowerArm.L', 'Hand.L', 'UpperArm.R', 'LowerArm.R', 'Hand.R')]
+ARM_SIDE = {i: DOM[i][-1] for i in ARM}
 GLASS = [i for i, d in enumerate(DOM) if d in ('Head', 'Neck')]
 HEAD = [i for i, d in enumerate(DOM) if d == 'Head']
 BODY = [i for i, d in enumerate(DOM) if d != 'Head']   # collar, shoulders, arms, everything else
@@ -53,10 +54,10 @@ def clearance():
     kd = kdtree.KDTree(len(GLASS))
     for k, i in enumerate(GLASS): kd.insert(co[i], k)
     kd.balance()
-    sw = rig.matrix_world @ rig.pose.bones['UpperArm.L'].head
+    sw = {k: rig.matrix_world @ rig.pose.bones[f'UpperArm.{k}'].head for k in ('L', 'R')}
     best = 9.0
     for i in ARM:
-        if (co[i] - sw).length < 0.16: continue     # the shoulder itself (sleeve top meets the collar there)
+        if (co[i] - sw[ARM_SIDE[i]]).length < 0.16: continue     # the shoulder itself (sleeve top meets the collar there)
         best = min(best, kd.find(co[i])[2])
     return best
 
