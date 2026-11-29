@@ -70,7 +70,14 @@ internal static class BoltTrail
                 Strip(t);
                 foreach (var tr in t.GetComponentsInChildren<TrailRenderer>(true))
                 {
-                    tr.widthMultiplier = 0.85f * SpellConfig.BoltSize.Value;
+                    // 0.7.20 look review: the vanilla trail read faint behind the cog. Head 1.1x the cog, tapering to 0,
+                    // shorter (0.40 s), alpha 1 at the head. (minVertexDistance can't be set: stripped from the build.)
+                    // (the widthCurve setter is stripped from the build: start/end width instead)
+                    tr.widthMultiplier = 1f;
+                    tr.startWidth = 1.1f * SpellConfig.BoltSize.Value;
+                    tr.endWidth = 0f;
+                    tr.time = 0.40f;
+                    // the colour gradient stays the game's: its setters (colorGradient, startColor, endColor) are stripped too
                     if (tint) Tint(tr, colours.Trail);
                 }
             }
@@ -81,6 +88,12 @@ internal static class BoltTrail
                 s.name = "Sparks";
                 s.transform.localPosition = Vector3.zero;
                 Strip(s);
+                foreach (var ps in s.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    var em = ps.emission;
+                    em.rateOverTimeMultiplier = 12f; // vanilla 5/s (Fire 6): denser behind the cog
+                }
+
                 if (tint)
                     foreach (var pr in s.GetComponentsInChildren<ParticleSystemRenderer>(true))
                         Tint(pr, colours.Spark);

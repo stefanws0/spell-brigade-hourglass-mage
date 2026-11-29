@@ -305,8 +305,9 @@ internal static class ProjectileLook
         var b = c.Base;
         Field.Set(look.FieldMat, (b.R, b.G, b.B), 1.1f, 1f);
         Field.SetSwirl(look.SwirlMat, c.Swirl1, c.Swirl2, 1f, 0.9f);
-        var h = c.Hot;
-        SpellMaterials.SetColor(look.HotMat, new Color(h.R * 0.35f, h.G * 0.35f, h.B * 0.35f, 0.35f));
+        // a small centre highlight only, in the element's own colour (0.7.20 review: Default's hole read cream)
+        var h = c.Base.Lerp(new Rgb(1f, 1f, 1f), 0.35f);
+        SpellMaterials.SetColor(look.HotMat, new Color(h.R * 0.2f, h.G * 0.2f, h.B * 0.2f, 0.2f));
         // the rim ring (0.98-1.3x) at about 85 % of the vanilla swirl's brightness: it carries the element colour at game
         // distance (0.7.19 self-test: at 60 % and 1.2x the cogs still read gold)
         SpellMaterials.SetEnergy(look.RimMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2), 0.85f, 0.7f);

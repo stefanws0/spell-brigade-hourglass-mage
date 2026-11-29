@@ -85,7 +85,7 @@ internal sealed class PocketWatch
         // backing disc + field + hand + hub (in front of the face: -Z is the camera side)
         // everything on the face sits just in front of the Meshy case's own face (its z), or mid-depth in the code ring
         float fz = FrameMeshes.FaceZ(FrameMeshes.WatchName);
-        _back = Fx.TexturedMaterial("HourglassMage_WatchBack", null, new Color(0.20f, 0.14f, 0.10f, 0.35f), 3000);
+        _back = Fx.TexturedMaterial("HourglassMage_WatchBack", null, new Color(0.20f, 0.14f, 0.10f, 0.85f), 3000); // the drained part reads dark (0.7.20 review)
         _backMesh ??= Disc(_faceR);
         MeshBuild.Part(_wobble, "Back", _backMesh, _back, new Vector3(0f, 0f, fz - 0.005f));
         _fieldMesh = MeshBuild.New("HourglassMage_WatchField");

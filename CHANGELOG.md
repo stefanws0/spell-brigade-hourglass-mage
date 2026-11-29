@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.22
+
+- The cog's Sawblade trail reads stronger: its head 1.1x the cog, tapering to nothing, 0.4 s long, with 12 sparks a
+  second (vanilla 5).
+- The pocket watch's drained part is dark (85 %); the cog's hole is the element's saturated colour with only a small
+  highlight (Default no longer looks cream).
+
 ## 0.7.21
 
 - Borrowed Time's own red upgrades, offered in the variant shop to Horatio only (through the game's own variant
