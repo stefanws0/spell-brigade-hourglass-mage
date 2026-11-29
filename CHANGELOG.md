@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- Select screen: the portrait, locked portrait, in-run portrait and TRAITS icon now come from Stefan's painted
+  portrait (art/portrait_source_chatgpt.png), cropped to the sizes of the game's own sprites by
+  tools/make_portraits_from_art.py (the Blender-rendered versions came from tools/make_portraits.py).
+
 ## 0.3.0
 
 - Own skeleton (rig v6): 20 bones fitted to the hourglass: Root, Pelvis, Spine, Chest, Neck (the collar ring), Head

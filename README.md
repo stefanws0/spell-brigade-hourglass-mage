@@ -101,8 +101,8 @@ If the game crashes, the last `STEP` line shows what the mod was doing; the prev
 - **Model:**
   - The `.blend` has the arms fitted to Eugenie's arm bones (`tools/blender/fit_arms.py`). The original sleeves were
     about 1.8 times as long as her upper arm and swung wide in her run animation.
-  - Portraits, TRAITS icon and bubble textures are drawn by `tools/blender/render_portraits.py`,
-    `tools/make_portraits.py` and `tools/make_bubble_textures.py`.
+  - Portraits and the TRAITS icon come from Stefan's painted `art/portrait_source_chatgpt.png`
+    (`tools/make_portraits_from_art.py`); the bubble textures are drawn by `tools/make_bubble_textures.py`.
   - `assets/HourglassMage.hgm` is a small binary mesh exported from the rigged `.blend` by
     `tools/blender/export_hgm.py`. `assets/HourglassMage.png` is its 2048² colour map.
   - At runtime the mesh is built onto Eugenie's 58-bone skeleton: bones are matched by name and her bind poses are
