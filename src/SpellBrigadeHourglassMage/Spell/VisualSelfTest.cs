@@ -147,7 +147,8 @@ internal static class VisualSelfTest
             case 19:
                 var tall = ClockSystem.DebugPinTallest(Time.time);
                 ModLog.Info($"Visual self-test: tallest enemy pinned: {tall}.");
-                Next(real, 0.8f);
+                _step = 14; // the capture and the gap log (0.7.20 went on to step 20 = the end here)
+                _waitUntil = real + 0.8f;
                 break;
             case 14:
                 Shot("watch_tallest");
@@ -324,6 +325,7 @@ internal static class VisualSelfTest
                     if (mf != null && mf.sharedMesh != null) h = Math.Max(h, mf.sharedMesh.bounds.size.y * Math.Abs(mf.transform.lossyScale.y));
                 foreach (var sm in p.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     if (sm != null) h = Math.Max(h, sm.localBounds.size.y * Math.Abs(sm.transform.lossyScale.y));
+                if (h > 4f) continue; // bosses (0.7.20 picked the 6.8 m Squid end boss, 185 000 health)
                 if (h > bestH)
                 {
                     bestH = h;

@@ -12,6 +12,8 @@
   - Golden Volley is the Orb's own vanilla Burst variant, already in the shop.
 - Last Grain freezes clocks inside the dial (their hand stops, the bank keeps filling); when the dial ends they all
   burst, rippling outwards over 0-60 ms.
+- From the 0.7.20 self-test: the watch face no longer cuts blue (Dark read magenta, Ice and Lightning greenish); the
+  self-test's tall-enemy step skips bosses and takes its capture.
 - Test hotkeys (Debug.Hotkey): Ctrl+1 Inheritance, Ctrl+2 Chain Reaction +1, Ctrl+3 Insurance, Ctrl+4 Golden Volley,
   Ctrl+0 clears them; a short message shows at the top of the screen.
 
