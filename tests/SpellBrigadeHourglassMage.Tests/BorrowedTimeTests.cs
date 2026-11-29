@@ -10,7 +10,7 @@ public class BorrowedTimeTests
     [Fact]
     public void DefaultsMatchTheSpec()
     {
-        Assert.Equal(2.5f, S.Cooldown);
+        Assert.Equal(4f, S.Cooldown);
         Assert.Equal(1, S.Bolts);
         Assert.Equal(3f, S.ClockDuration);
         Assert.Equal(0.4f, S.BankShare);

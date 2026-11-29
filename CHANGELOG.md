@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.24
+
+- Borrowed Time casts every 4 s instead of 2.5 s (Stefan: too many watches). It's [BorrowedTime] Cooldown; configs
+  still on the old 2.5 move to 4, a value set by hand stays. The clock itself still runs 3 s; Chain Reaction and
+  Inheritance plant or move clocks, they don't cast.
+
 ## 0.7.23
 
 - Fix (Stefan on 0.7.21: "Last Grain shows a square at its start"): the first bubble asked for the game's circle

@@ -6,7 +6,7 @@ using System;
 public sealed class BorrowedTimeSettings
 {
     /// <summary>Seconds between casts at base Cast Speed.</summary>
-    public float Cooldown = 2.5f;
+    public float Cooldown = 4f;
 
     /// <summary>Bolts per cast at base Projectiles.</summary>
     public int Bolts = 1;

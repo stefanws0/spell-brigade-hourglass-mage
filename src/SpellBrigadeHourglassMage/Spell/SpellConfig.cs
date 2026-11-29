@@ -65,7 +65,7 @@ internal static class SpellConfig
         HostSpell = cfg.Bind(S, "HostSpell", SpellType.Orb,
             "The game spell Borrowed Time is built on (its slot, projectile and upgrades; the game can't take new spell types). " +
             "Orb or Rifle. Every co-op player must use the same value. Restart after changing.");
-        Cooldown = cfg.Bind(S, "Cooldown", 2.5f,
+        Cooldown = cfg.Bind(S, "Cooldown", 4f,
             new ConfigDescription("Seconds between casts at base Cast Speed.", new AcceptableValueRange<float>(0.2f, 30f)));
         Bolts = cfg.Bind(S, "Bolts", 1,
             new ConfigDescription("Bolts per cast at base Projectiles.", new AcceptableValueRange<int>(1, 10)));
@@ -116,6 +116,8 @@ internal static class SpellConfig
 
         // 0.7.20 (in-game review): the watch 1.4x and the cog 1.3x; configs still on the old defaults move along
         if (Math.Abs(WatchSize.Value - 0.55f) < 0.001f) WatchSize.Value = 0.77f;
+        // 0.7.24 (Stefan: the watches came too often): 2.5 s -> 4 s between casts; a value he set himself stays
+        if (Math.Abs(Cooldown.Value - 2.5f) < 0.001f) Cooldown.Value = 4f;
         if (Math.Abs(BoltSize.Value - 0.6f) < 0.001f) BoltSize.Value = 0.78f;
         if (Math.Abs(WatchGap.Value - 0.35f) < 0.001f) WatchGap.Value = 0.3f;
     }
