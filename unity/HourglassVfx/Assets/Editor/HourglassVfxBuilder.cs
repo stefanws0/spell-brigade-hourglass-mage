@@ -509,20 +509,35 @@ public static class HourglassVfxBuilder
 /// Drives the dial prefab for the preview the same way the mod's DialVisual drives it (same timing code, same
 /// placement), plus the particle bursts.
 /// </summary>
+/// <summary>How the dial is coloured: tint and HDR glow per part family, and an opacity per part (the mod's 0.6.x
+/// colours are <see cref="Current"/>). Used by the preview and the style options.</summary>
+public class DialLook
+{
+    public string Name = "current";
+    public Color FaceTint = new Color(0.62f, 0.35f, 1f, 1f), FaceGlow = new Color(1.1f, 0.35f, 3.2f, 1f) * 0.6f;
+    public Color RimTint = new Color(0.62f, 0.35f, 1f, 1f), RimGlow = new Color(1.1f, 0.35f, 3.2f, 1f);
+    public Color MarkTint = new Color(1f, 0.8f, 0.35f, 1f), MarkGlow = new Color(2.6f, 1.5f, 0.35f, 1f);   // ticks
+    public Color NumTint = new Color(1f, 0.8f, 0.35f, 1f), NumGlow = new Color(2.6f, 1.5f, 0.35f, 1f);
+    public Color HandTint = new Color(1f, 0.8f, 0.35f, 1f), HandGlow = new Color(2.6f, 1.5f, 0.35f, 1f);
+    public Color SmearTint = new Color(0.62f, 0.35f, 1f, 1f), SmearGlow = new Color(1.1f, 0.35f, 3.2f, 1f);
+    public float Face = 0.49f, Rim = 1f, Ticks = 1f, Nums = 1f, Hands = 1f, Smears = 1f, Gear = 1f;
+    public float Sparkle = 1f, Orbit = 1f;            // particle rate multipliers
+    public Color Particles = Color.white;             // particle tint
+    public static DialLook Current => new DialLook();
+}
+
 class PreviewDialDriver
 {
-    static readonly Color VioletTint = new Color(0.62f, 0.35f, 1f, 1f);
-    static readonly Color VioletGlow = new Color(1.1f, 0.35f, 3.2f, 1f);
-    static readonly Color GoldTint = new Color(1f, 0.8f, 0.35f, 1f);
-    static readonly Color GoldGlow = new Color(2.6f, 1.5f, 0.35f, 1f);
+    readonly DialLook L;
     readonly Transform root;
     readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
     readonly ParticleSystem rim, orbit, burst, tick, suck;
     bool burstDone, tickDone, suckOn;
     readonly float rimRate, orbitRate, suckRate;   // for a constant rate the multiplier IS the rate: scale the base
 
-    public PreviewDialDriver(GameObject dial)
+    public PreviewDialDriver(GameObject dial, DialLook look = null)
     {
+        L = look ?? DialLook.Current;
         root = dial.transform;
         foreach (var r in dial.GetComponentsInChildren<MeshRenderer>(true))
         {
@@ -538,6 +553,11 @@ class PreviewDialDriver
         suck = fx.Find("OutroSuck").GetComponent<ParticleSystem>();
         foreach (var ps in new[] { rim, orbit, burst, tick, suck }) ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         rimRate = rim.emission.rateOverTimeMultiplier; orbitRate = orbit.emission.rateOverTimeMultiplier; suckRate = suck.emission.rateOverTimeMultiplier;
+        foreach (var ps in new[] { rim, orbit, burst, tick, suck })
+        {
+            var pr = ps.GetComponent<ParticleSystemRenderer>();
+            var pm = new Material(pr.sharedMaterial); pm.SetColor("_BaseColor", L.Particles); pr.sharedMaterial = pm;
+        }
     }
 
     static void SetRadius(ParticleSystem ps, float radius) { var sh = ps.shape; sh.radius = Mathf.Max(0.01f, radius); }
@@ -575,12 +595,12 @@ class PreviewDialDriver
         float hands = Mathf.Clamp01(u * 2f) * fade;
         root.position = pos;
         Place("Ground", 0.05f, r * 2.05f, 0f);
-        SetGlow(mats["Ground"], VioletTint, VioletGlow * 0.6f, 0.7f * 0.7f * fade);
+        SetGlow(mats["Ground"], L.FaceTint, L.FaceGlow, L.Face * fade);
         float pulse = 0.7f + 0.2f * Mathf.Sin(now * 4f) + 0.6f * tickP;
         Place("Rim", 0.06f, r * 2.12f * (1f + 0.03f * tickP), 0f);
-        SetGlow(mats["Rim"], VioletTint, VioletGlow * pulse, Mathf.Clamp01(pulse) * fade);
+        SetGlow(mats["Rim"], L.RimTint, L.RimGlow * pulse, Mathf.Clamp01(pulse) * fade * L.Rim);
         Place("Ticks", 0.07f, r * 2f, 0f);
-        SetGlow(mats["Ticks"], GoldTint, GoldGlow, Mathf.Clamp01(u * 1.5f) * fade);
+        SetGlow(mats["Ticks"], L.MarkTint, L.MarkGlow, Mathf.Clamp01(u * 1.5f) * fade * L.Ticks);
         float nh = r * 0.17f;
         for (int i = 0; i < 12; i++)
         {
@@ -588,32 +608,32 @@ class PreviewDialDriver
             var n = root.Find($"Num{i}");
             n.localPosition = new Vector3(Mathf.Sin(a) * r * 0.66f, 0.08f, Mathf.Cos(a) * r * 0.66f);
             n.localScale = new Vector3(nh, nh, 1f);
-            SetGlow(mats[$"Num{i}"], GoldTint, GoldGlow, DialTiming.NumeralAlpha(i, elapsed) * fade);
+            SetGlow(mats[$"Num{i}"], L.NumTint, L.NumGlow, DialTiming.NumeralAlpha(i, elapsed) * fade * L.Nums);
         }
         float minute = DialTiming.MinuteAngle(elapsed, remaining), hour = DialTiming.HourAngle(elapsed, remaining);
         SizeHand("MinutePivot", r * 0.84f, 96f / 640f, 48f / 640f, 0.11f);
         SizeHand("HourPivot", r * 0.56f, 128f / 512f, 64f / 512f, 0.12f);
         root.Find("MinutePivot").localRotation = Quaternion.Euler(0f, minute, 0f);
         root.Find("HourPivot").localRotation = Quaternion.Euler(0f, hour, 0f);
-        SetGlow(mats["Minute"], GoldTint, GoldGlow, hands);
-        SetGlow(mats["Hour"], GoldTint, GoldGlow, hands);
+        SetGlow(mats["Minute"], L.HandTint, L.HandGlow, hands * L.Hands);
+        SetGlow(mats["Hour"], L.HandTint, L.HandGlow, hands * L.Hands);
         for (int k = 1; k <= 3; k++)
         {
             SizeHand($"MinuteSmear{k}Pivot", r * 0.84f, 96f / 640f, 48f / 640f, 0.10f);
             SizeHand($"HourSmear{k}Pivot", r * 0.56f, 128f / 512f, 64f / 512f, 0.10f);
             root.Find($"MinuteSmear{k}Pivot").localRotation = Quaternion.Euler(0f, minute + k * 8f * (1f + 2f * outro), 0f);
             root.Find($"HourSmear{k}Pivot").localRotation = Quaternion.Euler(0f, hour + k * 6f * (1f + 2f * outro), 0f);
-            SetGlow(mats[$"MinuteSmear{k}"], VioletTint, VioletGlow, (0.45f - 0.12f * k) * hands);
-            SetGlow(mats[$"HourSmear{k}"], VioletTint, VioletGlow, (0.45f - 0.12f * k) * hands);
+            SetGlow(mats[$"MinuteSmear{k}"], L.SmearTint, L.SmearGlow, (0.45f - 0.12f * k) * hands * L.Smears);
+            SetGlow(mats[$"HourSmear{k}"], L.SmearTint, L.SmearGlow, (0.45f - 0.12f * k) * hands * L.Smears);
         }
         Place("Gear", 0.13f, r * 0.15f, -now * 90f);
-        SetGlow(mats["Gear"], GoldTint, GoldGlow, hands);
+        SetGlow(mats["Gear"], L.HandTint, L.HandGlow, hands * L.Gear);
 
         var fx = root.Find("FX");
         fx.localPosition = new Vector3(0f, 0.12f, 0f);
         SetRadius(rim, 0.97f * r); SetRadius(orbit, 0.85f * r); SetRadius(burst, 0.15f * r); SetRadius(tick, r); SetRadius(suck, r);
-        var rimEm = rim.emission; rimEm.rateOverTimeMultiplier = rimRate * fade;
-        var orbEm = orbit.emission; orbEm.rateOverTimeMultiplier = orbitRate * fade * Mathf.Pow(1f - outro, 3f);
+        var rimEm = rim.emission; rimEm.rateOverTimeMultiplier = rimRate * fade * L.Sparkle;
+        var orbEm = orbit.emission; orbEm.rateOverTimeMultiplier = orbitRate * fade * Mathf.Pow(1f - outro, 3f) * L.Orbit;
         // edit mode: a restart-simulate of 0 s is what starts a system (Play does nothing without the player loop)
         if (!burstDone) { foreach (var ps in new[] { rim, orbit, burst }) ps.Simulate(0f, false, true); burstDone = true; }
         if (!tickDone && elapsed > DialTiming.Unfold) { tick.Simulate(0f, false, true); tickDone = true; }

@@ -12,3 +12,6 @@ MemoryCaptures/
 .vs/
 Preview/
 *.log
+Assets/LocalRef/
+Assets/LocalRef.meta
+Options/
