@@ -35,7 +35,7 @@ internal static class ProjectileLook
         public float Spin;
         public float Born;
         public readonly Dictionary<int, GameObject> Trails = new(); // the vanilla Sawblade trail per element (BoltTrail)
-        public Material? FieldMat, SwirlMat, SmearMat;
+        public Material? FieldMat, SwirlMat, SmearMat, RimMat, HotMat;
         public int Element = -1;
     }
 
@@ -151,6 +151,17 @@ internal static class ProjectileLook
             Field.Set(fo, (1f, 0.82f, 0.30f), 1.5f, Field.OverlayFade);
             MeshBuild.Part(holder.transform, "FieldSwirl", field, fo, new Vector3(0f, 0f, -0.01f));
         }
+        // the hot centre of the gap field (soft additive glow) and a VfxSwirlRim-style ring around the cog
+        var hotMat = SpellMaterials.Halo("CogHot", Color.white, 3004);
+        look.HotMat = hotMat;
+        var hot = Fx.Primitive(PrimitiveType.Quad, "Hot", holder.transform, hotMat);
+        hot.transform.localPosition = new Vector3(0f, 0f, -0.02f);
+        hot.transform.localScale = new Vector3(hole * 1.6f, hole * 1.6f, 1f);
+        var rim = MeshBuild.New("HourglassMage_CogRim");
+        MeshBuild.Swirl(rim, Solids.Swirl(0.98f, 1.2f, 1f, 0f, 64, 2));
+        var rm = SpellMaterials.Energy("CogRim", SpellMaterials.RimSwirlName, 3002, out _);
+        look.RimMat = rm;
+        MeshBuild.Part(holder.transform, "Rim", rim, rm, new Vector3(0f, 0f, 0.005f));
         var smear = MeshBuild.New("HourglassMage_CogSmear");
         MeshBuild.Swirl(smear, Solids.Swirl(0.9f, 1.25f, 1f, 0f, 48, 2));
         var sm = SpellMaterials.Energy("CogSmear", SpellMaterials.RimSwirlName, 3003, out _);
@@ -265,17 +276,13 @@ internal static class ProjectileLook
         if (look.Element == (int)element) return;
         look.Element = (int)element;
         var c = ElementColorsGame.For(element);
-        if (c.IsGold)
-        {
-            Field.Set(look.FieldMat, (1f, 0.82f, 0.30f), 1.5f, 1f);
-            Field.Set(look.SwirlMat, (1f, 0.82f, 0.30f), 1.5f, Field.OverlayFade);
-            SpellMaterials.SetEnergy(look.SmearMat, new Color(2.4f, 1.7f, 0.3f, 1f), new Color(1f, 0.8f, 0.3f, 1f), 1f, WatchMath.SmearFade(SpellConfig.BoltSpin.Value));
-            return;
-        }
-
         var b = c.Base;
         Field.Set(look.FieldMat, (b.R, b.G, b.B), 1.5f, 1f);
-        Field.SetSwirl(look.SwirlMat, c.Swirl1, c.Swirl2, 1.5f, Field.OverlayFade);
+        Field.SetSwirl(look.SwirlMat, c.Swirl1, c.Swirl2, 1.5f, 0.9f);
+        var h = c.Hot;
+        SpellMaterials.SetColor(look.HotMat, new Color(h.R * 0.6f, h.G * 0.6f, h.B * 0.6f, 0.6f));
+        // the rim ring at about 60 % of the vanilla swirl's brightness: where vanilla carries most of the element colour
+        SpellMaterials.SetEnergy(look.RimMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2), 0.6f, 0.6f);
         SpellMaterials.SetEnergy(look.SmearMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2.Normalized()), 1f, WatchMath.SmearFade(SpellConfig.BoltSpin.Value));
     }
 

@@ -39,7 +39,8 @@ internal sealed class PocketWatch
     private readonly Mesh _fieldMesh;
     private readonly Mesh[] _edgeMesh = new Mesh[3];
     private readonly Material?[] _edge = new Material?[3];
-    private readonly Material? _field, _overlay, _back, _halo;
+    private readonly Material? _field, _overlay, _back, _halo, _hot;
+    private readonly Transform _hotT;
     private readonly ParticleSystem? _sparks;
     private readonly float _faceR;
     private readonly float _born;
@@ -99,6 +100,14 @@ internal sealed class PocketWatch
             _edge[i] = Fx.TexturedMaterial("HourglassMage_WatchEdge" + i, null, Color.white, 3003);
             MeshBuild.Part(_wobble, "Edge" + i, _edgeMesh[i], _edge[i], new Vector3(0f, 0f, fz - 0.014f));
         }
+
+        // the field's hot centre: a soft additive glow (the Orb's own halo texture) in the middle of the face, so the
+        // field runs from near-white in the middle to the saturated colour at the edge like a vanilla core, not a flat fill
+        _hot = SpellMaterials.Halo("WatchHot", Color.white, 3004);
+        var hot = Fx.Primitive(PrimitiveType.Quad, "Hot", _wobble, _hot);
+        hot.transform.localPosition = new Vector3(0f, 0f, fz - 0.02f);
+        hot.transform.localScale = new Vector3(_faceR * 1.6f, _faceR * 1.6f, 1f);
+        _hotT = hot.transform;
 
         // a faint Orb-style halo behind the watch (the Orb's own additive orb_default_glow, about 40 % at 1.9x)
         _halo = SpellMaterials.Halo("WatchHalo", new Color(0.3f, 0.25f, 0.09f, 1f), 2990);
@@ -163,23 +172,20 @@ internal sealed class PocketWatch
         float left = 1f - progress, edge = Mathf.Min(WatchMath.SoftEdge / 360f, left), step = edge / 3f;
         MeshBuild.Swirl(_fieldMesh, Solids.Swirl(0f, _faceR, left - edge, progress + edge, 48, 4, now * WatchMath.FieldSpin / 360f));
         float bright, k = SpellConfig.Intensity.Value;
-        if (_look.IsGold)
         {
-            // no element: the warning is the colour, gold > orange > red
-            _color = WatchMath.FieldColor(fill);
-            bright = 1f + 0.15f * Mathf.Clamp01(fill) + WatchMath.HitFlash(now - _hitAt);
-            Field.Set(_field, _color, bright, k);
-            Field.Set(_overlay, _color, bright, k * Field.OverlayFade);
-        }
-        else
-        {
-            // an element: its own colour; the warning is brightness, then a fast pulse and a white-hot core at lethal
+            // every element (Default too, which stays gold): the warning is brightness (1.0, 1.4 at 50 %), then a fast
+            // pulse and a white-hot core at lethal. The face: the saturated colour at the edge (the Dice-style fill), the
+            // element's swirl scrolling over it strongly, and a hot near-white centre.
             var (b, white) = WatchMath.ElementBank(fill, now);
             var c = _look.Base.Lerp(new Rgb(1f, 1f, 1f), white);
             _color = (c.R, c.G, c.B);
             bright = b + WatchMath.HitFlash(now - _hitAt);
             Field.Set(_field, _color, bright, k);
-            Field.SetSwirl(_overlay, _look.Swirl1, _look.Swirl2, bright, k * Field.OverlayFade);
+            Field.SetSwirl(_overlay, _look.Swirl1, _look.Swirl2, bright, k * 0.9f);
+            var hc = _look.Hot.Lerp(new Rgb(1f, 1f, 1f), white);
+            float ha = k * (0.35f + 0.25f * Mathf.Clamp01(fill) + 0.4f * white) * (0.35f + 0.65f * left);
+            SpellMaterials.SetColor(_hot, new Color(hc.R * ha, hc.G * ha, hc.B * ha, ha));
+            _hotT.gameObject.SetActive(ha > 0.01f);
         }
         for (int i = 0; i < 3; i++)
         {
@@ -193,7 +199,7 @@ internal sealed class PocketWatch
             Fx.SetColor(_edge[i], new Color(_color.R, _color.G, _color.B, 0.25f * (i + 1) * k));
         }
 
-        var h = _look.IsGold ? new Rgb(_color.R, _color.G, _color.B) : _look.Halo.Normalized();
+        var h = _look.IsGold ? _look.Base : _look.Halo.Normalized();
         SpellMaterials.SetColor(_halo, new Color(h.R * 0.4f * k, h.G * 0.4f * k, h.B * 0.4f * k, 0.4f * k));
 
         if (now >= _nextTick && age > WatchMath.PopTime)

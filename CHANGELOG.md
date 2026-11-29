@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.19
+
+- Borrowed Time's fields look like vanilla cores instead of flat stickers: the saturated element colour at the edge,
+  the element's own swirl scrolling strongly over it, and a hot near-white centre (a soft additive glow).
+- Default warns like the elements and stays gold: brighter towards 50 %, then a fast pulse and a white-hot core at
+  lethal (the gold > orange > red ramp is gone: at 50 % it looked like Fire).
+- The cog gets a soft swirl ring around it (like the Sawblade's VfxSwirlRim, 1.2x, about 60 %) in the element's colour.
+
 ## 0.7.18
 
 - Last Grain: the brass frame 1.5x wider with a darker outline, the 12 markers 1.5x bigger (they were lost at game

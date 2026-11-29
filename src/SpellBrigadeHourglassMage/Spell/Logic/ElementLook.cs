@@ -25,8 +25,11 @@ public readonly record struct Rgb(float R, float G, float B)
 /// </summary>
 public sealed record ElementColors(string Name, Rgb Core1, Rgb Core2, Rgb Swirl1, Rgb Swirl2, Rgb Spark, Rgb Halo, Rgb Trail)
 {
-    /// <summary>The plain colour of the field (the core's bright end, brightest channel 1).</summary>
-    public Rgb Base => Core1.Normalized();
+    /// <summary>The plain colour of the field (the core's bright end, brightest channel 1); Default is the mod's gold.</summary>
+    public Rgb Base => IsGold ? new Rgb(1f, 0.82f, 0.30f) : Core1.Normalized();
+
+    /// <summary>The field's hot centre: the base most of the way to white (vanilla cores are near-white in the middle).</summary>
+    public Rgb Hot => Base.Lerp(new Rgb(1f, 1f, 1f), 0.7f);
 
     public bool IsGold => Name == "Default";
 }
