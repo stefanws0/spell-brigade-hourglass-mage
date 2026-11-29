@@ -12,6 +12,28 @@
     in-run HUD and store icons still come from the host spell until the Borrowed Time code uses Game/SpellIcons.
   (0.7.12 and 0.7.13 are the Borrowed Time thread's.)
 
+## 0.7.12
+
+- Last Grain has a new look, "brass dial over sepia" (Stefan's pick D), now the default (Visual.DialStyle = BrassSepia;
+  configs still on the old "Game" default move to it; Classic brings back the glowing dial):
+  - the ground inside turns an aged-photo sepia (a multiply plus an alpha-blended sepia tone, noise-mottled; the grass
+    stays visible), with a soft 0.2 m edge;
+  - a near-flat painted brass frame (the Sawblade's own gold material, dark outline, painted light and shade bands, a
+    thin inner ring), the game's brushy MagicCircleEdge only on the frame, 12 chunky lozenge markers, one long hand
+    with a counterweight and a spade tip trailing a soft wedge, and sand orbiting backwards. Nothing violet any more.
+- New beats: 0.3 s anticipation (sand drawn into the hourglass, the inside darkens), an impact (white-gold flash on the
+  glass, a shockwave, a small screen shake and a short rumble), the dial popping in with an overshoot, a tick every
+  second (the hand jumps 30 degrees backwards), and a release in the last second (the hand races back, the dial
+  shrinks into Horatio, an end flash and shake).
+- Sounds from the game's own banks, picked by words and logged: activation (bell spawn), ticks (timer tick; the final
+  seconds' variant in the last 3 s), the end (bell detonate). Other players' bubbles play at half volume and never shake
+  or rumble your screen or controller.
+- Slowed enemies: sepia sand and six motes circling their feet.
+- New settings: Visual.SepiaStrength (0.7), Feel.ScreenShake, Feel.Sounds, Feel.Haptics, Feel.Snapshot (off),
+  Feel.ActivationSound / TickSound / FinalTickSound / EndSound / SnapshotSound.
+- For Borrowed Time later: LastGrainSystem.LastGrainEnded fires on every peer when a bubble closes.
+- Debug: Ctrl+G now saves screenshots 0.1, 0.4, 0.6, 2, 3, 5.5 and 6.1 s into the bubble.
+
 ## 0.7.11
 
 - Shoulders, the middle ground (Stefan on 0.7.9: "the arms are detached and he has holes in the armpits"): back to

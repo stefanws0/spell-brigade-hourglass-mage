@@ -27,6 +27,7 @@ internal sealed class BrassDialVisual : IGrainVisual
     private static readonly Color Brass = new(0.93f, 0.72f, 0.28f, 1f);
     private static readonly Color Light = new(1f, 0.95f, 0.75f, 1f);
     private static readonly Color Shade = new(0.35f, 0.18f, 0.05f, 1f);
+    private static readonly Color WarmGold = new(0.95f, 0.62f, 0.18f, 1f); // nudges the outer ring towards the markers' gold
     private static readonly Color FlashCol = new(1f, 0.95f, 0.75f, 1f);
     private const float Thick = 0.003f; // frame thickness at radius 1 (about 2 cm at 7.8 m): a near-flat ring
 
@@ -36,7 +37,7 @@ internal sealed class BrassDialVisual : IGrainVisual
     private readonly GameObject _root;       // at the centre, unscaled
     private readonly Transform _dial;        // flat, scaled by the radius: everything built at radius 1
     private readonly Transform _sepiaT, _warmT, _toneT, _edgeT, _handPivot, _shockT, _flashT;
-    private readonly Material? _sepia, _warm, _tone, _edge, _wedge, _shock, _flash, _lightBand, _shadeBand;
+    private readonly Material? _sepia, _warm, _tone, _edge, _wedge, _shock, _flash, _lightBand, _shadeBand, _warmGold;
     private readonly ParticleSystem? _orbit, _suck, _burst, _tick, _sparkles;
     private readonly float _orbitRate, _suckRate, _sparkleRate;
     private readonly GameObject? _fx;
@@ -77,11 +78,13 @@ internal sealed class BrassDialVisual : IGrainVisual
         // 3. brass frame: outline, painted ring, painted bands, thin inner ring
         var paint = SpellMaterials.Sawblade("BrassFrame", 3003);
         var outline = Fx.TexturedMaterial("HourglassMage_BrassOutline", null, Outline, 3003);
-        _lightBand = Fx.TexturedMaterial("HourglassMage_BrassLight", null, new Color(Light.r, Light.g, Light.b, 0.35f), 3004);
+        _lightBand = Fx.TexturedMaterial("HourglassMage_BrassLight", null, new Color(Light.r, Light.g, Light.b, 0.18f), 3004);
         _shadeBand = Fx.TexturedMaterial("HourglassMage_BrassShade", null, new Color(Shade.r, Shade.g, Shade.b, 0.35f), 3004);
         float rc = 0.985f, hw = 0.018f;
         Flat("FrameOutline", Shapes.Arc(rc - hw - 0.006f, rc + hw + 0.006f, 1f, 96), outline, Thick / 2f + 0.001f);
         Solid("Frame", Solids.Tube(rc + hw, rc - hw, Thick, 96), paint, rc - hw, rc + hw);
+        _warmGold = Fx.TexturedMaterial("HourglassMage_BrassWarmGold", null, new Color(WarmGold.r, WarmGold.g, WarmGold.b, 0.22f), 3004);
+        Flat("FrameWarm", Shapes.Arc(rc - hw, rc + hw, 1f, 96), _warmGold, -Thick / 2f - 0.0005f);
         Flat("FrameLight", ArcFrom(rc - hw, rc + hw, 0.75f, 0.25f), _lightBand, -Thick / 2f - 0.001f);
         Flat("FrameShade", ArcFrom(rc - hw, rc + hw, 0.25f, 0.25f), _shadeBand, -Thick / 2f - 0.001f);
         Flat("InnerOutline", Shapes.Arc(0.8f - 0.006f - 0.004f, 0.8f + 0.006f + 0.004f, 1f, 96), outline, Thick / 2f + 0.001f);
@@ -236,7 +239,8 @@ internal sealed class BrassDialVisual : IGrainVisual
         // the hand: clockwise angle from 12 (negative = backwards); local Z on the flat dial turns the other way
         _handPivot.localRotation = Quaternion.Euler(0f, 0f, -BrassTiming.HandAngle(t, rem));
         SetCol(_wedge, new Color(1f, 0.85f, 0.45f, fade)); // the wedge's own vertex alpha fades 0.25 -> 0
-        SetCol(_lightBand, new Color(Light.r, Light.g, Light.b, 0.35f * fade));
+        SetCol(_lightBand, new Color(Light.r, Light.g, Light.b, 0.18f * fade));
+        SetCol(_warmGold, new Color(WarmGold.r, WarmGold.g, WarmGold.b, 0.22f * fade));
         SetCol(_shadeBand, new Color(Shade.r, Shade.g, Shade.b, 0.35f * fade));
 
         // impact: flash on the hourglass, shockwave, dust, shake, rumble
