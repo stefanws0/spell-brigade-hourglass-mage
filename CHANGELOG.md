@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.6
+
+- Debug screenshots (only with Debug.Hotkey on): Ctrl+F12 saves one any time (menu, select screen, run), and Ctrl+G
+  (Last Grain) saves two, 0.6 s and 3 s into the bubble. Files go to BepInEx/HourglassCaptures; the log line names
+  the file and the skin-weight quality the game draws with. If the game build lacks Unity's screen capture, the
+  cameras are rendered and read back instead (without overlay UI).
+- Tools: tools/blender/runtime_preview.py renders the EXPORTED .hgm + .hga through the runtime's skinning maths with
+  back faces culled (as the game draws), and prints the mesh's topology; tools/blender/runtime_compare.py compares
+  that per vertex with Blender's own deformation. They showed why 0.7.1/0.7.2 broke in game (see docs/concepts/anim).
+
 ## 0.7.5
 
 - Last Grain lasts 50 % longer: LastGrain.Duration defaults to 6 s (was 4). A config still on the old default of 4 s

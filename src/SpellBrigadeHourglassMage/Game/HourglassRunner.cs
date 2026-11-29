@@ -22,6 +22,7 @@ public class HourglassRunner : MonoBehaviour
         var now = Time.time;
         Run("lastgrain", () => LastGrainSystem.Tick(now), real);
         Run("hud", () => HudMarker.Tick(now), real);
+        Run("capture", () => DebugCapture.Tick(real), real);
     }
 
     private static void Run(string key, Action a, float real)
