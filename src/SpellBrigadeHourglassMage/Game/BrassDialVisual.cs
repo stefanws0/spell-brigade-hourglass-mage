@@ -21,6 +21,7 @@ internal sealed class BrassDialVisual : IGrainVisual
 {
     private static readonly Color Sepia = new(1.0f, 0.86f, 0.62f, 1f);
     private static readonly Color Warm = new(0.06f, 0.04f, 0.0f, 1f);
+    private static readonly Color SepiaTone = new(0.60f, 0.50f, 0.36f, 1f);
     private static readonly Color EdgeTint = new(1.0f, 0.80f, 0.38f, 1f);
     private static readonly Color Outline = new(0.42f, 0.22f, 0.06f, 1f);
     private static readonly Color Brass = new(0.93f, 0.72f, 0.28f, 1f);
@@ -34,8 +35,8 @@ internal sealed class BrassDialVisual : IGrainVisual
 
     private readonly GameObject _root;       // at the centre, unscaled
     private readonly Transform _dial;        // flat, scaled by the radius: everything built at radius 1
-    private readonly Transform _sepiaT, _warmT, _edgeT, _handPivot, _shockT, _flashT;
-    private readonly Material? _sepia, _warm, _edge, _wedge, _shock, _flash, _lightBand, _shadeBand;
+    private readonly Transform _sepiaT, _warmT, _toneT, _edgeT, _handPivot, _shockT, _flashT;
+    private readonly Material? _sepia, _warm, _tone, _edge, _wedge, _shock, _flash, _lightBand, _shadeBand;
     private readonly ParticleSystem? _orbit, _suck, _burst, _tick, _sparkles;
     private readonly float _orbitRate, _suckRate, _sparkleRate;
     private readonly GameObject? _fx;
@@ -59,6 +60,10 @@ internal sealed class BrassDialVisual : IGrainVisual
         _sepiaT = FlatQuad("Sepia", _sepia, 2f, 0.02f);
         _warm = ParticleMat("BrassWarm", SoftDisc(), multiply: false, 3001);
         _warmT = FlatQuad("Warm", _warm, 2f, 0.019f);
+        // multiply can't turn green grass brown: an alpha-blended sepia mid-tone on top does (0.8.0 review v3), its
+        // alpha mottled by noise so it isn't flat. The game has no shader that reads the screen for a real desaturate.
+        _tone = ParticleMat("BrassTone", NoisyDisc(), multiply: false, 3001, alphaBlend: true);
+        _toneT = FlatQuad("Tone", _tone, 2f, 0.021f);
 
         // 2. the game's brushy edge: only its bright band (texture radius 0.62-0.82, peak 0.73) on a ring mesh over the
         //    frame, so nothing washes inwards (0.8.0 review: the whole texture made a wide cream band)
@@ -212,6 +217,7 @@ internal sealed class BrassDialVisual : IGrainVisual
         float sr = t < BrassTiming.Impact ? radius : r;
         _sepiaT.localScale = new Vector3(sr * 2f, sr * 2f, 1f);
         _warmT.localScale = _sepiaT.localScale;
+        _toneT.localScale = _sepiaT.localScale;
         float strength = ModConfig.SepiaStrength.Value / 0.7f;
         var grey = new Color(1f - dark, 1f - dark, 1f - dark, 1f);
         var tint = Color.Lerp(grey, Sepia, sepiaF);
@@ -219,6 +225,7 @@ internal sealed class BrassDialVisual : IGrainVisual
         float alpha = Mathf.Lerp(dark > 0f ? 1f : 0f, 0.32f * strength, sepiaF) * BrassTiming.Fade(rem);
         SetCol(_sepia, new Color(tint.r, tint.g, tint.b, Mathf.Clamp01(alpha)));
         SetCol(_warm, new Color(Warm.r, Warm.g, Warm.b, 0.35f * sepiaF * strength * BrassTiming.Fade(rem)));
+        SetCol(_tone, new Color(SepiaTone.r, SepiaTone.g, SepiaTone.b, Mathf.Clamp01(0.35f * strength * sepiaF * BrassTiming.Fade(rem))));
 
         // edge: alpha 0.12 (+ the tick pulse), turning slowly
         float edgeA = (0.12f + BrassTiming.EdgePulse(t, duration)) * fade;
@@ -531,7 +538,7 @@ internal sealed class BrassDialVisual : IGrainVisual
     /// A clone of one of the game's "Universal Render Pipeline/Particles/Unlit" materials set to Multiply
     /// (dst x colour, lerped to white by alpha: the sepia) or Additive. Falls back to the mod's unlit alpha material.
     /// </summary>
-    private static Material? ParticleMat(string name, Texture? tex, bool multiply, int queue)
+    private static Material? ParticleMat(string name, Texture? tex, bool multiply, int queue, bool alphaBlend = false)
     {
         if (!_searchedTemplate)
         {
@@ -561,7 +568,15 @@ internal sealed class BrassDialVisual : IGrainVisual
         mat.SetFloat("_Surface", 1f);
         mat.SetFloat("_ZWrite", 0f);
         mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        if (multiply)
+        if (alphaBlend)
+        {
+            mat.SetFloat("_Blend", 0f);                                   // URP particles: Alpha
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.DisableKeyword("_ALPHAMODULATE_ON");
+            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+        }
+        else if (multiply)
         {
             mat.SetFloat("_Blend", 3f);                                   // URP particles: Multiply
             mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.DstColor);
@@ -580,6 +595,45 @@ internal sealed class BrassDialVisual : IGrainVisual
 
         mat.renderQueue = queue;
         return mat;
+    }
+
+    private static Texture2D? _noisyDisc;
+
+    /// <summary>The soft disc with its alpha mottled 70-100 % by smooth value noise (the sepia tone isn't flat).</summary>
+    private static Texture2D NoisyDisc()
+    {
+        if (_noisyDisc != null) return _noisyDisc;
+        const int n = 256, g = 9;
+        var rnd = new System.Random(23);
+        var grid = new float[g * g];
+        for (int i = 0; i < grid.Length; i++) grid[i] = (float)rnd.NextDouble();
+        float Noise(float x, float y)
+        {
+            int x0 = (int)x, y0 = (int)y;
+            float fx = x - x0, fy = y - y0;
+            fx = fx * fx * (3 - 2 * fx);
+            fy = fy * fy * (3 - 2 * fy);
+            float G(int a, int b) => grid[(b % g) * g + a % g];
+            return Mathf.Lerp(Mathf.Lerp(G(x0, y0), G(x0 + 1, y0), fx), Mathf.Lerp(G(x0, y0 + 1), G(x0 + 1, y0 + 1), fx), fy);
+        }
+
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "HourglassMage_NoisyDisc" };
+        tex.hideFlags = HideFlags.HideAndDontSave;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        var px = new Il2CppStructArray<Color32>(n * n);
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+            float d = Mathf.Sqrt(dx * dx + dy * dy);
+            float nz = 0.65f * Noise(x / 32f, y / 32f) + 0.35f * Noise(x / 11f + 3f, y / 11f + 5f);
+            float a = Mathf.Clamp01((1f - d) / 0.03f) * (0.7f + 0.3f * nz);
+            px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+        }
+
+        tex.SetPixels32(px);
+        tex.Apply(false);
+        return _noisyDisc = tex;
     }
 
     private static Texture2D? _softDisc;
