@@ -82,4 +82,12 @@ public class ShapesTests
         for (int i = 1; i < xy.Length; i += 2) top = Math.Max(top, xy[i]);
         Assert.Equal(0.34f, top, 4);
     }
+
+    [Fact]
+    public void BankPieTurnsOrangeThenRed()
+    {
+        Assert.Equal(0, BorrowedTimeMath.BankBand(0.6f));
+        Assert.Equal(1, BorrowedTimeMath.BankBand(0.61f));
+        Assert.Equal(2, BorrowedTimeMath.BankBand(1f));
+    }
 }

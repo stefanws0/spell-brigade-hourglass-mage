@@ -76,4 +76,7 @@ public static class BorrowedTimeMath
         float p = (now - start) / duration;
         return p < 0f ? 0f : p > 1f ? 1f : p;
     }
+
+    /// <summary>The bank pie's colour band: 0 below 60 % of lethal, 1 from 60 %, 2 once the burst will kill.</summary>
+    public static int BankBand(float fill) => fill >= 1f ? 2 : fill > 0.6f ? 1 : 0;
 }
