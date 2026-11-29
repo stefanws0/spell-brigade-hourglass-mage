@@ -8,13 +8,13 @@ public static class Texts
     public const string Table = "Localization_Strings";
 
     /// <summary>The character's display name. Change it here only: every text below uses it.</summary>
-    public const string Name = "Hourglass Mage";
+    public const string Name = "Horatio";
 
     public const string Alias = "Keeper of the Last Grain";
     public const string PerkName = "Last Grain";
 
     public static string Description(LastGrainSettings s) =>
-        $"Time bends around the {Name}. When a hit drops them below {Pct(s.HpThreshold)} health, the last grain falls: " +
+        $"Time bends around {Name}. When a hit drops them below {Pct(s.HpThreshold)} health, the last grain falls: " +
         $"a bubble of slowed time holds every enemy near them.";
 
     /// <summary>The TRAITS row on the character-select screen.</summary>

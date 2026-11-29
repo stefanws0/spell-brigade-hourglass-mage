@@ -1,6 +1,6 @@
 # Hourglass Mage
 
-A new playable wizard: the **Hourglass Mage**, *Keeper of the Last Grain*. It has its own 3D model, skeleton and animations, and plays like
+A new playable wizard: **Horatio**, *Keeper of the Last Grain*, the hourglass mage. It has its own 3D model, skeleton and animations, and plays like
 Eugenie (her stats, spells and emotes).
 
 **Last Grain:** when a hit drops you below 30 % health, a clock dial unfolds around you for 4 seconds, its hands

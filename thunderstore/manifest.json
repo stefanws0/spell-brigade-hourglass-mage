@@ -1,8 +1,8 @@
 {
   "name": "Hourglass_Mage",
-  "version_number": "0.5.2",
+  "version_number": "0.5.3",
   "website_url": "https://github.com/stefanws0/spell-brigade-hourglass-mage",
-  "description": "A new playable wizard, the Hourglass Mage. Its Last Grain bubble slows enemies and their projectiles to 30% when a hit leaves you low.",
+  "description": "A new playable wizard: Horatio, Keeper of the Last Grain. Its Last Grain bubble slows enemies and their projectiles to 30% when a hit leaves you low.",
   "dependencies": [
     "BepInEx-BepInExPack_IL2CPP-6.0.788"
   ]

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3
+
+- The wizard has a name: **Horatio**, *Keeper of the Last Grain* (picked by Stefan). The character-select name,
+  description and READMEs use it; the mod and package stay "Hourglass Mage".
+
 ## 0.5.2
 
 - Character select: the Hourglass Mage has its own pose. The game's menu models play the gameplay Idle (there is no

@@ -1,6 +1,6 @@
 # Hourglass Mage
 
-A mod for The Spell Brigade that adds a new playable wizard: the **Hourglass Mage**, *Keeper of the Last Grain*.
+A mod for The Spell Brigade that adds a new playable wizard: **Horatio**, *Keeper of the Last Grain*, the hourglass mage.
 
 ![icon](thunderstore/icon.png)
 
