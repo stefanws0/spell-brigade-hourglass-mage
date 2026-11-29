@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.5
+
+- Last Grain lasts 50 % longer: LastGrain.Duration defaults to 6 s (was 4). A config still on the old default of 4 s
+  is moved to 6 s at start (logged once); a hand-picked duration stays. The dial's timeline already follows the
+  duration (unfold in the first 0.4 s, steady hands and backward sand in the middle, the racing hands and outro in
+  the last second), and the trait text shows the configured seconds.
+
 ## 0.7.4
 
 - Safety revert of the model: the own-rig mesh and animations (assets/HourglassMage_own.hgm, HourglassMage.hga) are

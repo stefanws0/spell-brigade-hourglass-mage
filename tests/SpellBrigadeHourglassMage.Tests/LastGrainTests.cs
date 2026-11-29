@@ -142,6 +142,30 @@ public class LastGrainTests
     }
 
     [Fact]
+    public void BubbleLastsFiftyPercentLongerThanBefore()
+    {
+        Assert.Equal(LastGrainSettings.OldDefaultDuration * 1.5f, new LastGrainSettings().Duration, 3);
+        var s = new LastGrainState(new LastGrainSettings { HpThreshold = 0.3f });
+        s.DebugActivate(0f);
+        Assert.Equal(6f, s.ActiveRemaining(0f), 3);
+        s.Update(20f, 100f, 5.9f);
+        Assert.Equal(GrainState.Active, s.State);
+    }
+
+    [Fact]
+    public void DialTimelineStretchesToTheDuration()
+    {
+        // unfold at the start and the 1 s outro at the end, whatever the duration: nothing ends early at 4 s
+        Assert.Equal(1f, DialTiming.UnfoldProgress(0.4f), 3);
+        Assert.Equal(0f, DialTiming.OutroProgress(6f - 4f), 3);           // 4 s into a 6 s bubble: still steady
+        Assert.True(DialTiming.Fade(4f, 2f) > 0.99f);
+        Assert.Equal(0.5f, DialTiming.OutroProgress(0.5f), 3);
+        Assert.Equal(0f, DialTiming.Fade(6f, 0f), 3);
+        // the hands keep turning backwards through the steady part and speed up only in the outro
+        Assert.True(DialTiming.MinuteAngle(4f, 2f) < DialTiming.MinuteAngle(3f, 3f));
+    }
+
+    [Fact]
     public void DefaultSlowIsSeventyPercent()
     {
         var d = new LastGrainSettings();

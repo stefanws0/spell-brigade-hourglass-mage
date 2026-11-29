@@ -15,13 +15,17 @@ public sealed class LastGrainSettings
     /// <summary>Health fraction (0..1) below which the bubble opens.</summary>
     public float HpThreshold = 0.30f;
 
-    public float Duration = 4f;
+    /// <summary>Seconds the bubble stays open. 6 since 0.7.5 (Stefan: 50 % longer; it was 4).</summary>
+    public float Duration = 6f;
     public float Cooldown = 45f;
     /// <summary>Metres. 7.8 since 0.7.2 (Stefan: 30 % bigger; it was 6).</summary>
     public float Radius = 7.8f;
 
     /// <summary>The default before 0.7.2: configs still holding it are moved to the new default.</summary>
     public const float OldDefaultRadius = 6f;
+
+    /// <summary>The default before 0.7.5: configs still holding it are moved to the new default.</summary>
+    public const float OldDefaultDuration = 4f;
 
     /// <summary>Slow strength passed to the game's slow-down stacks: 0.7 = enemies at 30 % speed.</summary>
     public float SlowFactor = 0.7f;

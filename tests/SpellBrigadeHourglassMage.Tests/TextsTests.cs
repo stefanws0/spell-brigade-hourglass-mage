@@ -14,7 +14,7 @@ public class TextsTests
         Assert.Contains("30%", t);
         Assert.Contains("70% slower", t);
         Assert.Contains("7.8 m", t);
-        Assert.Contains("4 s", t);
+        Assert.Contains("6 s", t);
         Assert.Contains("45 s", t);
     }
 

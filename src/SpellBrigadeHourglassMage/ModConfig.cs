@@ -38,6 +38,9 @@ internal static class ModConfig
 
     /// <summary>True when this start moved an old-default radius (6 m) to the 0.7.2 default.</summary>
     public static bool RadiusMigrated;
+
+    /// <summary>True when this start moved an old-default duration (4 s) to the 0.7.5 default.</summary>
+    public static bool DurationMigrated;
     public static ConfigEntry<float> SlowFactor = null!;
     public static ConfigEntry<bool> SlowProjectiles = null!;
     public static ConfigEntry<float> BubbleIntensity = null!;
@@ -57,8 +60,14 @@ internal static class ModConfig
     {
         HpThreshold = cfg.Bind("LastGrain", "HpThreshold", 0.30f,
             new ConfigDescription("Health fraction below which the bubble opens (0.30 = 30 %).", new AcceptableValueRange<float>(0.05f, 0.95f)));
-        Duration = cfg.Bind("LastGrain", "Duration", 4f,
+        Duration = cfg.Bind("LastGrain", "Duration", new LastGrainSettings().Duration,
             new ConfigDescription("Seconds the bubble stays open.", new AcceptableValueRange<float>(0.5f, 30f)));
+        // 0.7.5: the bubble lasts 50 % longer (4 -> 6 s). A config still on the old default moves with it; a hand-picked duration stays.
+        if (System.Math.Abs(Duration.Value - LastGrainSettings.OldDefaultDuration) < 0.001f)
+        {
+            Duration.Value = new LastGrainSettings().Duration;
+            DurationMigrated = true;
+        }
         Cooldown = cfg.Bind("LastGrain", "Cooldown", 45f,
             new ConfigDescription("Seconds before the bubble can open again (counted from when it closes).", new AcceptableValueRange<float>(1f, 600f)));
         Radius = cfg.Bind("LastGrain", "Radius", new LastGrainSettings().Radius,
