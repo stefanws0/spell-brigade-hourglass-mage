@@ -56,6 +56,7 @@ internal static class ModConfig
     public static ConfigEntry<bool> SlowedEnemyEffect = null!;
     public static ConfigEntry<bool> DebugHotkey = null!;
     public static ConfigEntry<bool> CaptureOnHotkey = null!;
+    public static ConfigEntry<bool> VisualSelfTest = null!;
     public static ConfigEntry<RigMode> Rig = null!;
     public static ConfigEntry<DialStyleMode> DialStyle = null!;
 
@@ -147,6 +148,9 @@ internal static class ModConfig
         DebugHotkey = cfg.Bind("Debug", "Hotkey", false,
             "For testing: Ctrl+G opens the bubble on your own Hourglass Mage right away (cooldown and health ignored); " +
             "Ctrl+F12 saves a screenshot any time (menu, select screen, run) into BepInEx/HourglassCaptures.");
+        VisualSelfTest = cfg.Bind("Debug", "VisualSelfTest", false,
+            "Developer check: once you're in a run as Horatio (solo or host), plays a scripted look at Last Grain and every " +
+            "Borrowed Time element, saves captures into BepInEx/HourglassCaptures/selftest_<time>, logs frame times, then QUITS the game. Leave off.");
         CaptureOnHotkey = cfg.Bind("Debug", "CaptureOnHotkey", false,
             "With Hotkey on: Ctrl+G (Last Grain) and Ctrl+B (Borrowed Time) also save ONE screenshot (2 s into the bubble, " +
             "1.5 s after the pin). Off by default: the game build has no ScreenCapture, so a shot re-renders the cameras " +

@@ -71,6 +71,7 @@ internal static class ProjectileLook
     private static void Postfix(ProjectileSpell __instance, ProjectileController __result, ElementType element)
     {
         if (__result == null || __instance == null) return;
+        if (VisualSelfTest.DebugElement is { } forced) element = (ElementType)forced;
         try
         {
             bool ours = __instance.SpellType == Horatios.Host && Horatios.IsHoratio(__instance.OwnerClientId);
@@ -93,6 +94,17 @@ internal static class ProjectileLook
         {
             ModLog.ErrorThrottled("bt-look", ex, Time.unscaledTime, 30f);
         }
+    }
+
+    /// <summary>True while one of our bolts is flying and between <paramref name="min"/> and <paramref name="max"/> s old.</summary>
+    public static bool BoltInFlight(float min, float max)
+    {
+        float now = Time.time;
+        foreach (var look in Looks.Values)
+            if (look.Ours && look.Projectile != null && !look.Projectile.WasCollected && look.Projectile.activeInHierarchy &&
+                now - look.Born >= min && now - look.Born <= max)
+                return true;
+        return false;
     }
 
     private static Look Create(GameObject projectile, IntPtr key)

@@ -203,6 +203,9 @@ internal sealed class PocketWatch
         }
     }
 
+    /// <summary>The watch's height in the world (self-test).</summary>
+    public float Y => _root != null ? _root.transform.position.y : 0f;
+
     /// <summary>A banked hit: the watch jumps and the field flashes once.</summary>
     public void Hit() => _hitAt = Time.time;
 

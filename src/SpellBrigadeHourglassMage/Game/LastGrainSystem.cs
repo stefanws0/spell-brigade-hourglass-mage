@@ -51,6 +51,9 @@ internal static class LastGrainSystem
     /// </summary>
     public static event Action<ulong, Vector3>? LastGrainEnded;
 
+    /// <summary>Set by the visual self-test: open the local bubble next frame, as Ctrl+G does.</summary>
+    public static bool DebugRequest;
+
     /// <summary>Centres (x, z) of the open bubbles, for the projectile patches.</summary>
     public static readonly List<Vector2> ActiveCenters = new();
 
@@ -136,8 +139,9 @@ internal static class LastGrainSystem
         }
 
         var before = t.State.State;
-        if (t.Local && ModConfig.DebugHotkey.Value && CtrlG())
+        if (t.Local && (DebugRequest || ModConfig.DebugHotkey.Value && CtrlG()))
         {
+            DebugRequest = false;
             ModLog.Info($"Debug hotkey pressed -> Last Grain (was {t.State.State}; cooldown and health ignored).");
             t.State.DebugActivate(now);
         }

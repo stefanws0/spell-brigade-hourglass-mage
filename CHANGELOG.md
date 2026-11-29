@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.18
+
+- Last Grain: the brass frame 1.5x wider with a darker outline, the 12 markers 1.5x bigger (they were lost at game
+  distance), half the sand around Horatio, kept within about half the radius.
+- Borrowed Time's magic takes the cast's element, like vanilla: field, swirl, halo, sparks, burst ring for Default,
+  Fire, Ice, Lightning, Acid, Dark, and the Elements mod's Earth and Air (two-element slots: field from the first,
+  swirl and sparks from the second). The watch case and cog body stay painted gold. With an element the bank
+  warning is brightness and a pulse instead of gold > orange > red.
+- The cog spins at the vanilla Sawblade's rate (432 deg/s; new setting BorrowedTime.Visual.BoltSpin) with a fainter
+  smear, and flies with the vanilla Sawblade's own trail and sparks for the element instead of the sand ribbon.
+- The pocket watch floats WatchGap (0.35 m) over the enemy's visible model: it stays above tall enemies and follows
+  enemies Air lifts.
+- Debug.VisualSelfTest (off): a scripted in-game check with captures and frame times that quits the game when done
+  and switches itself off.
+
 ## 0.7.17
 
 - Fix (Stefan on 0.7.16: Ctrl+G lagged, a square around the circle, the rest foggy): Last Grain's sepia layers are real

@@ -48,6 +48,7 @@ public class BorrowedTimeRunner : MonoBehaviour
         Run("bt-impact", () => ImpactFx.Tick(now), real);
         Run("bt-bursts", () => BurstFx.Tick(now), real);
         Run("bt-gears", () => ProjectileLook.Tick(Time.deltaTime), real);
+        Run("bt-selftest", () => VisualSelfTest.Tick(real), real);
     }
 
     public void LateUpdate()

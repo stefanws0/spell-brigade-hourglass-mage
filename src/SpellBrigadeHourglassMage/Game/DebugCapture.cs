@@ -62,9 +62,17 @@ public static class DebugCapture
             }
     }
 
-    private static void Shoot(string tag)
+    /// <summary>Frame of the last shot (a shot re-renders the cameras: the self-test leaves that frame out of its timings).</summary>
+    public static int LastShotFrame = -10;
+
+    /// <summary>One shot now into HourglassCaptures\<paramref name="subdir"/> (the visual self-test).</summary>
+    public static void ShootInto(string subdir, string tag) => Shoot(tag, subdir);
+
+    private static void Shoot(string tag, string? subdir = null)
     {
+        LastShotFrame = Time.frameCount;
         var dir = Path.Combine(Paths.BepInExRootPath, "HourglassCaptures");
+        if (subdir != null) dir = Path.Combine(dir, subdir);
         Directory.CreateDirectory(dir);
         var file = Path.Combine(dir, $"hg_{DateTime.Now:yyyyMMdd_HHmmss_fff}_{tag}.png");
         string how;

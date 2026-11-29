@@ -95,8 +95,74 @@ internal static class ClockSystem
             if (hc == null) continue;
             c.Payload.Visual ??= PocketWatch.Create(c.Payload.Look);
             c.Payload.Visual?.Show(TopOf(c.Payload), BorrowedTimeMath.Progress(now, c.Start, c.Duration),
-                BorrowedTimeMath.Fill(c.Bank, hc.CurrentHealth), now);
+                VisualSelfTest.DebugFill ?? BorrowedTimeMath.Fill(c.Bank, hc.CurrentHealth), now);
         }
+    }
+
+    /// <summary>Self-test: pins a clock on the enemy whose visible model is tallest; returns its name and height.</summary>
+    public static string DebugPinTallest(float now)
+    {
+        var me = Horatios.LocalHoratio;
+        if (me == null || Enemy.AllEnemies == null) return "none (not in a run)";
+        EnemyHealthContainer? best = null;
+        float bestH = 0f;
+        string name = "none";
+        foreach (var e in Enemy.AllEnemies)
+        {
+            var hb = e != null ? e.hitbox : null;
+            var h = hb != null ? hb.HealthContainer?.TryCast<EnemyHealthContainer>() : null;
+            if (h == null || h.CurrentHealth <= 0f) continue;
+            var r = new Refs { Health = h, Enemy = e };
+            var body = Body(r);
+            if (body == null) continue;
+            float lo = float.MaxValue, hi = float.MinValue;
+            foreach (var rd in body)
+            {
+                if (rd == null || !rd.enabled) continue;
+                var b = rd.bounds;
+                lo = Math.Min(lo, b.min.y);
+                hi = Math.Max(hi, b.max.y);
+            }
+
+            if (hi - lo > bestH)
+            {
+                bestH = hi - lo;
+                best = h;
+                name = e!.gameObject.name;
+            }
+        }
+
+        if (best != null) OnBoltHit(best, me.OwnerClientId, now);
+        return FormattableString.Invariant($"'{name}', model {bestH:0.00} m tall");
+    }
+
+    /// <summary>Self-test: logs each live watch's height over its enemy's visible model top (should be WatchGap).</summary>
+    public static void LogWatchGaps(string what)
+    {
+        foreach (var c in Book.All)
+        {
+            var body = Body(c.Payload);
+            if (body == null || c.Payload.Visual == null) continue;
+            float hi = float.MinValue;
+            foreach (var rd in body)
+                if (rd != null && rd.enabled)
+                    hi = Math.Max(hi, rd.bounds.max.y);
+            var lift = c.Payload.Enemy != null && c.Payload.Enemy.visualsRoot != null ? c.Payload.Enemy.visualsRoot.localPosition.y : 0f;
+            ModLog.Info(FormattableString.Invariant(
+                $"Visual self-test: {what}: watch over '{(c.Payload.Enemy != null ? c.Payload.Enemy.gameObject.name : "?")}' at {c.Payload.Visual.Y - hi:0.00} m above the model top (visualsRoot lift {lift:0.00} m)."));
+        }
+    }
+
+    /// <summary>Self-test: true when a clocked enemy's visualsRoot is lifted more than <paramref name="dy"/> (Air).</summary>
+    public static bool AnyLifted(float dy)
+    {
+        foreach (var c in Book.All)
+        {
+            var e = c.Payload.Enemy;
+            if (e != null && e.visualsRoot != null && e.visualsRoot.localPosition.y > dy) return true;
+        }
+
+        return false;
     }
 
     /// <summary>From the damage hook: a Borrowed Time bolt of <paramref name="owner"/> hit <paramref name="hc"/>.</summary>
@@ -107,6 +173,7 @@ internal static class ClockSystem
         var identity = Horatios.Get(owner);
         var (lifeNow, lifeBase) = Horatios.Stat(identity, StatType.LifeTime);
         float duration = BorrowedTimeMath.ScaleByStat(_s.ClockDuration, lifeNow, lifeBase);
+        if (VisualSelfTest.DebugElement is { } forced) element = (ElementType)forced;
         var refs = new Refs { Health = hc, Enemy = FindEnemy(hc), Look = ElementColorsGame.For(element) };
         var c = Book.TryPin(key, owner, now, duration, hc.MaxHealth, _s.BankCapMultiplier, refs);
         if (c == null) return;
@@ -304,7 +371,7 @@ internal static class ClockSystem
         }
     }
 
-    private static void DebugPinNearest(float now)
+    public static void DebugPinNearest(float now, bool schedule = true)
     {
         var me = Horatios.LocalHoratio;
         var body = me != null ? me.currentGameplayPlayer : null;
@@ -334,7 +401,7 @@ internal static class ClockSystem
 
         ModLog.Info($"Borrowed Time debug: Ctrl+B pinned clocks on {Math.Min(6, list.Count)} enemies ({Book.Count} live).");
         // screenshots of the watches (pop-in, banking, near the burst), like Ctrl+G does for Last Grain
-        SpellBrigadeHourglassMage.Game.DebugCapture.Schedule("watch", SpellBrigadeHourglassMage.Game.DebugCapture.WatchTimes);
+        if (schedule) SpellBrigadeHourglassMage.Game.DebugCapture.Schedule("watch", SpellBrigadeHourglassMage.Game.DebugCapture.WatchTimes);
     }
 
     private static bool CtrlB()
