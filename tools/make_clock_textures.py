@@ -194,3 +194,15 @@ ImageDraw.Draw(gem).ellipse([G * 0.44, G * 0.44, G * 0.56, G * 0.56], fill=VIO_L
 g = Image.alpha_composite(g, gem.filter(ImageFilter.GaussianBlur(1)))
 g.save(f'{out}/ClockGear.png')
 print('wrote ClockFace, ClockRim, Numeral01..12, HandHour, HandMinute, ClockGear')
+
+# ---------- particle grain: soft glow with a bright core (used for every particle the mod spawns) ----------
+P = 64
+grain = Image.new('RGBA', (P, P), (0, 0, 0, 0))
+gd = ImageDraw.Draw(grain)
+gd.ellipse([P * 0.18, P * 0.18, P * 0.82, P * 0.82], fill=(255, 255, 255, 150))
+grain = grain.filter(ImageFilter.GaussianBlur(6))
+core = Image.new('RGBA', (P, P), (0, 0, 0, 0))
+ImageDraw.Draw(core).ellipse([P * 0.36, P * 0.36, P * 0.64, P * 0.64], fill=(255, 255, 255, 255))
+grain = Image.alpha_composite(grain, core.filter(ImageFilter.GaussianBlur(2)))
+grain.save(f'{out}/Grain.png')
+print('wrote Grain')

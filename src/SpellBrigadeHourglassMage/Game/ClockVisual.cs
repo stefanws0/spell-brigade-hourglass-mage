@@ -54,7 +54,7 @@ internal sealed class ClockVisual
         _hourPivot = Hand("Hour", "HandHour.png", 3005, out _hourMat);
         _minutePivot = Hand("Minute", "HandMinute.png", 3006, out _minuteMat);
         _gear = Quad("Gear", "ClockGear.png", 3007);
-        _sparkles = Fx.Sand(_root.transform, "RimSparkles", 1f, 6f, 0f, 0.1f, Fx.Gold, ParticleSystemShapeType.Circle, 0.35f, speed: 0f);
+        _sparkles = Fx.Sand(_root.transform, "RimSparkles", 1f, 8f, 0f, 0.25f, Fx.Gold, ParticleSystemShapeType.Circle, 0.35f, speed: 0f);
         _root.SetActive(false);
     }
 

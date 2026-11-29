@@ -39,6 +39,9 @@ internal static class LastGrainSystem
     private static readonly Dictionary<IntPtr, ParticleSystem> MarkFx = new();
     private static readonly Stack<ParticleSystem> FxPool = new();
     private static GameObject? _fxHolder;
+    private static ParticleSystem? _checkFx;
+    private static float _checkAt;
+    private static bool _checked;
 
     /// <summary>Centres (x, z) of the open bubbles, for the projectile patches.</summary>
     public static readonly List<Vector2> ActiveCenters = new();
@@ -247,6 +250,16 @@ internal static class LastGrainSystem
         }
 
         var (entered, left) = Marked.Update(inside);
+        if (!_checked && _checkFx != null && Time.realtimeSinceStartup >= _checkAt)
+        {
+            _checked = true;
+            var r = _checkFx.GetComponent<ParticleSystemRenderer>();
+            ModLog.Info($"Slowed-enemy effect check: {Marked.Inside.Count} enemies marked, first effect active {_checkFx.gameObject.activeInHierarchy}, " +
+                        $"playing {_checkFx.isPlaying}, particles {_checkFx.particleCount}, renderer enabled {r != null && r.enabled}, " +
+                        $"material {(r != null && r.sharedMaterial != null ? r.sharedMaterial.name : "none")}, " +
+                        $"world scale {_checkFx.transform.lossyScale}.");
+        }
+
         foreach (var p in left) Unmark(p);
         foreach (var p in entered)
         {
@@ -259,6 +272,7 @@ internal static class LastGrainSystem
                 fx.gameObject.SetActive(true);
                 fx.Play();
                 MarkFx[p] = fx;
+                if (_checkFx == null) { _checkFx = fx; _checkAt = Time.realtimeSinceStartup + 1f; }
             }
             catch (Exception ex)
             {
@@ -299,11 +313,11 @@ internal static class LastGrainSystem
 
         ModLog.StepOnce("markfx", "LastGrain: first slowed-enemy effect");
         // violet grains around the enemy's body with a few gold ones, slowly sinking like sand in an hourglass
-        var made = Fx.Sand(FxHolder(), "HourglassMage_SlowedSand", 0.6f, 20f, 0.05f, 0.12f, Fx.Violet, ParticleSystemShapeType.Sphere, 1.1f);
-        var gold = Fx.Sand(made.transform, "Gold", 0.5f, 8f, 0.15f, 0.08f, Fx.Gold, ParticleSystemShapeType.Sphere, 0.9f);
+        var made = Fx.Sand(FxHolder(), "HourglassMage_SlowedSand", 0.6f, 22f, 0.05f, 0.28f, Fx.Violet, ParticleSystemShapeType.Sphere, 1.1f);
+        var gold = Fx.Sand(made.transform, "Gold", 0.5f, 10f, 0.15f, 0.2f, Fx.Gold, ParticleSystemShapeType.Sphere, 0.9f);
         gold.transform.localRotation = Quaternion.identity;
         // grains frozen in the air above the enemy, as if time stopped mid-fall
-        var frozen = Fx.Sand(made.transform, "Frozen", 0.55f, 14f, 0f, 0.075f, Fx.Gold, ParticleSystemShapeType.Sphere, 1.6f, speed: 0.01f);
+        var frozen = Fx.Sand(made.transform, "Frozen", 0.55f, 16f, 0f, 0.18f, Fx.Gold, ParticleSystemShapeType.Sphere, 1.6f, speed: 0.01f);
         frozen.transform.localPosition = new Vector3(0f, 0.9f, 0f);
         frozen.transform.localRotation = Quaternion.identity;
         return made;

@@ -54,33 +54,16 @@ internal static class Fx
     }
 
     /// <summary>
-    /// The game's own soft particle material, taken from a sparkle effect on the wizard prefab, so the sand looks like
-    /// the game's other particles.
+    /// The material of every particle the mod spawns: our own soft grain (Grain.png) with the plain alpha-blend shader.
+    /// 0.2.0–0.4.0 borrowed the game's 'sparks' material, which rendered nothing on our particle systems (the game's
+    /// effect shaders expect extra per-particle data that only their own particle systems supply).
     /// </summary>
     public static Material? ParticleMaterial()
     {
         if (_particleMaterial != null || _searchedParticle) return _particleMaterial;
         _searchedParticle = true;
-        var prefab = CharacterSetup.Prefab;
-        if (prefab != null)
-        {
-            ParticleSystemRenderer? best = null;
-            foreach (var r in prefab.GetComponentsInChildren<ParticleSystemRenderer>(true))
-            {
-                if (r == null || r.sharedMaterial == null) continue;
-                var n = r.gameObject.name;
-                if (n.Contains("Sparks") || n.Contains("Icon") == false && best == null) best = r;
-                if (n.Contains("Sparks")) break;
-            }
-
-            if (best != null)
-            {
-                _particleMaterial = best.sharedMaterial;
-                ModLog.Info($"Sand particles use the game's material '{_particleMaterial.name}' (from {best.gameObject.name}).");
-            }
-        }
-
-        if (_particleMaterial == null) _particleMaterial = TexturedMaterial("HourglassMage_Grain", null, Color.white);
+        _particleMaterial = TexturedMaterial("HourglassMage_Grain", TextureFiles.Texture("Grain.png"), Color.white, 3010);
+        ModLog.Info($"Particles use the mod's own grain material ({(_particleMaterial != null ? "ok" : "MISSING")}).");
         return _particleMaterial;
     }
 

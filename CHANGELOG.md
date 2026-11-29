@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1
+
+- Fix: the sand on slowed enemies (and the dial's rim sparkles) didn't show. The particles borrowed the game's
+  'sparks' material, whose effect shader renders nothing on particle systems built by a mod. They now use the mod's
+  own soft grain (assets/Grain.png) and are 2-3 times bigger. The log reports, a second after the first enemy is
+  slowed, how many enemies carry the effect and how many particles it has.
+
 ## 0.4.0
 
 - Last Grain looks like a clock dial (design 1 of the concepts in docs/concepts/last-grain): a painted violet face
