@@ -30,8 +30,8 @@ public class WatchMathTests
         Assert.Equal((1f, 0.82f, 0.30f), WatchMath.FieldColor(0f));
         var half = WatchMath.FieldColor(0.5f);
         Assert.Equal(0.40f, half.G, 3);
-        Assert.Equal((0.95f, 0.22f, 0.12f), WatchMath.FieldColor(1f));
-        Assert.True(WatchMath.FieldColor(0.9f).G > 0.3f); // not red before it is lethal
+        Assert.Equal((0.9f, 0.15f, 0.08f), WatchMath.FieldColor(1f));
+        Assert.True(WatchMath.FieldColor(0.9f).G > 0.25f); // not red before it is lethal (red is G 0.15)
         Assert.True(WatchMath.FieldColor(0.5f).G < WatchMath.FieldColor(0f).G - 0.3f); // clearly orange at 50 %
         Assert.Equal(1f, WatchMath.Crack(0f), 3);
         Assert.Equal(0f, WatchMath.Crack(0.2f), 3);
@@ -51,7 +51,7 @@ public class WatchMathTests
         Assert.Equal(1.2f, WatchMath.Squash(0f), 3);
         Assert.Equal(1f, WatchMath.Squash(0.08f), 3);
         Assert.Equal((0.2f, 1f), WatchMath.Ring(0f));
-        Assert.Equal(1.1f, WatchMath.Ring(0.35f).Radius, 3);
+        Assert.Equal(1.1f, WatchMath.Ring(WatchMath.RingTime).Radius, 3);
         var g = WatchMath.Gear(0.35f);
         Assert.True(g.Up > 0f && g.Alpha > 0f);
         Assert.Equal(0f, WatchMath.Gear(0.7f).Alpha, 3);

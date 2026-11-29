@@ -14,7 +14,7 @@ public static class WatchMath
     public const float CogSpin = 1400f;       // degrees per second
     public const float SquashTime = 0.08f;
     public const float GearFlight = 0.7f;
-    public const float RingTime = 0.35f;
+    public const float RingTime = 0.25f;
     public const float HitStop = 0.05f;
     public const float MaxStagger = 0.06f;
 
@@ -43,13 +43,13 @@ public static class WatchMath
 
     /// <summary>
     /// The field colour for the bank against the enemy's current health: saturated gold (1, 0.82, 0.30) → a clear orange
-    /// (1, 0.40, 0.04) at 50 % → red (0.95, 0.22, 0.12) at lethal. Between 50 % and lethal it only goes half way to red,
+    /// (1, 0.40, 0.04) at 50 % → a deep red (0.9, 0.15, 0.08) at lethal. Between 50 % and lethal it only goes half way to red,
     /// so red always means "the burst will kill".
     /// </summary>
     public static (float R, float G, float B) FieldColor(float fill)
     {
         fill = Clamp01(fill);
-        (float, float, float) gold = (1f, 0.82f, 0.30f), orange = (1f, 0.40f, 0.04f), red = (0.95f, 0.22f, 0.12f);
+        (float, float, float) gold = (1f, 0.82f, 0.30f), orange = (1f, 0.40f, 0.04f), red = (0.9f, 0.15f, 0.08f);
         if (fill >= 1f) return red;
         if (fill <= 0.5f) return Lerp(gold, orange, fill / 0.5f);
         return Lerp(orange, red, (fill - 0.5f) / 0.5f * 0.5f);
@@ -70,7 +70,7 @@ public static class WatchMath
     /// <summary>The cog's launch squash: 1.2 → 1.0 over 80 ms.</summary>
     public static float Squash(float age) => 1f + 0.2f * (1f - Clamp01(age / SquashTime));
 
-    /// <summary>The burst ring: radius from 20 % to 110 % of the splash radius in 0.35 s (ease-out), alpha 1 → 0.</summary>
+    /// <summary>The burst ring: radius from 20 % to 110 % of the splash radius in 0.25 s (ease-out), alpha 1 → 0.</summary>
     public static (float Radius, float Alpha) Ring(float age)
     {
         float u = Clamp01(age / RingTime);

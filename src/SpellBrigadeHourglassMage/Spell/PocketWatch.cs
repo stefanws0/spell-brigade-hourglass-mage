@@ -106,6 +106,7 @@ internal sealed class PocketWatch
         _hand = Child(_wobble, "HandPivot");
         _hand.localPosition = new Vector3(0f, 0f, fz - 0.04f);
         var gold = SpellMaterials.Sawblade("WatchHand", 2000);
+        Brass(gold);
         _handMesh ??= MeshBuild.Painted("HourglassMage_WatchHand", Solids.Bar(0.13f, -0.14f, 0.75f, 0.07f, pointed: true), 0f, 0.75f, 0.035f);
         _hubMesh ??= MeshBuild.Painted("HourglassMage_WatchHub", Solids.Disc(0.13f, 0.09f, 16), 0f, 0.13f, 0.045f);
         MeshBuild.Part(_hand, "Hand", _handMesh, gold, Vector3.zero);
@@ -322,6 +323,35 @@ internal sealed class PocketWatch
         float pitch = e.x > 180f ? e.x - 360f : e.x;
         // yaw-only billboard, keeping a slight tilt towards the camera
         _billboard.rotation = Quaternion.Euler(Mathf.Clamp(pitch, 0f, 89f) * 0.45f, e.y, 0f);
+    }
+
+    private static Texture2D? _brassTex, _brassEm;
+
+    /// <summary>
+    /// Paints a Sawblade clone in the Meshy case's brass: a flat texture of the case texture's average colour (184, 131,
+    /// 61) and a flat 30 % emission map, so the hand and hub glow like the case under the same HDR gold.
+    /// </summary>
+    private static void Brass(Material? m)
+    {
+        if (m == null) return;
+        _brassTex ??= Flat("HourglassMage_Brass", new Color(184f / 255f, 131f / 255f, 61f / 255f, 1f));
+        _brassEm ??= Flat("HourglassMage_BrassEm", new Color(0.3f, 0.3f, 0.3f, 1f));
+        if (m.HasProperty("_Texture2D")) m.SetTexture("_Texture2D", _brassTex);
+        if (m.HasProperty("_EmmisionTexture")) m.SetTexture("_EmmisionTexture", _brassEm);
+        var gold = new Color(3.5f, 2.5f, 0f, 1f);
+        if (m.HasProperty("_EmmisionColor")) m.SetColor("_EmmisionColor", gold);
+        if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", gold);
+    }
+
+    private static Texture2D Flat(string name, Color c)
+    {
+        var t = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = name };
+        t.hideFlags = HideFlags.HideAndDontSave;
+        var px = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32>(16);
+        for (int i = 0; i < 16; i++) px[i] = c;
+        t.SetPixels32(px);
+        t.Apply(false);
+        return t;
     }
 
     private static Mesh CrackMesh(float len) =>
