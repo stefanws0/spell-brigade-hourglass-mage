@@ -126,7 +126,11 @@ internal static class LastGrainSystem
         }
 
         var before = t.State.State;
-        if (t.Local && ModConfig.DebugHotkey.Value && CtrlG()) t.State.ForceActivate(now);
+        if (t.Local && ModConfig.DebugHotkey.Value && CtrlG())
+        {
+            ModLog.Info($"Debug hotkey pressed -> Last Grain (was {t.State.State}; cooldown and health ignored).");
+            t.State.DebugActivate(now);
+        }
         t.State.Update(cur, max, now);
         if (before != GrainState.Active && t.State.State == GrainState.Active && t.Player != null)
         {

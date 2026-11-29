@@ -97,6 +97,17 @@ public sealed class LastGrainState
     /// <summary>Debug: open the bubble now if it is ready.</summary>
     public bool ForceActivate(float now) => State == GrainState.Available && Set(GrainState.Active, now);
 
+    /// <summary>
+    /// Debug hotkey: open the bubble now whatever the cooldown or health (0.6.0 used <see cref="ForceActivate"/>,
+    /// which did nothing while recharging, so Ctrl+G seemed dead for 45 s after every bubble). A bubble already open
+    /// starts over.
+    /// </summary>
+    public bool DebugActivate(float now)
+    {
+        if (State == GrainState.Active) StateStart = now;
+        return Set(GrainState.Active, now) || true;
+    }
+
     private bool Set(GrainState s, float now)
     {
         bool changed = State != s;

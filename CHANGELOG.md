@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.1
+
+- Fix: Ctrl+G (Debug.Hotkey) did nothing while Last Grain was recharging, so after the first bubble it seemed dead
+  for 45 s. The hotkey now opens the bubble whatever the cooldown or health (pressing it again while open starts it
+  over) and logs "Debug hotkey pressed -> Last Grain".
+- Fix: the VFX bundle dial was never used in a run. Unity freed the bundle's prefabs at the first scene change
+  (UnloadUnusedAssets doesn't see the mod's reference), so the dial silently fell back to the code-built one. The
+  prefabs are now kept (DontUnloadUnusedAsset) and the bundle reloads itself if they vanish anyway.
+
 ## 0.6.0
 
 - The Last Grain dial and the slowed-enemy effect come from the mod's own Unity AssetBundle (assets/HourglassVfx.bundle,

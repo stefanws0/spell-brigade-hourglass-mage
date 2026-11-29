@@ -122,6 +122,20 @@ public class LastGrainTests
     }
 
     [Fact]
+    public void DebugHotkeyIgnoresCooldownAndHealth()
+    {
+        var s = New();
+        Assert.True(s.ForceActivate(0));
+        s.Update(100, 100, 10f);                 // bubble over -> cooldown
+        Assert.Equal(GrainState.Cooldown, s.State);
+        Assert.False(s.ForceActivate(11f));      // the old hotkey path: blocked by the cooldown
+        Assert.True(s.DebugActivate(11f));       // the hotkey now: opens anyway, at full health
+        Assert.Equal(GrainState.Active, s.State);
+        Assert.True(s.DebugActivate(12f));       // pressed again while open: starts over
+        Assert.Equal(12f, s.StateStart);
+    }
+
+    [Fact]
     public void DefaultSlowIsSeventyPercent()
     {
         var d = new LastGrainSettings();

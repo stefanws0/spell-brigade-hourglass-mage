@@ -27,7 +27,26 @@ internal static class VfxBundle
 
     public static GameObject? Dial { get; private set; }
     public static GameObject? Slowed { get; private set; }
-    public static bool Ready => _stage == Stage.Ready && Dial != null;
+
+    /// <summary>
+    /// Ready and still loaded. 0.6.0 lost the prefabs at the first scene change: Unity's UnloadUnusedAssets frees
+    /// bundle assets nothing native references (our managed wrapper doesn't count), so the dial quietly fell back to
+    /// the code-built one. They are now marked DontUnloadUnusedAsset; if they vanish anyway, the bundle loads again.
+    /// </summary>
+    public static bool Ready
+    {
+        get
+        {
+            if (_stage != Stage.Ready) return false;
+            if (Dial != null) return true;
+            ModLog.Warn("VFX bundle prefab was unloaded by the game; loading the bundle again.");
+            if (_bundle != null) _bundle.Unload(false);
+            _bundle = null;
+            Dial = Slowed = null;
+            _stage = Stage.Idle;
+            return false;
+        }
+    }
 
     /// <summary>Called every frame; starts the load on the first call and advances it.</summary>
     public static void Tick()
@@ -64,6 +83,7 @@ internal static class VfxBundle
             case Stage.LoadingDial:
                 if (_assetReq == null || !_assetReq.isDone) return;
                 Dial = _assetReq.asset?.TryCast<GameObject>();
+                if (Dial != null) Dial.hideFlags |= HideFlags.DontUnloadUnusedAsset;
                 if (Dial == null)
                 {
                     Fail($"{DialName} missing from the bundle");
@@ -76,6 +96,7 @@ internal static class VfxBundle
             case Stage.LoadingSlowed:
                 if (_assetReq == null || !_assetReq.isDone) return;
                 Slowed = _assetReq.asset?.TryCast<GameObject>();
+                if (Slowed != null) Slowed.hideFlags |= HideFlags.DontUnloadUnusedAsset;
                 _stage = Stage.Ready;
                 ModLog.Info($"VFX bundle loaded in {(Time.realtimeSinceStartup - _started) * 1000f:0} ms: {DialName}" +
                             (Slowed != null ? $", {SlowedName}" : $" ({SlowedName} missing: slowed enemies use the code effect)") + ".");
