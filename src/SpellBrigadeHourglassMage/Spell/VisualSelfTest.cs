@@ -149,9 +149,7 @@ internal static class VisualSelfTest
                     break;
                 }
 
-                var mgr = NetworkSingleton<ImprovementsManager>.Instance;
-                if (mgr != null) mgr.AddSpellInfusion(Horatios.Host, (ElementType)103);
-                ModLog.Info($"Visual self-test: infused {Horatios.Host} with Air (103).");
+                ModLog.Info($"Visual self-test: Air through the Elements mod's Ctrl+Q path: {InfuseAir()}.");
                 _lifted = real + 20f;
                 Next(real, 1f);
                 break;
@@ -212,6 +210,29 @@ internal static class VisualSelfTest
         float p99 = sorted[Math.Min(sorted.Count - 1, (int)(sorted.Count * 0.99f))];
         ModLog.Info(FormattableString.Invariant(
             $"Visual self-test: frame times {what}: {Frames.Count} frames, average {sum / Frames.Count:0.0} ms, 99th percentile {p99:0.0} ms, max {max:0.0} ms."));
+    }
+
+    /// <summary>Calls SpellBrigadeElements.Game.TestHotkeys.Infuse(Wind) by reflection (soft dependency).</summary>
+    private static string InfuseAir()
+    {
+        try
+        {
+            foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                if (a.GetName().Name != "SpellBrigadeElements") continue;
+                var t = a.GetType("SpellBrigadeElements.Game.TestHotkeys");
+                var m = t?.GetMethod("Infuse", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                if (m == null) return "TestHotkeys.Infuse not found";
+                m.Invoke(null, new object[] { (ElementType)103 });
+                return "called";
+            }
+
+            return "Elements not loaded";
+        }
+        catch (Exception ex)
+        {
+            return "failed: " + (ex.InnerException ?? ex).Message;
+        }
     }
 
     private static bool ElementsLoaded()

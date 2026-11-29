@@ -25,6 +25,12 @@ internal static class Field
             if (dice != null)
             {
                 var m = new Material(dice) { name = "HourglassMage_" + name };
+                if (!SpellMaterials.Supported(m, name))
+                {
+                    UnityEngine.Object.Destroy(m);
+                    return SpellMaterials.Energy(name, SpellMaterials.CoreName, queue, out _);
+                }
+
                 m.hideFlags = HideFlags.HideAndDontSave;
                 if (m.HasProperty("_Color_Texture")) m.SetTexture("_Color_Texture", Texture2D.blackTexture);
                 if (m.HasProperty("_Emission_texture")) m.SetTexture("_Emission_texture", Texture2D.whiteTexture);
@@ -62,8 +68,9 @@ internal static class Field
         if (m == null) return;
         if (m.HasProperty("_Emission_Color"))
         {
-            // Dice: HDR emission like the pips (3.48, 2.44, 0) at full gold; the blue kept low so it stays saturated
-            float k = 3.5f * bright * fade;
+            // Dice-style face: emission about 1.3x at normal brightness. 0.7.19 used the pips' 3.5x over the WHOLE face and
+            // the in-game captures clipped: Dark (0.44, 0, 1) became pure magenta ("pink watches"), Ice and Fire white.
+            float k = 1.3f * bright * fade;
             m.SetColor("_Emission_Color", new Color(c.R * k, c.G * k, c.B * k * 0.3f, 0f));
             return;
         }

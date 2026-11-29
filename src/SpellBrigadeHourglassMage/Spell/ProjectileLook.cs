@@ -277,10 +277,10 @@ internal static class ProjectileLook
         look.Element = (int)element;
         var c = ElementColorsGame.For(element);
         var b = c.Base;
-        Field.Set(look.FieldMat, (b.R, b.G, b.B), 1.5f, 1f);
-        Field.SetSwirl(look.SwirlMat, c.Swirl1, c.Swirl2, 1.5f, 0.9f);
+        Field.Set(look.FieldMat, (b.R, b.G, b.B), 1.1f, 1f);
+        Field.SetSwirl(look.SwirlMat, c.Swirl1, c.Swirl2, 1f, 0.9f);
         var h = c.Hot;
-        SpellMaterials.SetColor(look.HotMat, new Color(h.R * 0.6f, h.G * 0.6f, h.B * 0.6f, 0.6f));
+        SpellMaterials.SetColor(look.HotMat, new Color(h.R * 0.35f, h.G * 0.35f, h.B * 0.35f, 0.35f));
         // the rim ring at about 60 % of the vanilla swirl's brightness: where vanilla carries most of the element colour
         SpellMaterials.SetEnergy(look.RimMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2), 0.6f, 0.6f);
         SpellMaterials.SetEnergy(look.SmearMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2.Normalized()), 1f, WatchMath.SmearFade(SpellConfig.BoltSpin.Value));

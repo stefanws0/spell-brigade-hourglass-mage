@@ -183,7 +183,7 @@ internal sealed class PocketWatch
             Field.Set(_field, _color, bright, k);
             Field.SetSwirl(_overlay, _look.Swirl1, _look.Swirl2, bright, k * 0.9f);
             var hc = _look.Hot.Lerp(new Rgb(1f, 1f, 1f), white);
-            float ha = k * (0.35f + 0.25f * Mathf.Clamp01(fill) + 0.4f * white) * (0.35f + 0.65f * left);
+            float ha = k * (0.2f + 0.15f * Mathf.Clamp01(fill) + 0.35f * white) * (0.35f + 0.65f * left);
             SpellMaterials.SetColor(_hot, new Color(hc.R * ha, hc.G * ha, hc.B * ha, ha));
             _hotT.gameObject.SetActive(ha > 0.01f);
         }

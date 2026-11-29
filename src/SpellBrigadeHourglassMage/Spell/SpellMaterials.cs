@@ -73,6 +73,7 @@ internal static class SpellMaterials
         m.renderQueue = queue;
         SetColor(m, tint);
         Log(name, HaloName);
+        if (!Supported(m, name)) return Fx.TexturedMaterial("HourglassMage_" + name, TextureFiles.Texture("Grain.png"), tint, queue);
         return m;
     }
 
@@ -84,6 +85,7 @@ internal static class SpellMaterials
         var m = new Material(src) { name = "HourglassMage_" + name };
         m.hideFlags = HideFlags.HideAndDontSave;
         Log(name, SawbladeName);
+        if (!Supported(m, name)) return Fx.TexturedMaterial("HourglassMage_" + name, null, new Color(0.95f, 0.68f, 0.16f, 1f), queue);
         return m;
     }
 
@@ -100,6 +102,12 @@ internal static class SpellMaterials
         m.hideFlags = HideFlags.HideAndDontSave;
         m.renderQueue = queue;
         Log(name, source);
+        if (!Supported(m, name))
+        {
+            fromGame = false;
+            return Fx.TexturedMaterial("HourglassMage_" + name, null, new Color(1f, 0.85f, 0.2f, 0.55f), queue);
+        }
+
         return m;
     }
 
@@ -186,6 +194,22 @@ internal static class SpellMaterials
         Found[name] = hit;
         if (hit == null) ModLog.InfoOnce("bt-mat-" + name, $"Borrowed Time: game material '{name}' not in memory yet; using the fallback look.");
         return hit;
+    }
+
+    private static readonly HashSet<string> Checked = new();
+
+    /// <summary>
+    /// Logs a cloned material's shader and whether this GPU/build supports it, once per name. False = it would draw as
+    /// the magenta error shader: callers fall back to the next layer.
+    /// </summary>
+    public static bool Supported(Material? m, string what)
+    {
+        if (m == null) return false;
+        var sh = m.shader;
+        bool ok = sh != null && sh.isSupported;
+        if (Checked.Add(what))
+            ModLog.Info($"Borrowed Time: material '{what}' shader '{(sh != null ? sh.name : "none")}' supported={ok}.");
+        return ok;
     }
 
     private static void Log(string what, string from)
