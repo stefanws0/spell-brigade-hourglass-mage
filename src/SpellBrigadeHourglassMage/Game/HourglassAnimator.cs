@@ -35,8 +35,8 @@ public class HourglassAnimator : MonoBehaviour
     {
     }
 
-    /// <summary>The Last Grain flip is off in 0.5.4 while it is being redone (the clip still ships, unused).</summary>
-    public const bool FlipEnabled = false;
+    /// <summary>The Last Grain flip: a twirl of the glass about its vertical axis since 0.5.5 (off in 0.5.4).</summary>
+    public const bool FlipEnabled = true;
 
     public void PlayFlip()
     {

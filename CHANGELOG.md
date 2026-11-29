@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.5
+
+- Run: upright. The torso stays within 1-2 degrees of its idle stance (like Eugenie's Move, whose upper body does not
+  lean into the run), chest up, the glass level over the pelvis; bounce, hip shift, counter-twist and arm swing kept.
+- Last Grain flip is back as a twirl: crouch, the glass rises 7 cm (its foot stays hidden in the collar), spins a full
+  turn about its own vertical axis with a coin-like wobble, drops back with a squash and bounce; small body hop.
+  Every loose part of the glass is now 100 % on the glass bone (glass parts reaching below the collar top used to
+  stretch into a cone).
+- Select: the same twirl with a small hop; the clock arm ticks one hour and back.
+- Menu idle: both arms go round the whole dial. The left arm ticks 12 -> 6, the right arm takes over at 6 and ticks
+  6 -> 12, they meet at 12 and the left arm carries on; relays are smooth, ticks snap.
+- Head spring: the velocity/acceleration tracking moved to Core/MotionTracker.cs; a unit test checks that a steady
+  run brings the glass back upright (the lean comes only from acceleration).
+
 ## 0.5.4
 
 - Fix: the glass and collar had about 35 % of every vertex weighted to the pelvis, so any turn of the glass sheared it.
