@@ -27,6 +27,9 @@ public class HourglassAnimator : MonoBehaviour
     private readonly HeadSpring _spring = new();
     private int _head = -1, _neck = -1;
     private float _collarFraction;
+
+    /// <summary>The base's rim lifts by radius·sin(tilt): past ~4 degrees it would show a gap on one side.</summary>
+    private const float MaxSeatedTilt = 4f;
     private Transform? _model;
     private readonly MotionTracker _motion = new();
     private bool _broken, _hasMoving, _hasSpeed, _menu;
@@ -110,7 +113,9 @@ public class HourglassAnimator : MonoBehaviour
                 // the glass leans about the top of the collar (10 cm above the Neck joint), so its foot stays seated
                 var hp = _anim.Bones[_head].Rest.Pos;
                 float len = MathF.Sqrt(hp.X * hp.X + hp.Y * hp.Y + hp.Z * hp.Z);
-                _collarFraction = len > 0.001f ? Math.Clamp(0.10f / len, 0f, 1f) : 0f;
+                // 0.7.1: the whole hourglass, base plate included, rocks about the underside of its base (at the Neck
+                // joint), so leaning never opens a gap between the base and the body
+                _collarFraction = 0f;
             }
 
             ModLog.InfoOnce(_menu ? "anim-ok-menu" : "anim-ok",
@@ -154,7 +159,7 @@ public class HourglassAnimator : MonoBehaviour
         _spring.Stiffness = ModConfig.HeadStiffness.Value;
         _spring.Damping = ModConfig.HeadDamping.Value;
         _spring.Gain = ModConfig.HeadGain.Value;
-        _spring.MaxTilt = Math.Clamp(ModConfig.HeadMaxTilt.Value, 0f, 20f);
+        _spring.MaxTilt = Math.Clamp(ModConfig.HeadMaxTilt.Value, 0f, MaxSeatedTilt);
         _spring.Step(dt, Vector3.Dot(acc, fwd), Vector3.Dot(acc, right)); // acceleration only: upright again at a steady run
         if (Math.Abs(_spring.TiltForward) < 0.01f && Math.Abs(_spring.TiltRight) < 0.01f) return;
 

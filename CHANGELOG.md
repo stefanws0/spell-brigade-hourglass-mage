@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.1
+
+- Puppet shoulders: the arms no longer drag the coat. Each sleeve is its own piece (the seam between sleeve and coat
+  is split, the sleeves sit only on the arm bones, the coat, collar and scarf carry no arm weight at all), a ball of
+  coat sits in each shoulder so a raised arm shows coat rather than a hole, and the shoulder trim that the sleeve used
+  to cover is tucked into it. Measured over every frame of every clip: torso, robe, collar and scarf vertices moved by
+  the arms 0.0 cm.
+- The hourglass stays seated: outside the twirl it never lifts and only rocks a little about the underside of its
+  base (idle and run rocking halved), and the head spring leans it about the same point, at most 4 degrees
+  (Model.HeadSpringMaxTilt). Base lift off the body: 0.0 cm in the menu, at most 0.5 cm idle, 1.2 cm running.
+- Builds now compile against the test profile's interop (it matches the current game; the Default profile's is older).
+- Review: docs/concepts/anim/v071/.
+
 ## 0.7.0
 
 - Horatio starts every run with his own spell, **Borrowed Time** (step 1 of the spec): spinning cogwheel bolts pin a

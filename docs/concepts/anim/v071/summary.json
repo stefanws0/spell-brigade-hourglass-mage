@@ -1,0 +1,127 @@
+{
+ "MenuIdle": {
+  "frames": 168,
+  "torso_moved_by_arms_max_cm": 0.0,
+  "sleeve_stretch": [
+   0.633,
+   1.467
+  ],
+  "base_lift_max_cm": 0.0,
+  "max_penetration": 0.0748,
+  "elbow_min": -0.0,
+  "elbow_max": 74.3,
+  "twist_max": 60.1,
+  "elbow_behind_back_frames": 0,
+  "stretch_min": 0.633,
+  "stretch_max": 1.467,
+  "frames_out_of_0.7_1.3": 168,
+  "stretch_sleeves": [
+   0.633,
+   1.467
+  ],
+  "stretch_robe": [
+   0.899,
+   1.198
+  ]
+ },
+ "Select": {
+  "frames": 24,
+  "torso_moved_by_arms_max_cm": 0.0,
+  "sleeve_stretch": [
+   0.634,
+   1.329
+  ],
+  "base_lift_max_cm": 8.66,
+  "max_penetration": 0.0,
+  "elbow_min": -0.0,
+  "elbow_max": 74.3,
+  "twist_max": 63.8,
+  "elbow_behind_back_frames": 0,
+  "stretch_min": 0.634,
+  "stretch_max": 1.329,
+  "frames_out_of_0.7_1.3": 24,
+  "stretch_sleeves": [
+   0.634,
+   1.329
+  ],
+  "stretch_robe": [
+   0.803,
+   1.303
+  ]
+ },
+ "Idle": {
+  "frames": 90,
+  "torso_moved_by_arms_max_cm": 0.0,
+  "sleeve_stretch": [
+   0.546,
+   1.374
+  ],
+  "base_lift_max_cm": 0.54,
+  "max_penetration": 0.0618,
+  "elbow_min": 56.0,
+  "elbow_max": 68.0,
+  "twist_max": 2.5,
+  "elbow_behind_back_frames": 0,
+  "stretch_min": 0.546,
+  "stretch_max": 1.374,
+  "frames_out_of_0.7_1.3": 90,
+  "stretch_sleeves": [
+   0.546,
+   1.374
+  ],
+  "stretch_robe": [
+   0.878,
+   1.123
+  ]
+ },
+ "Run": {
+  "frames": 16,
+  "torso_moved_by_arms_max_cm": 0.0,
+  "sleeve_stretch": [
+   0.441,
+   1.405
+  ],
+  "base_lift_max_cm": 1.19,
+  "max_penetration": 0.0846,
+  "elbow_min": 55.2,
+  "elbow_max": 84.8,
+  "twist_max": 7.8,
+  "elbow_behind_back_frames": 0,
+  "stretch_min": 0.441,
+  "stretch_max": 2.164,
+  "frames_out_of_0.7_1.3": 16,
+  "stretch_sleeves": [
+   0.441,
+   1.405
+  ],
+  "stretch_robe": [
+   0.652,
+   2.164
+  ]
+ },
+ "Flip": {
+  "frames": 24,
+  "torso_moved_by_arms_max_cm": 0.0,
+  "sleeve_stretch": [
+   0.482,
+   1.388
+  ],
+  "base_lift_max_cm": 8.66,
+  "max_penetration": 0.0695,
+  "elbow_min": 37.0,
+  "elbow_max": 77.0,
+  "twist_max": 3.8,
+  "elbow_behind_back_frames": 0,
+  "stretch_min": 0.482,
+  "stretch_max": 1.388,
+  "frames_out_of_0.7_1.3": 24,
+  "stretch_sleeves": [
+   0.482,
+   1.388
+  ],
+  "stretch_robe": [
+   0.841,
+   1.287
+  ]
+ }
+}

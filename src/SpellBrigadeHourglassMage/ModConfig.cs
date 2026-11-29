@@ -94,7 +94,7 @@ internal static class ModConfig
         HeadStiffness = cfg.Bind("Model", "HeadSpringStiffness", 90f, "Spring constant: higher = quicker, snappier wobble.");
         HeadDamping = cfg.Bind("Model", "HeadSpringDamping", 9f, "Damping: higher settles sooner; 19 = no overshoot at all.");
         HeadGain = cfg.Bind("Model", "HeadSpringGain", 0.35f, "Degrees of lean per m/s² of acceleration.");
-        HeadMaxTilt = cfg.Bind("Model", "HeadSpringMaxTilt", 10f, "Largest lean in degrees (the glass stays seated in its collar).");
+        HeadMaxTilt = cfg.Bind("Model", "HeadSpringMaxTilt", 4f, "Largest lean in degrees, at most 4 (the hourglass rocks on its base; more would lift the rim off the body).");
         DebugHotkey = cfg.Bind("Debug", "Hotkey", false,
             "For testing: Ctrl+G opens the bubble on your own Hourglass Mage right away (it still needs to be off cooldown).");
     }

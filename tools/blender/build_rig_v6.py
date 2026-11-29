@@ -63,6 +63,7 @@ for z in np.linspace(1.62, 1.82, 21):
 COLLAR_TOP = 1.22
 # the glass turns about its own centre: the middle of everything above the collar
 HEAD_Z0, HEAD_Z1 = COLLAR_TOP, float(P[:, 2].max())
+BASE_Z = float(min(P[i, 2] for i in range(len(P)) if 'Head' in W[i]))   # underside of the hourglass's base plate
 GLASS_C = (HEAD_Z0 + HEAD_Z1) / 2
 pel = ob['Pelvis'][0]
 PE = P[dom == 'Pelvis']
@@ -86,6 +87,7 @@ bone('Spine', ob['Back'][0], ob['Back'][1], 'Pelvis')
 bone('Chest', ob['Chest'][0], (ob['Chest'][1].x, ob['Chest'][1].y, 1.12), 'Spine')
 bone('Neck', (hx, hy, 1.12), (hx, hy, COLLAR_TOP), 'Chest')
 bone('Head', (hx, hy, GLASS_C), (hx, hy, GLASS_C + 0.3), 'Neck')
+BASE_PIVOT = Vector((hx, hy, BASE_Z + 0.01))
 for s in ('L', 'R'):
     bone(f'UpperArm.{s}', ob[f'ArmUpper.{s}'][0], ob[f'ArmUpper.{s}'][1], 'Chest')
     bone(f'LowerArm.{s}', ob[f'ArmLower.{s}'][0], ob[f'ArmLower.{s}'][1], f'UpperArm.{s}', True)
@@ -139,7 +141,7 @@ for s in ('L', 'R'):
         wa = n.get(f'UpperArm.{s}', 0) + n.get(f'LowerArm.{s}', 0)
         if wa <= 0: continue
         du, dl = seg_dist(P[i], sh, el) + 1e-3, seg_dist(P[i], el, wr) + 1e-3
-        ku, kl = du ** -4, dl ** -4
+        ku, kl = du ** -1, dl ** -1   # a soft elbow: the sleeve bends over a longer stretch
         n[f'UpperArm.{s}'] = wa * ku / (ku + kl); n[f'LowerArm.{s}'] = wa * kl / (ku + kl)
 # The model is ~1700 loose parts. Parts of the glass that reach below the collar top had their lowest vertices put on
 # the Neck, so lifting the glass stretched them into a cone. Every loose part with any vertex on the glass goes to the
@@ -191,43 +193,145 @@ for _s in ('L', 'R'):
             if not n: n['FlapBack' if P[i, 1] > float(pel.y) + 0.05 else 'FlapFront' if P[i, 1] < float(pel.y) - 0.05 else 'Pelvis'] = 1.0
             _lstray += 1
 print('LEG STRAYS: removed leg weights from', _lstray, 'vertices')
-# Shoulder falloff: vertices on the body side of the shoulder joint followed the upper arm 85-90 %, so raising or
-# swinging an arm pushed them into the chest and collar. The upper arm's share now fades in along the arm: nothing
-# medial to the joint, all of it 8 cm down the arm; the rest stays on the chest.
-_fall = 0
-for _s in ('L', 'R'):
-    _S0 = np.array(ob[f'ArmUpper.{_s}'][0]); _u0 = np.array(ob[f'ArmUpper.{_s}'][1]) - _S0; _u0 /= np.linalg.norm(_u0)
-    for i, n in enumerate(NW):
-        w = n.get(f'UpperArm.{_s}', 0.0)
-        if w <= 0: continue
-        k = smooth((float(np.dot(P[i] - _S0, _u0)) + 0.02) / 0.10)
-        if k < 1:
-            n[f'UpperArm.{_s}'] = w * k
-            n['Chest'] = n.get('Chest', 0.0) + w * (1 - k)
-            if n[f'UpperArm.{_s}'] < 1e-3: n.pop(f'UpperArm.{_s}')
-            _fall += 1
-print('SHOULDER FALLOFF: blended', _fall, 'vertices onto the chest')
+# ---------- puppet shoulders (0.6.4) ----------
+# Stefan: "the arms/sleeves are too connected to the body, still morphing the body". Like a puppet joint, each sleeve
+# is now its own piece: every face is either sleeve (left or right) or torso, the seam between them is ripped (the
+# shared vertices are split), the sleeves sit 100 % on their arm bones and the torso, robe, collar and scarf carry no
+# arm weight at all. A raised arm then moves its sleeve as a closed tube over the body and never pulls the cloth.
+# (Eugenie still blends 5 % of her vertices across the armpit; her short sleeves hide it, Horatio's coat doesn't.)
+import bmesh
+ARM_GROUPS = {s_: (f'UpperArm.{s_}', f'LowerArm.{s_}', f'Hand.{s_}') for s_ in ('L', 'R')}
+_SH = {s_: (np.array(ob[f'ArmUpper.{s_}'][0]), (lambda d: d / np.linalg.norm(d))(np.array(ob[f'ArmUpper.{s_}'][1]) - np.array(ob[f'ArmUpper.{s_}'][0]))) for s_ in ('L', 'R')}
+SLEEVE_CUT = 0.08   # the sleeve starts this far down the arm from the shoulder joint; above it is coat (shoulder pads, trim)
+def _vclass(i, n):
+    for s_, gs in ARM_GROUPS.items():
+        if sum(n.get(g, 0.0) for g in gs) >= 0.5:
+            S0, u0 = _SH[s_]
+            return s_ if float(np.dot(P[i] - S0, u0)) > SLEEVE_CUT else 'T'
+    return 'T'
+_vc = [_vclass(i, n) for i, n in enumerate(NW)]
+# The model is ~1700 small loose patches: decide per patch, by where its middle sits, so no patch is torn in two
+# (a patch that straddles the cut either rides with the arm or stays with the coat as a whole).
+_bmp = bmesh.new(); _bmp.from_mesh(body.data); _bmp.verts.ensure_lookup_table()
+_seenp = set()
+for _v in _bmp.verts:
+    if _v.index in _seenp: continue
+    _st = [_v]; _seenp.add(_v.index); _part = []
+    while _st:
+        _a = _st.pop(); _part.append(_a.index)
+        for _e in _a.link_edges:
+            _b = _e.other_vert(_a)
+            if _b.index not in _seenp: _seenp.add(_b.index); _st.append(_b)
+    _cls = [_vc[i] for i in _part]
+    _arm = max(('L', 'R'), key=_cls.count)
+    if _cls.count(_arm) * 2 >= len(_cls) and _cls.count(_arm) > 0:
+        S0, u0 = _SH[_arm]
+        _mid = P[_part].mean(0)
+        _c = _arm if float(np.dot(_mid - S0, u0)) > SLEEVE_CUT else 'T'
+    else:
+        _c = 'T'
+    for i in _part: _vc[i] = _c
+_bmp.free()
+# Coat patches round the shoulder that the sleeve used to cover now poke out when the arm is raised (shards of trim
+# and pad). Pull every coat vertex near and outside each shoulder joint into the shoulder ball (10.5 cm), so the coat
+# there is a smooth ball under the sleeve.
+_tucked = 0
+_sel = set()
+for i in range(len(P)):
+    if _vc[i] != 'T' or 'Head' in NW[i]: continue
+    for s_ in ('L', 'R'):
+        S0, u0 = _SH[s_]
+        d = P[i] - S0; L = float(np.linalg.norm(d))
+        lateral = (P[i, 0] - S0[0]) * (1 if s_ == 'L' else -1) > -0.04
+        down_arm = float(np.dot(d, u0)) > -0.02          # on the arm's side of the joint (pad edges, trim)
+        if 0.1 < L < 0.28 and (lateral or down_arm):
+            _sel.add(i)
+            P[i] = S0 + d * (0.1 / L); _tucked += 1
+if _sel:
+    for i in _sel: body.data.vertices[i].co = Vector(P[i])
+    body.data.update()
+print('SHOULDER TUCK: pulled', _tucked, 'coat vertices into the shoulder balls')
+_bm = bmesh.new(); _bm.from_mesh(body.data)
+_orig = _bm.verts.layers.int.new('orig')
+_bm.verts.ensure_lookup_table()
+for v in _bm.verts: v[_orig] = v.index
+def _fclass(f):
+    cs = [_vc[v[_orig]] for v in f.verts]
+    for s_ in ('L', 'R'):
+        if cs.count(s_) * 2 > len(cs): return s_
+    return 'T'
+_fc = {f.index: _fclass(f) for f in _bm.faces}
+_seam = [e for e in _bm.edges if len({_fc[f.index] for f in e.link_faces}) > 1]
+bmesh.ops.split_edges(_bm, edges=_seam)
+_bm.faces.ensure_lookup_table()
+# vertices still shared by faces of two classes only through a corner: separate those fans too
+_fcls = {}
+for f in _bm.faces:
+    for v in f.verts: _fcls.setdefault(v, set()).add(_fclass(f))
+for v, cl in list(_fcls.items()):
+    if len(cl) > 1 and v.is_valid: bmesh.utils.vert_separate(v, list(v.link_edges))
+_bm.verts.ensure_lookup_table(); _bm.faces.ensure_lookup_table()
+_newclass = {}
+for f in _bm.faces:
+    c = _fclass(f)
+    for v in f.verts: _newclass[v.index] = c
+# shoulder balls: a ball of coat round each shoulder joint (on the chest), so a raised arm shows coat, not a hole
+_uv = _bm.loops.layers.uv.active
+_balls = 0
+for s_ in ('L', 'R'):
+    S0, u0 = _SH[s_]
+    centre = Vector(S0 + u0 * 0.02)
+    # colour: the coat's purple, taken from the chest just inside the shoulder (on the body side, level with it)
+    best, buv = 9.0, None
+    sx = 1 if s_ == 'L' else -1
+    for f in _bm.faces:
+        if _fclass(f) != 'T': continue
+        for l in f.loops:
+            c = l.vert.co
+            if abs(c.z - centre.z) > 0.06 or (c.x - centre.x) * sx > -0.06 or c.y < -0.05: continue
+            dd = (c - centre).length
+            if dd < best: best, buv = dd, l[_uv].uv.copy()
+    res = bmesh.ops.create_uvsphere(_bm, u_segments=14, v_segments=9, radius=0.105, matrix=Matrix.Translation(centre))
+    for v in res['verts']:
+        v[_orig] = -1
+        for f in v.link_faces:
+            for l in f.loops: l[_uv].uv = buv
+    _balls += len(res['verts'])
+_bm.verts.ensure_lookup_table(); _bm.faces.ensure_lookup_table()
+for f in _bm.faces:
+    if any(v[_orig] < 0 for v in f.verts):
+        for v in f.verts: _newclass[v.index] = 'T'
+_src = [v[_orig] for v in _bm.verts]
+_ripped = len(_bm.verts) - len(P)
+_bm.to_mesh(body.data); body.data.update(); _bm.free()
+NW2 = []
+for i, o in enumerate(_src):
+    if o < 0:
+        NW2.append({'Chest': 1.0}); continue
+    n = dict(NW[o]); c = _newclass.get(i, _vc[o])
+    if c in ('L', 'R'):
+        n = {g: x for g, x in n.items() if g in ARM_GROUPS[c]} or {f'UpperArm.{c}': 1.0}
+    else:
+        n = {g: x for g, x in n.items() if not g.startswith(('UpperArm', 'LowerArm', 'Hand'))} or {'Chest': 1.0}
+    t = sum(n.values()); NW2.append({g: x / t for g, x in n.items()})
+NW = NW2
+P = np.array([v.co[:] for v in body.data.vertices])
+print('PUPPET SHOULDERS: shoulder balls', _balls, 'vertices;', 'ripped the sleeve seams,', _ripped, 'vertices split;', sum(1 for i in range(len(NW)) if _newclass.get(i) in ('L', 'R')), 'sleeve vertices')
 # The model is ~1700 loose parts welded only by position, and the cloth weights jump between neighbouring parts, so
-# the seams open and the cloth creases when the body bends. Smooth the cloth weights over space (Gaussian, 2.5 cm),
-# so coincident and neighbouring vertices of different parts move together. The glass, mitts, legs and feet keep theirs.
+# the seams open and the cloth creases when the body bends. Smooth the cloth weights over space (Gaussian), only
+# within one piece: torso with torso, each sleeve with itself. The glass, mitts, legs and feet keep theirs.
 from mathutils import kdtree as _kdt
 _SMOOTH = {'Pelvis', 'Spine', 'Chest', 'Neck', 'FlapFront', 'FlapBack', 'UpperArm.L', 'LowerArm.L', 'UpperArm.R', 'LowerArm.R'}
 _ok = [all(g in _SMOOTH for g in n) and len(n) > 0 for n in NW]
-def _region(i, n):
-    d = max(n, key=n.get) if n else ''
-    if not d.startswith(('UpperArm', 'LowerArm')): return 'T'
-    return 'T' if P[i, 2] > 0.84 else d[-1]   # armpit and shoulder blend into the torso; the cuffs never do
-_reg = [_region(i, n) for i, n in enumerate(NW)]   # the cuffs touch the robe at rest: never average those
+_reg = [_newclass.get(i, 'T') for i in range(len(NW))]
 _kd = _kdt.KDTree(len(P))
 for i in range(len(P)): _kd.insert(P[i], i)
 _kd.balance()
-_sig = 0.025
-_sig_pit = 0.05   # wider round the armpits, to spread the stretch of a raised arm over more of the cloth
 _new = []
 for i, n in enumerate(NW):
     if not _ok[i]: _new.append(n); continue
     acc = {}; tot = 0.0
-    sg = _sig_pit if (P[i, 2] > 0.84 and P[i, 2] < 1.12 and abs(P[i, 0]) > 0.2) else (0.045 if _reg[i] == 'T' else _sig)
+    sg = 0.045 if _reg[i] == 'T' else 0.06
     for co_, j, d in _kd.find_range(P[i], 3 * sg):
         if not _ok[j] or _reg[j] != _reg[i]: continue
         w = math.exp(-d * d / (2 * sg * sg)); tot += w
@@ -235,9 +339,6 @@ for i, n in enumerate(NW):
     _new.append({g: x / tot for g, x in acc.items() if x / tot > 0.01} if tot > 0 else n)
 NW = _new
 print('CLOTH SMOOTH: smoothed', sum(_ok), 'vertices')
-# Shoulder seam (checked, left as is): 5 edges where a sleeve top meets the collar flange stretch 1.4-2x at rest pose
-# and up to 4x in the run. Blending the seam across Neck/UpperArm/Chest only took the worst from 4.1x to 3.6x and made
-# the collar follow a raised arm, so the weights stay hard there.
 for g in list(body.vertex_groups): body.vertex_groups.remove(g)
 groups = {b.name: body.vertex_groups.new(name=b.name) for b in ad.bones}
 for i, n in enumerate(NW):
@@ -269,6 +370,8 @@ def key(action_name, frames, pose_fn, loop):
         pose = pose_fn(t)
         for pb in rig.pose.bones:
             r, l = pose.get(pb.name, ((0, 0, 0), (0, 0, 0)))
+            if pb.name == 'Head' and not pose.get('_free_head'):
+                r, l = seated_head(r, l)
             pb.rotation_quaternion = r if isinstance(r, Quaternion) else qlocal(pb.name, r); pb.location = vlocal(pb.name, l)
             pb.keyframe_insert('rotation_quaternion', frame=f); pb.keyframe_insert('location', frame=f)
     act.use_fake_user = True
@@ -276,6 +379,18 @@ def key(action_name, frames, pose_fn, loop):
     print('CLIP', action_name, frames, 'loop' if loop else 'once')
     return act
 S = math.sin; C = math.cos; TAU = 2 * math.pi
+# ---------- the glass stays seated (0.6.4) ----------
+# Since the base plate moves with the glass (0.6.2), any lift or a tilt about the glass's centre opened a gap between
+# the base and the body (Stefan: "the head looks less connected"). Outside the Flip/Select twirl the glass only
+# rocks about the middle of its base underside and never lifts.
+# BASE_PIVOT (the middle of the base underside) is set where the Head bone is made
+def seated_head(r, l):
+    R = (r if isinstance(r, Quaternion) else (Matrix.Rotation(math.radians(r[2]), 3, 'Z') @ Matrix.Rotation(math.radians(r[1]), 3, 'Y')
+         @ Matrix.Rotation(math.radians(r[0]), 3, 'X')).to_quaternion())
+    h = rig.data.bones['Head'].head_local
+    d = BASE_PIVOT - h
+    t = d - R @ d                              # keeps the pivot where it is
+    return R, (t.x, t.y, t.z)
 
 # ---------- arms (0.6.2) ----------
 # Every arm pose goes through one of two solvers so the joints behave like joints: the upper arm only swings (its
@@ -367,7 +482,7 @@ def idle(t):
         'Chest': ((-1.5 * br, -0.8 * shift_late, 1.2 * S(TAU * t + 2)), (0, 0, 0.006 * br)),
         'Neck': ((0.8 * br_late, 0.6 * shift_late, 0), (0, 0, 0)),
         # the glass: delayed bob (sinks into the collar a hair when the chest drops) and a damped sway
-        'Head': ((1.5 * br_late, 3.0 * shift_late, 0), (0, 0, 0.009 * br_late)),
+        'Head': ((0.8 * br_late, 1.4 * shift_late, 0), (0, 0, 0)),   # rocks on its base: small, or the rim lifts
         'FlapFront': ((-1.2 * br_late, 0, -1.5 * shift_late), (0, 0, 0)),
         'FlapBack': ((1.8 * br_late, 0, -2 * shift_late), (0, 0, 0)),
         'Thigh.L': ((0, -1.6 * shift, 0), (0, 0, 0)), 'Thigh.R': ((-3 * max(0.0, shift), -1.6 * shift, 0), (0, 0, 0)),
@@ -416,7 +531,7 @@ def run(t):
         'Spine': ((3 + 2 * push, 5 * C(TAU * (uL - 0.08 - F)) + 3 * C(TAU * (uL - 0.08 - 2 * F)), 5 * C(TAU * (uL - F))), (0, 0, 0)),
         'Chest': ((-2 + 1 * push, 1.5 * C(TAU * (uL - 0.08 - 3 * F)), 8 * C(TAU * (uL - 2 * F))), (0, 0, 0)),   # counter-twist
         'Neck': ((-1.5 - 1.5 * push, -2 * C(TAU * (uL - 3 * F)), -6 * C(TAU * (uL - 3 * F))), (0, 0, 0)),     # head keeps facing ahead
-        'Head': ((1.5 * S(TAU * (s_ - 0.35)), 3.5 * C(TAU * (uL - 0.08 - 3 * F)), 0),
+        'Head': ((0.8 * S(TAU * (s_ - 0.35)), 1.6 * C(TAU * (uL - 0.08 - 3 * F)), 0),
                  (0, 0, 0)),   # its late bob is keyed by ground_lock from the real pelvis motion
         'FlapFront': ((-10 - 10 * C(TAU * (s_ - 0.5 - 2 * F)), 0, 5 * C(TAU * (uL - 2 * F))), (0, 0, 0)),
         'FlapBack': ((26 + 12 * C(TAU * (s_ - 0.55 - 2 * F)), 0, -6 * C(TAU * (uL - 2 * F))), (0, 0, 0)),
@@ -464,6 +579,7 @@ def flip_pose(base, f, start=0):
     p['Pelvis'] = (base.get('Pelvis', ((0, 0, 0), (0, 0, 0)))[0], (0, 0, -0.05 * crouch + 0.06 * hop - 0.025 * land))
     p['Spine'] = ((4 * crouch - 2 * hop + 3 * land, base.get('Spine', ((0, 0, 0),))[0][1], 0), (0, 0, 0))
     p['Neck'] = ((0, 0, 0), (0, 0, -0.008 * land))
+    p['_free_head'] = True   # the twirl lifts and spins the glass about its own centre
     # Euler XYZ = Rz(spin) Ry Rx(wobble): the tilt is in the glass's own frame and turns with it, like a spinning coin
     p['Head'] = ((wobble, 0, spin), (0, 0, lift - 0.015 * land))
     return p
@@ -564,7 +680,7 @@ def menu_idle(t):
         'Spine': ((0, -1 + lean, 0), (0, 0, 0)),                      # leans away from a raised arm
         'Chest': ((0, -1.5 * imp, 0), (0, 0, 0)),
         'Neck': ((0, 0, 0), (0, 0, 0)),
-        'Head': ((0, -3 * imp * C(u * 1.6), 0), (0, 0, 0)),           # the glass jiggles on each tick
+        'Head': ((0, -1.5 * imp * C(u * 1.6), 0), (0, 0, 0)),         # the glass jiggles on each tick
         'Thigh.L': ((0, 3, 0), (0, 0, 0)), 'Thigh.R': ((0, -3, 0), (0, 0, 0)),
         'FlapFront': ((-2 * imp, 0, 0), (0, 0, 0)), 'FlapBack': ((2 * imp, 0, 0), (0, 0, 0)),
     }
@@ -666,7 +782,7 @@ def ground_lock(action_name):
     offs = []
     for f in range(n + 1):
         late = curve(keys, ((f % n) - 2.5) / n)
-        off = 0.32 * (late - Z[f % n])          # linear (no clamp to saturate into a pop): at most ~3 cm here
+        off = 0.0   # 0.6.4: the glass stays seated on the body (its lag shows as the late rock of the run instead)
         offs.append(round(off, 3))
         hb.location = hbase[f % n] + vlocal('Head', (0, 0, off)); hb.keyframe_insert('location', frame=f)
     nb = rig.pose.bones['Neck']
@@ -674,7 +790,7 @@ def ground_lock(action_name):
     for f in range(n):
         bpy.context.scene.frame_set(f); nbase.append(nb.location.copy())
     for f in range(n + 1):
-        off = 0.15 * (curve(keys, ((f % n) - 1.5) / n) - Z[f % n])
+        off = 0.0
         nb.location = nbase[f % n] + vlocal('Neck', (0, 0, off)); nb.keyframe_insert('location', frame=f)
     print('GLASSLAG', action_name, offs[:n])
 
