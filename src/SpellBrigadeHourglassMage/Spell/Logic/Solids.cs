@@ -146,7 +146,7 @@ public static class Solids
     /// <paramref name="fraction"/> of the circle starting <paramref name="start"/> of a turn after 12, clockwise as seen
     /// from -Z. Returns xy, uv and triangles (front facing -Z).
     /// </summary>
-    public static (float[] Xy, float[] Uv, int[] Tris) Swirl(float inner, float outer, float fraction, float start, int segmentsPerCircle, int rings = 4, float uOffset = 0f)
+    public static (float[] Xy, float[] Uv, int[] Tris) Swirl(float inner, float outer, float fraction, float start, int segmentsPerCircle, int rings = 4, float uOffset = 0f, float twist = 0.7f)
     {
         fraction = Math.Clamp(fraction, 0f, 1f);
         int segs = (int)Math.Round(fraction * segmentsPerCircle);
@@ -165,7 +165,7 @@ public static class Solids
                 double a = 2 * Math.PI * turn;
                 xy.Add((float)Math.Sin(a) * r);
                 xy.Add((float)Math.Cos(a) * r);
-                uv.Add(turn + uOffset);
+                uv.Add(turn + uOffset + twist * v); // the Sawblade's VfxSwirl twists u with the radius (a spiral)
                 uv.Add(v);
             }
         }
