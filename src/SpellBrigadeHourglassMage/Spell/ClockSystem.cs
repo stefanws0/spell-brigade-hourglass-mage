@@ -492,6 +492,9 @@ internal static class ClockSystem
     {
         int n = RedVariantMath.ChainTargets(RedVariants.Stacks(c.Owner, RedVariantMath.ChainReaction));
         if (n <= 0 || Enemy.AllEnemies == null) return;
+        // only a bolt's own clock chains: the planted ones don't chain again (Stefan's 0.7.21 play-test: one cast kept
+        // chaining through the whole horde, 1949 plants in a few minutes, "too many stopwatches")
+        if (c.ShareScale < 0.999f) return;
         Chained.Add((c.CastId, c.Enemy));
         var near = new List<(float d, EnemyHealthContainer h, Enemy e)>();
         foreach (var e in Enemy.AllEnemies)

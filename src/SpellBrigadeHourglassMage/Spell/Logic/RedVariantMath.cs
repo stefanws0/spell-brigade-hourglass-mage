@@ -35,7 +35,7 @@ public static class RedVariantMath
     public static string Description(int variant) => variant switch
     {
         Inheritance => "When a clocked enemy dies, its clock (time left and bank) jumps to the nearest unclocked enemy within 4 m.",
-        ChainReaction => "When a clock bursts, it plants a smaller clock (50% bank) on 1 more nearby enemy per stack. Each enemy once per cast.",
+        ChainReaction => "When a bolt's clock bursts, it plants a smaller clock (50% bank) on 1 more nearby enemy per stack. Planted clocks don't chain again.",
         Insurance => "Your bolts also pin a clock on teammates they pass: damage they take is banked and healed back at 12.",
         _ => "",
     };

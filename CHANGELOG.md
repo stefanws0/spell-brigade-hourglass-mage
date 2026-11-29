@@ -5,6 +5,8 @@
 - Borrowed Time casts every 4 s instead of 2.5 s (Stefan: too many watches). It's [BorrowedTime] Cooldown; configs
   still on the old 2.5 move to 4, a value set by hand stays. The clock itself still runs 3 s; Chain Reaction and
   Inheritance plant or move clocks, they don't cast.
+- Chain Reaction: only a bolt's own clock chains; the smaller clocks it plants don't chain again (in Stefan's
+  play-test one cast kept chaining through the whole horde).
 
 ## 0.7.23
 
