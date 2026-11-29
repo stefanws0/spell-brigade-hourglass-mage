@@ -107,12 +107,20 @@ internal static class VisualSelfTest
                 _flightDeadline = real + 6f;
                 break;
             case 7:
-                if (ProjectileLook.BoltInFlight(0.12f, 0.45f) || real > _flightDeadline)
+                if (ProjectileLook.BoltInFlight(0.14f, 0.3f) || real > _flightDeadline) // about 0.15 s after launch: trail visible
                 {
                     Shot($"bolt_{Names[_el]}");
-                    Next(real, 0.2f);
+                    _spinShots = _el <= 1 ? 2 : 0; // Default and Fire: two more, 60 ms apart, to measure the spin
+                    ModLog.Info(FormattableString.Invariant($"Visual self-test: bolt_{Names[_el]} at game time {Time.time:0.000} s, cog angle {ProjectileLook.DebugSpin():0.0} deg."));
+                    Next(real, 0.06f);
                 }
 
+                break;
+            case 8 when _spinShots > 0:
+                _spinShots--;
+                Shot($"bolt_{Names[_el]}_spin{2 - _spinShots}");
+                ModLog.Info(FormattableString.Invariant($"Visual self-test: bolt_{Names[_el]}_spin{2 - _spinShots} at game time {Time.time:0.000} s, cog angle {ProjectileLook.DebugSpin():0.0} deg."));
+                _waitUntil = real + 0.06f;
                 break;
             case 8:
                 ClockSystem.DebugPinNearest(Time.time, schedule: false);
@@ -130,8 +138,13 @@ internal static class VisualSelfTest
                 _el++;
                 _step = _el < Elements.Length ? 6 : 13;
                 break;
-            case 13: // the tallest enemy
+            case 13: // the tallest enemy type, spawned next to Horatio, then pinned
                 DebugElement = null;
+                ModLog.Info($"Visual self-test: tall enemy: {SpawnTallest()}.");
+                _step = 19;
+                _waitUntil = real + 1.5f;
+                break;
+            case 19:
                 var tall = ClockSystem.DebugPinTallest(Time.time);
                 ModLog.Info($"Visual self-test: tallest enemy pinned: {tall}.");
                 Next(real, 0.8f);
@@ -188,6 +201,49 @@ internal static class VisualSelfTest
     }
 
     private static float _flightDeadline;
+    private static int _spinShots;
+
+    /// <summary>Spawns the tallest enemy type of the registry (no bosses) 4 m from Horatio through EnemySpawner.SpawnEnemy.</summary>
+    private static string SpawnTallest()
+    {
+        try
+        {
+            var sp = Singleton<EnemySpawner>.Instance;
+            var reg = sp != null ? sp.enemyPrefabRegistry : null;
+            var me = Horatios.LocalHoratio != null ? Horatios.LocalHoratio.currentGameplayPlayer : null;
+            if (sp == null || reg == null || reg.Entries == null || me == null) return "no EnemySpawner / registry / player";
+            Unity.Netcode.NetworkObject? best = null;
+            float bestH = 0f;
+            string bestName = "";
+            foreach (var e in reg.Entries)
+            {
+                var p = e.Prefab;
+                if (p == null) continue;
+                string n = p.gameObject.name;
+                if (n.IndexOf("boss", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                float h = 0f;
+                foreach (var mf in p.GetComponentsInChildren<MeshFilter>(true))
+                    if (mf != null && mf.sharedMesh != null) h = Math.Max(h, mf.sharedMesh.bounds.size.y * Math.Abs(mf.transform.lossyScale.y));
+                foreach (var sm in p.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    if (sm != null) h = Math.Max(h, sm.localBounds.size.y * Math.Abs(sm.transform.lossyScale.y));
+                if (h > bestH)
+                {
+                    bestH = h;
+                    best = p;
+                    bestName = $"{e.Type} '{n}'";
+                }
+            }
+
+            if (best == null) return "no enemy prefab with a mesh";
+            var at = me.transform.position + me.transform.forward * 4f;
+            sp.SpawnEnemy(best, at, EnemySpawnRotation.TowardsClosestPlayer);
+            return FormattableString.Invariant($"spawned {bestName} (mesh about {bestH:0.00} m) 4 m from Horatio");
+        }
+        catch (Exception ex)
+        {
+            return "spawn failed: " + ex.Message;
+        }
+    }
 
     private static void Next(float real, float wait)
     {

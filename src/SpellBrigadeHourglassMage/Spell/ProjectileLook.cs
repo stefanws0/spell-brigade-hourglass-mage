@@ -37,6 +37,7 @@ internal static class ProjectileLook
         public readonly Dictionary<int, GameObject> Trails = new(); // the vanilla Sawblade trail per element (BoltTrail)
         public Material? FieldMat, SwirlMat, SmearMat, RimMat, HotMat;
         public int Element = -1;
+        public bool ClearTrail; // a pooled bolt: clear its trail again once the game has placed it
     }
 
     private static readonly Dictionary<IntPtr, Look> Looks = new();
@@ -84,6 +85,7 @@ internal static class ProjectileLook
             {
                 look.Born = Time.time; // launch squash
                 Colour(look, element);
+                look.ClearTrail = true;
                 BoltTrail.Show(look.Projectile.transform, element, ElementColorsGame.For(element), look.Trails);
             }
 
@@ -94,6 +96,20 @@ internal static class ProjectileLook
         {
             ModLog.ErrorThrottled("bt-look", ex, Time.unscaledTime, 30f);
         }
+    }
+
+    /// <summary>Self-test: the spin angle of the youngest flying bolt of ours (degrees), or -1.</summary>
+    public static float DebugSpin()
+    {
+        float best = -1f, born = float.MinValue;
+        foreach (var look in Looks.Values)
+            if (look.Ours && look.Projectile != null && !look.Projectile.WasCollected && look.Projectile.activeInHierarchy && look.Born > born)
+            {
+                born = look.Born;
+                best = look.Spin;
+            }
+
+        return best;
     }
 
     /// <summary>True while one of our bolts is flying and between <paramref name="min"/> and <paramref name="max"/> s old.</summary>
@@ -158,7 +174,7 @@ internal static class ProjectileLook
         hot.transform.localPosition = new Vector3(0f, 0f, -0.02f);
         hot.transform.localScale = new Vector3(hole * 1.6f, hole * 1.6f, 1f);
         var rim = MeshBuild.New("HourglassMage_CogRim");
-        MeshBuild.Swirl(rim, Solids.Swirl(0.98f, 1.2f, 1f, 0f, 64, 2));
+        MeshBuild.Swirl(rim, Solids.Swirl(0.98f, 1.3f, 1f, 0f, 64, 2));
         var rm = SpellMaterials.Energy("CogRim", SpellMaterials.RimSwirlName, 3002, out _);
         look.RimMat = rm;
         MeshBuild.Part(holder.transform, "Rim", rim, rm, new Vector3(0f, 0f, 0.005f));
@@ -240,6 +256,13 @@ internal static class ProjectileLook
 
             if (!look.Ours || !look.Projectile.activeInHierarchy) continue;
             Hide(look);
+            if (look.ClearTrail)
+            {
+                // GetProjectileInstance runs before the game moves the pooled bolt to its new start: clear once more
+                // after that, so no streak runs from where it flew last
+                look.ClearTrail = false;
+                BoltTrail.Clear(look.Trails);
+            }
             look.Spin = (look.Spin + SpellConfig.BoltSpin.Value * dt) % 360f;
             look.Gear.rotation = Quaternion.Euler(0f, look.Spin, 0f) * Quaternion.Euler(90f, 0f, 0f);
             float lossy = Mathf.Max(0.0001f, look.Projectile.transform.lossyScale.x);
@@ -281,8 +304,9 @@ internal static class ProjectileLook
         Field.SetSwirl(look.SwirlMat, c.Swirl1, c.Swirl2, 1f, 0.9f);
         var h = c.Hot;
         SpellMaterials.SetColor(look.HotMat, new Color(h.R * 0.35f, h.G * 0.35f, h.B * 0.35f, 0.35f));
-        // the rim ring at about 60 % of the vanilla swirl's brightness: where vanilla carries most of the element colour
-        SpellMaterials.SetEnergy(look.RimMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2), 0.6f, 0.6f);
+        // the rim ring (0.98-1.3x) at about 85 % of the vanilla swirl's brightness: it carries the element colour at game
+        // distance (0.7.19 self-test: at 60 % and 1.2x the cogs still read gold)
+        SpellMaterials.SetEnergy(look.RimMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2), 0.85f, 0.7f);
         SpellMaterials.SetEnergy(look.SmearMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2.Normalized()), 1f, WatchMath.SmearFade(SpellConfig.BoltSpin.Value));
     }
 

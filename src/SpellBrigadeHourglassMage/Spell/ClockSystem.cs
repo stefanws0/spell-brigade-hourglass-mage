@@ -149,7 +149,7 @@ internal static class ClockSystem
                     hi = Math.Max(hi, rd.bounds.max.y);
             var lift = c.Payload.Enemy != null && c.Payload.Enemy.visualsRoot != null ? c.Payload.Enemy.visualsRoot.localPosition.y : 0f;
             ModLog.Info(FormattableString.Invariant(
-                $"Visual self-test: {what}: watch over '{(c.Payload.Enemy != null ? c.Payload.Enemy.gameObject.name : "?")}' at {c.Payload.Visual.Y - hi:0.00} m above the model top (visualsRoot lift {lift:0.00} m)."));
+                $"Visual self-test: {what}: watch bottom over '{(c.Payload.Enemy != null ? c.Payload.Enemy.gameObject.name : "?")}' at {c.Payload.Visual.Y - WatchRadius - hi:0.00} m above the model top (visualsRoot lift {lift:0.00} m)."));
         }
     }
 
@@ -300,7 +300,7 @@ internal static class ClockSystem
                 else b.Encapsulate(rb);
             }
 
-            if (any) return new Vector3(b.center.x, b.max.y + SpellConfig.WatchGap.Value, b.center.z);
+            if (any) return new Vector3(b.center.x, b.max.y + SpellConfig.WatchGap.Value + WatchRadius, b.center.z);
         }
 
         var t = r.Enemy != null ? r.Enemy.transform : r.Health.transform;
@@ -318,8 +318,11 @@ internal static class ClockSystem
             }
         }
 
-        return new Vector3(pos.x, top + SpellConfig.WatchGap.Value, pos.z);
+        return new Vector3(pos.x, top + SpellConfig.WatchGap.Value + WatchRadius, pos.z);
     }
+
+    /// <summary>Half the watch's height (the case is radius 1 in its own units, scaled to WatchSize / 2).</summary>
+    private static float WatchRadius => SpellConfig.WatchSize.Value / 2f;
 
     /// <summary>The enemy's mesh and skinned renderers under its visualsRoot (no particles or effects), found once.</summary>
     private static List<Renderer>? Body(Refs r)

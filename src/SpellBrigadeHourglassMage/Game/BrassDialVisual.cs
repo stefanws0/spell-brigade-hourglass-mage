@@ -93,6 +93,9 @@ internal sealed class BrassDialVisual : IGrainVisual
         // 0.7.17 in-game review: the frame read as a thin pale line, so 1.5x wider (0.055 R) with a wider dark outline
         float rc = 0.98f, hw = 0.0275f;
         Flat("FrameOutline", Shapes.Arc(rc - hw - 0.009f, rc + hw + 0.009f, 1f, 96), outline, Thick / 2f + 0.001f);
+        // an opaque brass base under the painted ring (0.7.19 capture: the frame read as a thin translucent orange line)
+        var brassBase = Fx.TexturedMaterial("HourglassMage_BrassBase", null, new Color(0.72f, 0.50f, 0.20f, 1f), 3003);
+        Flat("FrameBase", Shapes.Arc(rc - hw, rc + hw, 1f, 96), brassBase, Thick / 2f + 0.0005f);
         Solid("Frame", Solids.Tube(rc + hw, rc - hw, Thick, 96), paint, rc - hw, rc + hw);
         _warmGold = Fx.TexturedMaterial("HourglassMage_BrassWarmGold", null, new Color(WarmGold.r, WarmGold.g, WarmGold.b, 0.22f), 3004);
         Flat("FrameWarm", Shapes.Arc(rc - hw, rc + hw, 1f, 96), _warmGold, -Thick / 2f - 0.0005f);
@@ -105,7 +108,8 @@ internal sealed class BrassDialVisual : IGrainVisual
         for (int k = 0; k < 12; k++)
         {
             bool big = k % 3 == 0;
-            float len = big ? 0.18f : 0.105f, w = big ? 0.078f : 0.048f; // 1.5x: they were lost at game distance
+            // twice the width of the 0.7.18 markers and 1.6x their length (double length would run into the inner ring)
+            float len = big ? 0.29f : 0.17f, w = big ? 0.156f : 0.096f;
             var poly = Lozenge(0.955f, len, w);
             var holder = new GameObject($"Marker{k}").transform;
             holder.SetParent(_dial, false);

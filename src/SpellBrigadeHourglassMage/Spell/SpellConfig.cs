@@ -1,5 +1,7 @@
 namespace SpellBrigadeHourglassMage.Spell;
 
+using System;
+
 using BepInEx.Configuration;
 
 /// <summary>What the watch case and the cog are painted with.</summary>
@@ -86,12 +88,12 @@ internal static class SpellConfig
         ShowClocks = cfg.Bind(V, "ShowClocks", true, "Draw the gold clock above every clocked enemy (host only for now).");
         ClockSize = cfg.Bind(V, "ClockSize", 0.9f,
             new ConfigDescription("Diameter of the clock above the enemy in metres.", new AcceptableValueRange<float>(0.2f, 4f)));
-        BoltSize = cfg.Bind(V, "BoltSize", 0.6f,
+        BoltSize = cfg.Bind(V, "BoltSize", 0.78f,
             new ConfigDescription("Diameter of the spinning cogwheel bolt in metres.", new AcceptableValueRange<float>(0.2f, 2f)));
         BoltSpin = cfg.Bind(V, "BoltSpin", WatchMath.CogSpin,
             new ConfigDescription("How fast the cogwheel bolt spins, in degrees per second (432 = the vanilla Sawblade's blades).",
                 new AcceptableValueRange<float>(0f, 3000f)));
-        WatchSize = cfg.Bind(V, "WatchSize", 0.55f,
+        WatchSize = cfg.Bind(V, "WatchSize", 0.77f,
             new ConfigDescription("Diameter of the pocket watch above a clocked enemy, in metres (about half an enemy's width).", new AcceptableValueRange<float>(0.2f, 2f)));
         FrameMaterial = cfg.Bind(V, "FrameMaterial", FrameMaterialMode.Meshy,
             "What the watch case and the cog are painted with: Meshy (their own painted texture in the game's lit Sawblade shader, " +
@@ -106,11 +108,16 @@ internal static class SpellConfig
         SoundBurst = cfg.Bind(S, "BurstSound", "bell detonate", "FMOD event for the burst (the 'ding').");
         ClockHeight = cfg.Bind(V, "ClockHeight", 0.6f,
             new ConfigDescription("Not used since 0.7.18 (see WatchGap): the old gap above the enemy's hit collider.", new AcceptableValueRange<float>(-2f, 5f)));
-        WatchGap = cfg.Bind(V, "WatchGap", 0.35f,
-            new ConfigDescription("How far above the top of the enemy's VISIBLE model the pocket watch floats, in metres (it follows the model, " +
+        WatchGap = cfg.Bind(V, "WatchGap", 0.3f,
+            new ConfigDescription("Gap between the BOTTOM of the pocket watch and the top of the enemy's visible model, in metres (it follows the model, " +
                                   "so it stays over tall enemies and over enemies Air lifts).", new AcceptableValueRange<float>(-1f, 3f)));
         Intensity = cfg.Bind(V, "Intensity", 1f,
             new ConfigDescription("How strongly the clocks and bursts are drawn (0 = invisible).", new AcceptableValueRange<float>(0f, 2f)));
+
+        // 0.7.20 (in-game review): the watch 1.4x and the cog 1.3x; configs still on the old defaults move along
+        if (Math.Abs(WatchSize.Value - 0.55f) < 0.001f) WatchSize.Value = 0.77f;
+        if (Math.Abs(BoltSize.Value - 0.6f) < 0.001f) BoltSize.Value = 0.78f;
+        if (Math.Abs(WatchGap.Value - 0.35f) < 0.001f) WatchGap.Value = 0.3f;
     }
 
     public static BorrowedTimeSettings Settings() => new()

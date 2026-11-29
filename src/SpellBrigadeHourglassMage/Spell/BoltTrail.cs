@@ -39,6 +39,14 @@ internal static class BoltTrail
             tr.Clear(); // a pooled bolt: no streak from where it was last
     }
 
+    public static void Clear(Dictionary<int, GameObject> made)
+    {
+        foreach (var kv in made)
+            if (kv.Value != null && kv.Value.activeSelf)
+                foreach (var tr in kv.Value.GetComponentsInChildren<TrailRenderer>(true))
+                    tr.Clear();
+    }
+
     public static void Hide(Dictionary<int, GameObject> made)
     {
         foreach (var kv in made)

@@ -106,7 +106,7 @@ internal sealed class PocketWatch
         _hot = SpellMaterials.Halo("WatchHot", Color.white, 3004);
         var hot = Fx.Primitive(PrimitiveType.Quad, "Hot", _wobble, _hot);
         hot.transform.localPosition = new Vector3(0f, 0f, fz - 0.02f);
-        hot.transform.localScale = new Vector3(_faceR * 1.6f, _faceR * 1.6f, 1f);
+        hot.transform.localScale = new Vector3(_faceR * 1.1f, _faceR * 1.1f, 1f); // the glow's visible core: the inner ~55 %
         _hotT = hot.transform;
 
         // a faint Orb-style halo behind the watch (the Orb's own additive orb_default_glow, about 40 % at 1.9x)
@@ -177,13 +177,13 @@ internal sealed class PocketWatch
             // pulse and a white-hot core at lethal. The face: the saturated colour at the edge (the Dice-style fill), the
             // element's swirl scrolling over it strongly, and a hot near-white centre.
             var (b, white) = WatchMath.ElementBank(fill, now);
-            var c = _look.Base.Lerp(new Rgb(1f, 1f, 1f), white);
+            var c = _look.Base.Lerp(new Rgb(1f, 1f, 1f), 0.15f * white); // the hue stays; the white-hot is the centre glow
             _color = (c.R, c.G, c.B);
             bright = b + WatchMath.HitFlash(now - _hitAt);
             Field.Set(_field, _color, bright, k);
             Field.SetSwirl(_overlay, _look.Swirl1, _look.Swirl2, bright, k * 0.9f);
             var hc = _look.Hot.Lerp(new Rgb(1f, 1f, 1f), white);
-            float ha = k * (0.2f + 0.15f * Mathf.Clamp01(fill) + 0.35f * white) * (0.35f + 0.65f * left);
+            float ha = k * (0.2f + 0.15f * Mathf.Clamp01(fill) + 0.8f * white) * (0.35f + 0.65f * left);
             SpellMaterials.SetColor(_hot, new Color(hc.R * ha, hc.G * ha, hc.B * ha, ha));
             _hotT.gameObject.SetActive(ha > 0.01f);
         }

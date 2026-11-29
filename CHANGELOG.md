@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.20
+
+From the first in-game self-test (Stefan's "pink pocket watches"):
+- The watch fields no longer clip: the glowing face was 3.5x bright over its whole surface, so Dark turned pure
+  magenta and Ice/Fire white. The element hue now fills the face; only the centre glows white-hot at lethal.
+- The pocket watch is 1.4x bigger (WatchSize 0.77) and its bottom floats 0.3 m over the enemy's model (WatchGap).
+- The cog is 1.3x bigger (BoltSize 0.78), its body painted only (no glow), with a wider, brighter swirl ring in the
+  element's colour; a pooled bolt's trail is cleared once more after it is placed.
+- Last Grain: an opaque brass base under the painted frame; markers twice as wide and 1.6x as long.
+- Every cloned material logs its shader and falls back when the game can't draw it.
+- Debug.VisualSelfTest: spin measured from three cog shots 60 ms apart, a trail shot 0.15 s into the flight, a tall
+  enemy spawned next to Horatio, Air applied through the Elements mod's own Ctrl+Q path.
+
 ## 0.7.19
 
 - Borrowed Time's fields look like vanilla cores instead of flat stickers: the saturated element colour at the edge,
