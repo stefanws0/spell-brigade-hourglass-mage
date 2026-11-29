@@ -28,8 +28,7 @@ public class HourglassAnimator : MonoBehaviour
     private int _head = -1, _neck = -1;
     private float _collarFraction;
     private Transform? _model;
-    private Vector3 _lastPos, _vel, _acc;
-    private bool _hasLast;
+    private readonly MotionTracker _motion = new();
     private bool _broken, _hasMoving, _hasSpeed, _menu;
 
     public HourglassAnimator(IntPtr ptr) : base(ptr)
@@ -136,37 +135,18 @@ public class HourglassAnimator : MonoBehaviour
         if (_head < 0 || _neck < 0 || _model == null || !(dt > 0f)) return;
         if (!ModConfig.HeadSpring.Value)
         {
-            _hasLast = false;
+            _motion.Clear();
             return;
         }
 
         var pos = _model.position;
-        if (!_hasLast)
+        if (!_motion.Update(pos.x, pos.z, dt))
         {
-            _lastPos = pos;
-            _vel = _acc = Vector3.zero;
-            _spring.Reset();
-            _hasLast = true;
-            return;
-        }
-
-        var v = (pos - _lastPos) / dt;
-        _lastPos = pos;
-        if (v.sqrMagnitude > 400f) // teleport / respawn: start over
-        {
-            _vel = Vector3.zero;
-            _acc = Vector3.zero;
             _spring.Reset();
             return;
         }
 
-        v.y = 0f;
-        float k = 1f - MathF.Exp(-dt / 0.04f); // smoothing: physics steps and network jitter
-        var vSmooth = Vector3.Lerp(_vel, v, k);
-        var a = (vSmooth - _vel) / dt;
-        _vel = vSmooth;
-        _acc = Vector3.Lerp(_acc, a, 1f - MathF.Exp(-dt / 0.05f));
-
+        var acc = new Vector3(_motion.AccelX, 0f, _motion.AccelZ);
         var fwd = _model.forward; fwd.y = 0f;
         if (fwd.sqrMagnitude < 1e-4f) return;
         fwd.Normalize();
@@ -175,7 +155,7 @@ public class HourglassAnimator : MonoBehaviour
         _spring.Damping = ModConfig.HeadDamping.Value;
         _spring.Gain = ModConfig.HeadGain.Value;
         _spring.MaxTilt = Math.Clamp(ModConfig.HeadMaxTilt.Value, 0f, 20f);
-        _spring.Step(dt, Vector3.Dot(_acc, fwd), Vector3.Dot(_acc, right));
+        _spring.Step(dt, Vector3.Dot(acc, fwd), Vector3.Dot(acc, right)); // acceleration only: upright again at a steady run
         if (Math.Abs(_spring.TiltForward) < 0.01f && Math.Abs(_spring.TiltRight) < 0.01f) return;
 
         var head = _bones![_head];

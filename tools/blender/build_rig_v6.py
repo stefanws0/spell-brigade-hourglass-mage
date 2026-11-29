@@ -266,12 +266,13 @@ def run(t):
     lag = pelvis_z(t - 2.5 * F) - pelvis_z(t)         # the glass trails the bob by 2-3 frames
     p = {
         'Pelvis': ((0, -5 * C(TAU * (uL - 0.08 - F)), -9 * twist), (0.022 * side, 0, -0.03 + pelvis_z(t))),
-        # forward lean (more at push-off); the spine straightens out the pelvis roll a frame late and the upper body
+        # upright like Eugenie's Move (her torso pitch stays within a few degrees of her idle): a slight lean that grows a
+        # little at push-off, chest up, glass upright over the pelvis. The spine straightens out the pelvis roll a frame late and the upper body
         # then sways over the planted foot 2 frames after the hips
-        'Spine': ((11 + 3 * push, 5 * C(TAU * (uL - 0.08 - F)) + 3 * C(TAU * (uL - 0.08 - 2 * F)), 5 * C(TAU * (uL - F))), (0, 0, 0)),
-        'Chest': ((2 + 2 * push, 1.5 * C(TAU * (uL - 0.08 - 3 * F)), 8 * C(TAU * (uL - 2 * F))), (0, 0, 0)),   # counter-twist
-        'Neck': ((-4 * push, -2 * C(TAU * (uL - 3 * F)), -6 * C(TAU * (uL - 3 * F))), (0, 0, 0)),     # head keeps facing ahead
-        'Head': ((3 * S(TAU * (s_ - 0.35)), 3.5 * C(TAU * (uL - 0.08 - 3 * F)), 0),
+        'Spine': ((3 + 2 * push, 5 * C(TAU * (uL - 0.08 - F)) + 3 * C(TAU * (uL - 0.08 - 2 * F)), 5 * C(TAU * (uL - F))), (0, 0, 0)),
+        'Chest': ((-2 + 1 * push, 1.5 * C(TAU * (uL - 0.08 - 3 * F)), 8 * C(TAU * (uL - 2 * F))), (0, 0, 0)),   # counter-twist
+        'Neck': ((-1.5 - 1.5 * push, -2 * C(TAU * (uL - 3 * F)), -6 * C(TAU * (uL - 3 * F))), (0, 0, 0)),     # head keeps facing ahead
+        'Head': ((1.5 * S(TAU * (s_ - 0.35)), 3.5 * C(TAU * (uL - 0.08 - 3 * F)), 0),
                  (0, 0, 0)),   # its late bob is keyed by ground_lock from the real pelvis motion
         'FlapFront': ((-10 - 10 * C(TAU * (s_ - 0.5 - 2 * F)), 0, 5 * C(TAU * (uL - 2 * F))), (0, 0, 0)),
         'FlapBack': ((26 + 12 * C(TAU * (s_ - 0.55 - 2 * F)), 0, -6 * C(TAU * (uL - 2 * F))), (0, 0, 0)),
@@ -526,12 +527,15 @@ key('Flip', FLIP_FRAMES, flip, False)
 def lean_report():
     rig.animation_data.action = bpy.data.actions['Run']
     if hasattr(rig.animation_data, 'action_slot') and bpy.data.actions['Run'].slots: rig.animation_data.action_slot = bpy.data.actions['Run'].slots[0]
+    bones = rig.data.bones
+    rest = math.degrees(math.atan2(-(bones['Head'].head_local.y - bones['Pelvis'].head_local.y), bones['Head'].head_local.z - bones['Pelvis'].head_local.z))
+    print('LEAN rest stance (glass sits behind the pelvis)', round(rest, 1), 'deg; values below are relative to it')
     for f in (0, 2, 6, 10):
         sc.frame_set(f); pb = rig.pose.bones
         pel = rig.matrix_world @ pb['Pelvis'].head; hd = rig.matrix_world @ pb['Head'].head; hdt = rig.matrix_world @ pb['Head'].tail
         lean = math.degrees(math.atan2(-(hd.y - pel.y), hd.z - pel.z))          # + = top ahead of the pelvis (facing -Y)
         tilt = math.degrees(math.atan2(-(hdt.y - hd.y), hdt.z - hd.z))
-        print('LEAN frame', f, 'body lean fwd %.1f deg' % lean, 'glass tilt fwd %.1f deg' % tilt)
+        print('LEAN frame', f, 'body lean fwd %.1f deg' % (lean - rest), 'glass tilt fwd %.1f deg' % tilt)
 lean_report()
 rig.animation_data.action = bpy.data.actions['Idle']
 bpy.ops.wm.save_as_mainfile(filepath=OUT)
