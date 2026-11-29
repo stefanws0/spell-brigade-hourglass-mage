@@ -8,6 +8,9 @@ using UnityEngine;
 /// Plays the Hourglass Mage's own clips on its own bones. Sits on the GameObject with Eugenie's (hidden) Animator and
 /// reads from it: IsMoving (Idle/Run crossfade), SpeedMultiplier (run speed), Animator.speed (frozen, tiny mode) and the
 /// phase of her Move state, so our feet land when her footstep events fire. Flip is started by the Last Grain code.
+/// On a character-select model (a MenuSkinVisual above it) it plays MenuIdle instead of Idle, and the Select one-shot
+/// when the menu shows the Hourglass Mage (see MenuPatches.OnShow): the game's own menu controller has no per-wizard
+/// pose, it just plays the gameplay Idle.
 /// Managed fields aren't copied when Unity clones this component, so everything is found again on first use.
 /// </summary>
 public class HourglassAnimator : MonoBehaviour
@@ -18,10 +21,10 @@ public class HourglassAnimator : MonoBehaviour
     private Animator? _animator;
     private Transform[]? _bones;
     private HgaFile? _anim;
-    private HgaClip? _idle, _run, _flip;
+    private HgaClip? _idle, _run, _flip, _select, _shot;
     private BonePose[]? _a, _b;
     private readonly ClipMixer _mixer = new();
-    private bool _broken, _hasMoving, _hasSpeed;
+    private bool _broken, _hasMoving, _hasSpeed, _menu;
 
     public HourglassAnimator(IntPtr ptr) : base(ptr)
     {
@@ -29,7 +32,17 @@ public class HourglassAnimator : MonoBehaviour
 
     public void PlayFlip()
     {
-        if (Init()) _mixer.PlayFlip();
+        if (!Init() || _flip == null) return;
+        _shot = _flip;
+        _mixer.PlayFlip();
+    }
+
+    /// <summary>The "selected / ready" hop with the glass spin (menu models only).</summary>
+    public void PlaySelect()
+    {
+        if (!Init() || _select == null) return;
+        _shot = _select;
+        _mixer.PlayFlip();
     }
 
     private bool Init()
@@ -69,6 +82,9 @@ public class HourglassAnimator : MonoBehaviour
             _anim.Clips.TryGetValue("Idle", out _idle);
             _anim.Clips.TryGetValue("Run", out _run);
             _anim.Clips.TryGetValue("Flip", out _flip);
+            _menu = IsMenuModel(transform);
+            if (_menu && _anim.Clips.TryGetValue("MenuIdle", out var menuIdle)) _idle = menuIdle;
+            if (_menu) _anim.Clips.TryGetValue("Select", out _select);
             _a = new BonePose[bones.Length];
             _b = new BonePose[bones.Length];
             foreach (var p in _animator.parameters)
@@ -78,7 +94,8 @@ public class HourglassAnimator : MonoBehaviour
             }
 
             _bones = bones;
-            ModLog.InfoOnce("anim-ok", $"HourglassAnimator running ({bones.Length} bones, IsMoving {_hasMoving}, SpeedMultiplier {_hasSpeed}).");
+            ModLog.InfoOnce(_menu ? "anim-ok-menu" : "anim-ok",
+                $"HourglassAnimator running ({bones.Length} bones, IsMoving {_hasMoving}, SpeedMultiplier {_hasSpeed}, idle clip {_idle?.Name}{(_menu ? ", menu model" : "")}).");
             return true;
         }
         catch (Exception ex)
@@ -87,6 +104,14 @@ public class HourglassAnimator : MonoBehaviour
             ModLog.Error($"HourglassAnimator init failed: {ex}");
             return false;
         }
+    }
+
+    private static bool IsMenuModel(Transform? t)
+    {
+        var type = Il2CppInterop.Runtime.Il2CppType.Of<MenuSkinVisual>();
+        for (; t != null; t = t.parent)
+            if (t.GetComponent(type) != null) return true;
+        return false;
     }
 
     private static Transform? FindDeep(Transform root, string n)
@@ -110,13 +135,14 @@ public class HourglassAnimator : MonoBehaviour
             bool moving = _hasMoving && _animator.GetBool(IsMovingHash);
             float rate = _hasSpeed ? _animator.GetFloat(SpeedHash) : 1f;
             float dt = Time.deltaTime * _animator.speed;
-            _mixer.Advance(dt, moving && _run != null, rate, _flip?.Length ?? 0f);
+            if (_menu) dt = Time.deltaTime; // the menu animator may be paused or slowed; our pose keeps breathing
+            _mixer.Advance(dt, moving && _run != null, rate, _shot?.Length ?? 0f);
 
             // follow Eugenie's own state clock: her Move clip has the footstep events and is as long as our Run
             var st = _animator.GetCurrentAnimatorStateInfo(0);
             float len = st.length, nt = st.normalizedTime;
             if (_run != null && moving && Math.Abs(len - _run.Length) < 0.08f) _mixer.SyncRun((nt - MathF.Floor(nt)) * _run.Length);
-            else if (!moving && Math.Abs(len - _idle.Length) < 0.1f) _mixer.SyncIdle((nt - MathF.Floor(nt)) * _idle.Length);
+            else if (!_menu && !moving && Math.Abs(len - _idle.Length) < 0.1f) _mixer.SyncIdle((nt - MathF.Floor(nt)) * _idle.Length);
 
             anim.Sample(_idle, _mixer.IdleTime, _a!);
             if (_run != null && _mixer.RunWeight > 0)
@@ -125,10 +151,10 @@ public class HourglassAnimator : MonoBehaviour
                 HgaFile.Blend(_a!, _b!, _mixer.RunWeight);
             }
 
-            if (_flip != null && _mixer.FlipTime >= 0)
+            if (_shot != null && _mixer.FlipTime >= 0)
             {
-                anim.Sample(_flip, _mixer.FlipTime, _b!);
-                HgaFile.Blend(_a!, _b!, _mixer.FlipWeight(_flip.Length));
+                anim.Sample(_shot, _mixer.FlipTime, _b!);
+                HgaFile.Blend(_a!, _b!, _mixer.FlipWeight(_shot.Length));
             }
 
             var bones = _bones!;

@@ -223,9 +223,10 @@ public sealed class ClipMixer
     public float IdleTime { get; private set; }
     public float RunTime { get; private set; }
 
-    /// <summary>Seconds into the Flip, or -1 when not flipping.</summary>
+    /// <summary>Seconds into the current one-shot (Flip or Select), or -1 when none is playing.</summary>
     public float FlipTime { get; private set; } = -1f;
 
+    /// <summary>Starts (or restarts) the one-shot layer; the caller picks the clip (Flip in game, Select in the menu).</summary>
     public void PlayFlip() => FlipTime = 0f;
 
     /// <param name="dt">frame time already scaled by the animator speed (0 while frozen)</param>

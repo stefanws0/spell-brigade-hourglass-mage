@@ -29,7 +29,8 @@ def shot():
     im = bpy.data.images.load(tmp); a = np.array(im.pixels[:], np.float32).reshape(R, R, 4); bpy.data.images.remove(im); return a
 def save(arr, path):
     h, w = arr.shape[:2]; img = bpy.data.images.new('s', w, h); img.pixels = arr.ravel(); img.filepath_raw = path; img.file_format = 'PNG'; img.save(); bpy.data.images.remove(img)
-for act in [a for a in bpy.data.actions if a.name in ('Idle', 'Run', 'Flip')]:
+ONLY = os.environ.get('CLIPS', 'Idle,Run,Flip').split(',')
+for act in [a for a in bpy.data.actions if a.name in ONLY]:
     rig.animation_data.action = act
     if hasattr(rig.animation_data, 'action_slot') and act.slots: rig.animation_data.action_slot = act.slots[0]
     n = int(act.get('frames', 16)); picks = [round(i * (n - 1) / 7) for i in range(8)]

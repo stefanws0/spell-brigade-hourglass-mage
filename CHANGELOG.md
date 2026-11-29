@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2
+
+- Character select: the Hourglass Mage has its own pose. The game's menu models play the gameplay Idle (there is no
+  per-wizard select animation; only music skins get a "Music" dance), so on a menu model the mod plays MenuIdle
+  instead: left mitt on the hip, right mitt tapping the glass, glass tilted, slow bob (40 frames, loop). When the
+  preview or a lobby seat switches to the Hourglass Mage, or that player turns ready, it plays Select: crouch, hop
+  and a full spin of the glass (24 frames). Keyed in tools/blender/build_rig_v6.py. Preview: docs/concepts/menu_pose.gif.
+
 ## 0.5.1
 
 - Fix: the own skeleton (rig v6) never ran in 0.3.0-0.5.0. `GetComponentInParent<Animator>(true)` throws a

@@ -133,4 +133,35 @@ internal static class MenuPatches
             ModLog.Error($"Could not add the menu model: {ex}");
         }
     }
+    private static readonly System.Collections.Generic.Dictionary<IntPtr, (int skin, bool ready)> LastShown = new();
+
+    /// <summary>
+    /// The game's menu models have no per-wizard select pose (they play the gameplay Idle). When a preview or lobby seat
+    /// switches to the Hourglass Mage, or its player turns ready, play our Select hop; MenuIdle runs on its own.
+    /// </summary>
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(CharacterModelVisualizer), nameof(CharacterModelVisualizer.Show))]
+    private static void OnShow(CharacterModelVisualizer __instance, SkinId __0, bool __1)
+    {
+        try
+        {
+            int skin = (int)__0;
+            var key = __instance.Pointer;
+            LastShown.TryGetValue(key, out var last);
+            LastShown[key] = (skin, __1);
+            if (skin != (int)CharacterSetup.SkinIdValue) return;
+            bool switched = last.skin != skin, readied = __1 && !last.ready;
+            if (!switched && !readied) return;
+            var models = __instance.characterModels;
+            if (models == null || !models.ContainsKey(CharacterSetup.SkinIdValue)) return;
+            var anim = OwnRig.FindAnimatorBelow(models[CharacterSetup.SkinIdValue].transform);
+            if (anim == null) return;
+            anim.PlaySelect();
+            ModLog.InfoOnce("menu-select", $"Hourglass Mage select hop played ({(readied ? "ready" : "selected")}).");
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("menushow", ex, Time.realtimeSinceStartup);
+        }
+    }
 }

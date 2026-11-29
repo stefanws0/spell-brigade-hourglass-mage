@@ -222,6 +222,54 @@ def flip(t):
         p[f'LowerArm.{s}'] = ((-20 * lift, 0, 0), (0, 0, 0))
     return p
 
+# ---------- select screen ----------
+def menu_idle(t):
+    """Signature pose for the character-select screen: left mitt on the hip, right mitt raised to the glass and
+    tapping it twice per loop, the glass tilted towards the tapping hand, a little weight shift."""
+    b = S(TAU * t)
+    tap = max(0.0, S(TAU * 2 * t)) ** 3          # two taps per loop
+    p = {
+        'Pelvis': ((0, 0, 4 * b), (0.01 * b, 0, -0.01 + 0.008 * S(TAU * 2 * t))),
+        'Spine': ((-3, 2 * b, 0), (0, 0, 0)),
+        'Chest': ((-2, -3, 4 + 2 * b), (0, 0, 0)),
+        'Neck': ((-4, -9 + 2 * b, 6), (0, 0, 0)),
+        'Head': ((0, -3 * tap, 0), (0, 0, 0)),
+        # left mitt on the hip: arm down and back, elbow out, hand turned in
+        'UpperArm.L': ((18, 48, -18), (0, 0, 0)),
+        'LowerArm.L': ((0, -20, 75), (0, 0, 0)),
+        'Hand.L': ((0, 0, 25), (0, 0, 0)),
+        # right mitt up at the glass
+        'UpperArm.R': ((-35, 20, 25), (0, 0, 0)),
+        'LowerArm.R': ((-70 + 8 * tap, 0, 0), (0, 0, 0)),
+        'Hand.R': ((-20 + 30 * tap, 0, 0), (0, 0, 0)),
+        'Thigh.L': ((0, -4, 0), (0, 0, 0)), 'Thigh.R': ((0, 6, 0), (0, 0, 0)),
+        'FlapFront': ((-2 * b, 0, 0), (0, 0, 0)), 'FlapBack': ((3 * b, 0, 0), (0, 0, 0)),
+    }
+    return p
+
+def select(t):
+    """Picked in character select: crouch, hop, the glass turns a full circle at the top of the hop, land, settle."""
+    base = menu_idle(0)
+    ease = lambda x: x * x * (3 - 2 * x)
+    crouch = S(math.pi * min(1, t / 0.2)) if t < 0.2 else 0
+    air = S(math.pi * min(1, max(0, (t - 0.18) / 0.5)))
+    spin = ease(min(1, max(0, (t - 0.22) / 0.45)))
+    land = S(math.pi * min(1, max(0, (t - 0.68) / 0.2))) if t > 0.68 else 0
+    p = {k: v for k, v in base.items()}
+    p['Pelvis'] = ((0, 0, 0), (0, 0, -0.06 * crouch + 0.28 * air - 0.04 * land))
+    p['Spine'] = ((6 * crouch - 6 * air, 0, 0), (0, 0, 0))
+    p['Neck'] = ((0, 0, 0), (0, 0, 0))
+    p['Head'] = ((-360 * spin, 0, 0), (0, 0, 0.06 * air))
+    for s_, sg in (('L', 1), ('R', -1)):
+        p[f'UpperArm.{s_}'] = ((0, sg * (20 - 70 * air), 0), (0, 0, 0))   # arms fly up in the hop
+        p[f'LowerArm.{s_}'] = ((-15 * air, 0, 0), (0, 0, 0))
+        p[f'Hand.{s_}'] = ((0, 0, 0), (0, 0, 0))
+        p[f'Thigh.{s_}'] = ((-25 * air, 0, 0), (0, 0, 0))
+        p[f'Shin.{s_}'] = ((45 * air, 0, 0), (0, 0, 0))
+    return p
+
+key('MenuIdle', 40, menu_idle, True)
+key('Select', 24, select, False)
 key('Idle', 30, idle, True)
 key('Run', 16, run, True)
 key('Flip', 21, flip, False)

@@ -32,7 +32,7 @@ for b, (p, q) in zip(bones, locals_from(rest)):
     f.write(struct.pack('<i', idx[b.parent.name] if b.parent else -1))
     f.write(struct.pack('<3f', *p)); f.write(struct.pack('<4f', *q))
     f.write(struct.pack('<16f', *np.linalg.inv(rest[b.name]).reshape(-1)))
-clips = [a for a in bpy.data.actions if a.name in ('Idle', 'Run', 'Flip')]
+clips = [a for a in bpy.data.actions if a.name in ('Idle', 'Run', 'Flip', 'MenuIdle', 'Select')]
 f.write(struct.pack('<i', len(clips)))
 sc = bpy.context.scene
 for act in clips:

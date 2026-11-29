@@ -161,6 +161,10 @@ public class HgaTests
         Assert.Equal(0.5333f, h.Clips["Run"].Length, 3); // the game's Move clip is 0.534 s
         Assert.True(h.Clips["Run"].Loop);
         Assert.False(h.Clips["Flip"].Loop);
+        Assert.True(h.Clips["MenuIdle"].Loop); // select-screen pose (0.5.1)
+        Assert.Equal(40, h.Clips["MenuIdle"].Frames);
+        Assert.False(h.Clips["Select"].Loop);
+        Assert.Equal(24, h.Clips["Select"].Frames);
         foreach (var n in new[] { "Root", "Pelvis", "Head", "Neck", "Hand.L", "Foot.R", "FlapFront", "FlapBack" }) Assert.True(h.IndexOf(n) >= 0, n);
     }
 
