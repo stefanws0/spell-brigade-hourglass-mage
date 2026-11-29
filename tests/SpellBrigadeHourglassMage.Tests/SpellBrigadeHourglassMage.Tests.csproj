@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Unit tests for the pure-C# logic in src/SpellBrigadeHourglassMage/Core. No game or Unity needed. -->
+  <!-- Unit tests for the pure-C# logic in src/SpellBrigadeHourglassMage/Core and Spell/Logic. No game or Unity needed. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\src\SpellBrigadeHourglassMage\Core\**\*.cs" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\SpellBrigadeHourglassMage\Spell\Logic\**\*.cs" Link="Spell\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

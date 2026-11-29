@@ -1,0 +1,61 @@
+namespace SpellBrigadeHourglassMage.Spell;
+
+using System;
+using BepInEx.Configuration;
+using HarmonyLib;
+using UnityEngine;
+
+/// <summary>Borrowed Time's entry points, called from Plugin.Load.</summary>
+internal static class BorrowedTime
+{
+    public static void Init(ConfigFile cfg, Harmony harmony)
+    {
+        SpellConfig.Init(cfg);
+        Horatios.Init();
+        if (!Horatios.Active)
+        {
+            ModLog.Info("Borrowed Time is off in the config; Horatio keeps Eugenie's spell.");
+            return;
+        }
+
+        DamageHook.Install(harmony);
+        SpellUi.Install(harmony);
+        ProjectileLook.Install(harmony);
+        ModLog.Info($"Borrowed Time ready: built on {Horatios.Host}; clocks {(DamageHook.Installed ? "on" : "OFF (damage hook refused)")}.");
+    }
+
+    /// <summary>The spell Horatio starts with (CharacterResource.InitialSpell), or null to keep Eugenie's.</summary>
+    public static SpellType? InitialSpell => Horatios.Active ? Horatios.Host : null;
+}
+
+/// <summary>Borrowed Time's per-frame work (its own injected MonoBehaviour, next to HourglassRunner).</summary>
+public class BorrowedTimeRunner : MonoBehaviour
+{
+    public BorrowedTimeRunner(IntPtr ptr) : base(ptr)
+    {
+    }
+
+    public void Update()
+    {
+        var real = Time.realtimeSinceStartup;
+        var now = Time.time;
+        Run("bt-horatios", Horatios.Tick, real);
+        Run("bt-ui", () => SpellUi.Tick(real), real);
+        Run("bt-clocks", () => ClockSystem.Tick(now), real);
+        Run("bt-dying", () => OverheadClock.TickDying(now), real);
+        Run("bt-bursts", () => BurstFx.Tick(now), real);
+        Run("bt-gears", () => ProjectileLook.Tick(Time.deltaTime), real);
+    }
+
+    private static void Run(string key, Action a, float real)
+    {
+        try
+        {
+            a();
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled(key, ex, real);
+        }
+    }
+}

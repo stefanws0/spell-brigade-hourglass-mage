@@ -12,7 +12,7 @@ public class Plugin : BasePlugin
 {
     public const string Guid = "com.stefanws0.spellbrigadehourglassmage";
     public const string Name = "SpellBrigadeHourglassMage";
-    public const string Version = "0.6.3";
+    public const string Version = "0.7.0";
 
     public override void Load()
     {
@@ -24,6 +24,8 @@ public class Plugin : BasePlugin
         Il2CppInterop.Runtime.Injection.ClassInjector.RegisterTypeInIl2Cpp<HourglassAnimator>();
 
         var harmony = new Harmony(Guid);
+        ModLog.Step("Load: Borrowed Time");
+        Spell.BorrowedTime.Init(Config, harmony);
         foreach (var t in new[]
                  {
                      typeof(RepositoryPatches), typeof(NetworkSetup), typeof(MenuPatches), typeof(LobbyPatches),
@@ -43,6 +45,7 @@ public class Plugin : BasePlugin
 
         ModLog.Step("Load: registering HourglassRunner");
         AddComponent<HourglassRunner>();
+        AddComponent<Spell.BorrowedTimeRunner>();
         ModLog.Step("Load: done");
         ModLog.Info($"{Name} {Version} loaded. Adds the Hourglass Mage (CharacterId {Core.Ids.CharacterId}). " +
                     "Every player in a co-op lobby needs this mod: the game refuses joins between players with different prefab lists.");

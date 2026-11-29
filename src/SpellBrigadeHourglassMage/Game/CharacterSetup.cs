@@ -78,6 +78,7 @@ internal static class CharacterSetup
             res.CharacterSkins.Add(skin);
             res.UniqueModifiers = new Il2CppList.List<UniqueModifier>(); // Last Grain is the mod's own system
             res.CharacterSelectionOrder = 18;
+            if (Spell.BorrowedTime.InitialSpell is { } spell) res.InitialSpell = spell; // Borrowed Time (0.7.0)
             if (portrait != null) res.MainMenuPortrait = portrait;
             if (locked != null) res.MainMenuLockedPortrait = locked;
             var icon = TextureFiles.Sprite("TraitIcon.png");

@@ -1,7 +1,10 @@
 # Hourglass Mage
 
 A new playable wizard: **Horatio**, *Keeper of the Last Grain*, the hourglass mage. It has its own 3D model, skeleton and animations, and plays like
-Eugenie (her stats, spells and emotes).
+Eugenie (her stats and emotes).
+
+**Borrowed Time** (starting spell): cogwheel bolts pin a clock timer on enemies. For 3 seconds the clock banks 40 % of
+all damage the enemy takes, from everyone, then bursts at 12 for the whole bank (half to enemies nearby).
 
 **Last Grain:** when a hit drops you below 30 % health, a clock dial unfolds around you for 4 seconds, its hands
 sweeping backwards.

@@ -8,7 +8,8 @@ A mod for The Spell Brigade that adds a new playable wizard: **Horatio**, *Keepe
   preview, the lobby seats and in runs.
 - It has its own skeleton and animations: a bouncy hop-run leaning into the run, a breathing idle, and a flip of
   the hourglass head when Last Grain opens.
-- It plays like Eugenie: her stats, emotes, starting spell (21) and prestige spell (16). It has its own portraits and
+- It plays like Eugenie (her stats, emotes and prestige spell 16), but starts every run with its own spell,
+  **Borrowed Time** (see below). It has its own portraits and
   TRAITS icon, rendered from the model.
 - Perk **Last Grain** (shown under TRAITS): when a hit drops you below 30 % health, time stops ticking around you for
   4 seconds: a painted violet clock dial unfolds on the ground, its gold numerals appear one by one, and two gold
@@ -21,6 +22,28 @@ A mod for The Spell Brigade that adds a new playable wizard: **Horatio**, *Keepe
 Not on Thunderstore yet.
 
 The display name lives in one place, `Texts.Name` in `src/SpellBrigadeHourglassMage/Core/Texts.cs`.
+
+## Borrowed Time (Horatio's starting spell, 0.7.0)
+
+Each cast fires a small spinning cogwheel at the nearest enemy (every 2.5 s, 1 bolt; Cast Speed, Projectiles and
+Damage scale it like any spell). A bolt hit deals small damage and pins a **yellow clock timer** above the enemy: one
+clock per enemy per Horatio, a re-hit only deals its hit damage. For 3 s (the Lifetime stat scales it) the clock banks
+**40 % of all damage that enemy takes**, from every player and every source (spells, burns, explosions), except
+Borrowed Time's own bursts. When the ring reaches 12 the clock **bursts**: the whole bank to that enemy and half of
+it to enemies within 2.5 m (Size scales it). The burst can crit and carries the spell's infused element. A clock holds
+at most 5x the enemy's max health. If the enemy dies first, the clock just disappears.
+
+The ring shows the time left; the pale pie inside shows the bank against the enemy's remaining health (full = the
+burst will kill it).
+
+How it's made: the game can't take new spell types (new enum values crash its switch statements), so Borrowed Time is
+the game's **Orb** spell in Horatio's hands (`BorrowedTime.HostSpell`). Horatio starts with it, so the store never
+sells it to him as a new spell, and the mod knows a hit is Borrowed Time when the spell is Orb and its owner is a
+Horatio. The mod sets Orb's base fire rate, damage and projectile count on Horatio's copy of the spell only, swaps its
+projectile look for a cogwheel, and renames it while you play Horatio. Other players' Orb is untouched.
+
+Step 1 limits: clocks and bursts are drawn on the host only (clients deal and feed damage, but don't see the clocks
+yet); the in-run spell icon is still Orb's; Last Grain doesn't freeze clocks yet.
 
 ## Co-op: every player needs this mod
 
@@ -54,6 +77,22 @@ In `BepInEx/config/com.stefanws0.spellbrigadehourglassmage.cfg`, created on firs
 | Visual | `VertexColors` | None | try `White` or `Black` if the model looks too dark, flat or glowing (the wizard shader uses vertex colour as an effect mask) |
 | Model | `Rig` | Own | `Own`: its own skeleton and animations. `Eugenie`: the 0.2.0 fallback, the mesh on Eugenie's skeleton with her animations. Restart after changing |
 | Debug | `Hotkey` | false | Ctrl+G opens your bubble right away (when it's ready) |
+| BorrowedTime | `Enabled` | true | off = Horatio starts with Eugenie's spell (restart) |
+| BorrowedTime | `HostSpell` | Orb | the game spell Borrowed Time is built on: Orb or Rifle; same for every co-op player (restart) |
+| BorrowedTime | `Cooldown` | 2.5 | seconds between casts at base Cast Speed |
+| BorrowedTime | `Bolts` | 1 | bolts per cast at base Projectiles |
+| BorrowedTime | `BoltDamageFactor` | 0.5 | bolt damage as a share of Orb's base damage |
+| BorrowedTime | `ClockDuration` | 3 | seconds from pin to burst at base Lifetime |
+| BorrowedTime | `BankShare` | 0.4 | share of all damage the clocked enemy takes that is banked |
+| BorrowedTime | `BankCapMultiplier` | 5 | bank cap = this x the enemy's max health at pin time |
+| BorrowedTime | `SplashShare` | 0.5 | share of the bank nearby enemies take |
+| BorrowedTime | `SplashRadius` | 2.5 | splash radius in metres at base Size |
+| BorrowedTime | `DebugHotkey` | false | Ctrl+B (host, playing Horatio) pins clocks on the 6 nearest enemies |
+| BorrowedTime | `VerboseLog` | false | log every pin, bank and burst |
+| BorrowedTime.Visual | `ShowClocks` | true | draw the clock timers |
+| BorrowedTime.Visual | `ClockSize` | 0.9 | clock diameter in metres |
+| BorrowedTime.Visual | `ClockHeight` | 0.6 | metres above the top of the enemy |
+| BorrowedTime.Visual | `Intensity` | 1 | how strongly clocks and bursts are drawn (0 = invisible) |
 
 In co-op, the perk settings (`HpThreshold`, `Duration`, `Cooldown`, `Radius`, `SlowFactor`) should be the same for
 every player. The host's values decide how enemies are slowed. Each player's own values decide the bubble they see

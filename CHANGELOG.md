@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+- Horatio starts every run with his own spell, **Borrowed Time** (step 1 of the spec): spinning cogwheel bolts pin a
+  yellow clock timer on enemies; for 3 s the clock banks 40 % of all damage the enemy takes (any player, any source,
+  never its own bursts), then bursts at 12: the whole bank to that enemy, half to enemies within 2.5 m. Crits and
+  element work like any spell hit; the bank is capped at 5x the enemy's max health. Built on the game's Orb spell in
+  Horatio's hands (no new spell type); every number is in the config under [BorrowedTime].
+- Character select shows Borrowed Time as Horatio's signature spell (own name, text and icon); in a run Orb reads
+  "Borrowed Time" while you play Horatio.
+- Debug: BorrowedTime.DebugHotkey, Ctrl+B pins clocks on the 6 nearest enemies (host).
+- Step 1 limits: clocks and bursts are drawn on the host only; the in-run spell icon is still Orb's; Last Grain does
+  not freeze clocks yet. Check renders: docs/concepts/borrowed-time/.
+
 ## 0.6.3
 
 - The Last Grain dial is "Sunlit gold" (option A, Stefan's pick from docs/concepts/last-grain/options_v2): a warm gold
