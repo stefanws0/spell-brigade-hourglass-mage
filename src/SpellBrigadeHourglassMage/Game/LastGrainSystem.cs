@@ -20,7 +20,7 @@ internal static class LastGrainSystem
     {
         public readonly LastGrainState State;
         public GameplayPlayer? Player;
-        public ClockVisual? Bubble;
+        public IGrainVisual? Bubble;
         public readonly Il2CppSystem.Object Token = new();
         public readonly Membership<IntPtr> Slowed = new();
         public readonly Dictionary<IntPtr, NetworkBehaviourWithSlowDown> Refs = new();
@@ -146,7 +146,7 @@ internal static class LastGrainSystem
         if (t.Bubble == null || !t.Bubble.Alive)
         {
             ModLog.Step("LastGrain: creating bubble visual");
-            t.Bubble = new ClockVisual();
+            t.Bubble = NewVisual();
         }
 
         t.Bubble.Show(pos, _settings.Radius, now - t.State.StateStart, t.State.ActiveRemaining(now), now);
@@ -321,6 +321,27 @@ internal static class LastGrainSystem
         frozen.transform.localPosition = new Vector3(0f, 0.9f, 0f);
         frozen.transform.localRotation = Quaternion.identity;
         return made;
+    }
+
+    /// <summary>The game-shader dial when the game's MagicGlow shader is in memory, else the 0.4.1 painted dial.</summary>
+    private static IGrainVisual NewVisual()
+    {
+        if (ModConfig.DialStyle.Value == DialStyleMode.Game && GameVfx.Available)
+        {
+            try
+            {
+                var v = new DialVisual();
+                ModLog.InfoOnce("dial-path", "Last Grain dial: game shader path (MagicGlow).");
+                return v;
+            }
+            catch (Exception ex)
+            {
+                ModLog.Error($"Game-shader dial failed ({ex.Message}); using the fallback dial.");
+            }
+        }
+
+        ModLog.InfoOnce("dial-path-fb", $"Last Grain dial: fallback painted dial (style {ModConfig.DialStyle.Value}, game shader found {GameVfx.Available}).");
+        return new ClockVisual();
     }
 
     private static bool CtrlG()

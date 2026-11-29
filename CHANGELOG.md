@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- The clock dial is drawn the way the game draws its magic circles: the game's own MagicGlow shader graph (found in
+  memory at runtime and cloned from one of its rune/edge materials, so its noise animation comes along), white brush
+  masks tinted with HDR violet and gold, and the game's soft circle textures for the ground glow and the rim. The
+  ticks, numerals (brush strokes like the game's runes), hands and gear are the mod's own masks
+  (tools/make_dial_masks.py); nothing of the game is shipped.
+- Falls back to the 0.4.x painted dial if the game's shader isn't found; the log says which path rendered
+  ("Last Grain dial: game shader path" / "fallback painted dial") and what was found ("Game VFX found: ...").
+- New setting Visual.DialStyle (Game / Painted). Dial timing moved to Core/DialTiming.cs with unit tests.
+
 ## 0.4.1
 
 - Fix: the sand on slowed enemies (and the dial's rim sparkles) didn't show. The particles borrowed the game's

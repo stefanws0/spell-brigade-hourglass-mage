@@ -47,6 +47,7 @@ In `BepInEx/config/com.stefanws0.spellbrigadehourglassmage.cfg`, created on firs
 | LastGrain | `SlowFactor` | 0.7 | 0.7 = enemies at 30 % speed (the game's own slow-down, like quicksand; see below) |
 | LastGrain | `SlowProjectiles` | true | also slow enemy projectiles in the bubble |
 | Visual | `BubbleIntensity` | 1 | how strongly the clock dial is drawn overall (0 = invisible) |
+| Visual | `DialStyle` | Game | `Game`: drawn with the game's own magic-circle shader; `Painted`: the 0.4.x look (automatic fallback) |
 | Visual | `FaceOpacity` | 0.7 | opacity of the dial's violet face; lower it if it hides ground hazards |
 | Visual | `SlowedEnemyEffect` | true | violet sand around every enemy being slowed |
 | Visual | `ShowHudMarker` | true | the Last Grain marker on your health bar |
@@ -104,7 +105,8 @@ If the game crashes, the last `STEP` line shows what the mod was doing; the prev
   - The `.blend` has the arms fitted to Eugenie's arm bones (`tools/blender/fit_arms.py`). The original sleeves were
     about 1.8 times as long as her upper arm and swung wide in her run animation.
   - Portraits and the TRAITS icon come from Stefan's painted `art/portrait_source_chatgpt.png`
-    (`tools/make_portraits_from_art.py`); the clock-dial textures are painted by `tools/make_clock_textures.py`;
+    (`tools/make_portraits_from_art.py`); the dial's brush masks come from `tools/make_dial_masks.py` (drawn in game with the game's MagicGlow shader, found
+    in memory) and the fallback dial's textures from `tools/make_clock_textures.py`;
     `tools/blender/render_clock_preview.py` + `tools/finish_clock_preview.py` render the preview in `docs/concepts/last-grain/`.
   - `assets/HourglassMage.hgm` is a small binary mesh exported from the rigged `.blend` by
     `tools/blender/export_hgm.py`. `assets/HourglassMage.png` is its 2048² colour map.

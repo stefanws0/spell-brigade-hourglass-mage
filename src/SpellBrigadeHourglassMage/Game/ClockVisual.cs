@@ -12,7 +12,7 @@ using UObject = UnityEngine.Object;
 /// Unfolds over 0.4 s with a tick pulse; in the last second the hands race and the face fades and shrinks.
 /// All textures are the mod's own (tools/make_clock_textures.py).
 /// </summary>
-internal sealed class ClockVisual
+internal sealed class ClockVisual : IGrainVisual
 {
     private const float Unfold = 0.4f;
     private const float Outro = 1.0f;

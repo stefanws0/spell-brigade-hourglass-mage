@@ -12,6 +12,15 @@ public enum RigMode
     Eugenie,
 }
 
+public enum DialStyleMode
+{
+    /// <summary>Drawn with the game's own magic-circle shader (MagicGlow) and white brush masks.</summary>
+    Game,
+
+    /// <summary>The 0.4.x painted dial with the mod's own simple shader.</summary>
+    Painted,
+}
+
 public enum VertexColorMode
 {
     None,
@@ -35,6 +44,7 @@ internal static class ModConfig
     public static ConfigEntry<bool> SlowedEnemyEffect = null!;
     public static ConfigEntry<bool> DebugHotkey = null!;
     public static ConfigEntry<RigMode> Rig = null!;
+    public static ConfigEntry<DialStyleMode> DialStyle = null!;
 
     public static void Init(ConfigFile cfg)
     {
@@ -64,6 +74,9 @@ internal static class ModConfig
             "if the model looks wrong in game (too dark, glowing, flat), try White or Black.");
         SlowedEnemyEffect = cfg.Bind("Visual", "SlowedEnemyEffect", true,
             "Violet and gold sand around every enemy the bubble is slowing (visual only, shown on every player's screen).");
+        DialStyle = cfg.Bind("Visual", "DialStyle", DialStyleMode.Game,
+            "Game: the clock dial is drawn with the game's own magic-circle shader (found in memory at runtime) and brush masks. " +
+            "Painted: the 0.4.x painted dial. Game falls back to Painted by itself if the game's shader isn't found.");
         Rig = cfg.Bind("Model", "Rig", RigMode.Own,
             "Own: the Hourglass Mage's own skeleton with its own Idle, Run and Flip animations. Eugenie: the 0.2.0 fallback, " +
             "the hourglass mesh on Eugenie's skeleton with her animations (use it if the own rig misbehaves). Restart the game after changing.");
