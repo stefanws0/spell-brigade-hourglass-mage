@@ -365,17 +365,30 @@ def menu_idle(t):
     }
     return p
 
-SELECT_FRAMES = 27
+SELECT_FRAMES = 20
 def select(t):
-    """Picked in character select: the glass is turned over (the same turn as the gameplay Flip), from the clock pose."""
+    """Picked in character select (0.5.4): a small crouch and hop from the clock pose, and the clock arm ticks one hour
+    forward on the take-off and back to 12 on the landing. The glass stays seated (no flip until the flip is redone)."""
     f = t * (SELECT_FRAMES - 1)
-    rest = menu_idle(0)
-    p = flip_pose(rest, f, start=1)
-    for n in ('UpperArm.R', 'LowerArm.R', 'Hand.R', 'LowerArm.L', 'Hand.L'): p[n] = rest[n]
-    # the clock arm goes to 4 o'clock and the glass pops high: they never meet
-    # the clock arm sweeps down to 4 o'clock in the crouch (out of the turning glass's way), holds, and rewinds to 12
-    down = smooth(f / 5) * (1 - smooth((f - 19) / 6))
-    a = 10 + 110 * down - 6 * S(math.pi * min(1, max(0, (f - 19) / 6))) * smooth((f - 22) / 3)
+    p = dict(menu_idle(0))
+    crouch = S(math.pi * f / 4) if 0 <= f < 4 else 0
+    hop = S(math.pi * (f - 4) / 7) if 4 <= f <= 11 else 0
+    land = (S(math.pi * (f - 11) / 3) if 11 <= f < 14 else 0) - (0.3 * S(math.pi * (f - 14) / 2) if 14 <= f < 16 else 0)
+    p['Pelvis'] = (p['Pelvis'][0], (0, 0, -0.05 * crouch + 0.09 * hop - 0.03 * land))
+    p['Spine'] = ((4 * crouch - 3 * hop + 3 * land, p['Spine'][0][1], 0), (0, 0, 0))
+    p['Head'] = ((2 * land - 2 * crouch, 0, 0), (0, 0, -0.012 * land))     # the glass settles into the collar on landing
+    for s_ in ('L', 'R'):
+        p[f'Thigh.{s_}'] = ((-18 * hop - 10 * crouch - 6 * land, p.get(f'Thigh.{s_}', ((0, 0, 0),))[0][1], 0), (0, 0, 0))
+        p[f'Shin.{s_}'] = ((30 * hop + 20 * crouch + 12 * land, 0, 0), (0, 0, 0))
+        p[f'Foot.{s_}'] = ((-12 * hop - 10 * crouch - 6 * land, 0, 0), (0, 0, 0))
+    # one tick: 2-frame snap to 1 o'clock with overshoot as he takes off, settle, then snap back to 12 as he lands
+    def tick(u):
+        if u < 0: return 0.0
+        if u < 1: return 0.55 * u / 1
+        if u < 2: return 1.2
+        return 1 + 0.2 * math.exp(-(u - 2) * 0.9) * C((u - 2) * 1.9)
+    hour = tick(f - 4) - tick(f - 13)
+    a = 10 + 28 * hour
     p['UpperArm.L'] = ((0, a - ARM_REST_ANGLE, 0), shoulder_out(a))
     return p
 

@@ -164,7 +164,7 @@ public class HgaTests
         Assert.True(h.Clips["MenuIdle"].Loop); // select-screen pose (0.5.1)
         Assert.Equal(94, h.Clips["MenuIdle"].Frames); // 6 ticks of 14 frames + the rewind
         Assert.False(h.Clips["Select"].Loop);
-        Assert.Equal(27, h.Clips["Select"].Frames);
+        Assert.Equal(20, h.Clips["Select"].Frames);
         foreach (var n in new[] { "Root", "Pelvis", "Head", "Neck", "Hand.L", "Foot.R", "FlapFront", "FlapBack" }) Assert.True(h.IndexOf(n) >= 0, n);
     }
 

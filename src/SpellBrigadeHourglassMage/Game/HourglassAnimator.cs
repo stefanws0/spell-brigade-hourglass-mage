@@ -36,9 +36,12 @@ public class HourglassAnimator : MonoBehaviour
     {
     }
 
+    /// <summary>The Last Grain flip is off in 0.5.4 while it is being redone (the clip still ships, unused).</summary>
+    public const bool FlipEnabled = false;
+
     public void PlayFlip()
     {
-        if (!Init() || _flip == null) return;
+        if (!FlipEnabled || !Init() || _flip == null) return;
         _shot = _flip;
         _mixer.PlayFlip();
     }
