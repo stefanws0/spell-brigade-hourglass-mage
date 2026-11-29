@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.9
+
+- No more "bat wing": with an arm raised, the coat's side panel no longer stretches from the waist to the cuff. Arms
+  and coat are separate, closed shells now: every patch of the model belongs wholly to an arm or to the body, no coat
+  vertex carries any arm weight (and no sleeve vertex any body weight), and the openings this leaves are closed with
+  lids: an end cap in the sleeve, a lid in the coat's purple in the armhole. Long coat panels and shoulder trim that
+  had arm weight stay with the coat. Checked through the runtime skinning path with back faces culled at 4 and 2 skin
+  bones: no bridging triangles, no coat triangle stretched beyond 1.5x in the clock poses, open edges unchanged at 20
+  (docs/concepts/anim/shoulder_split_079). Only HourglassMage_own.hgm changed.
+
 ## 0.7.8
 
 - Borrowed Time now looks like the game's other attacks (Stefan: the cog and clock were too glowy). Every vanilla

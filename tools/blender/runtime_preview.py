@@ -103,6 +103,35 @@ _fn = np.cross(V['p'][IDX[:, 1]] - V['p'][IDX[:, 0]], V['p'][IDX[:, 2]] - V['p']
 _vn = V['n'][IDX].sum(1)
 print('WINDING faces facing against their stored normals:', int(np.sum((_fn * _vn).sum(1) < 0)), 'of', len(IDX))
 
+# ---------- shells: arm L / arm R / body, by where each vertex's weight is ----------
+ARMB = {'L': {n for n in names if n.endswith('.L') and n.split('.')[0] in ('UpperArm', 'LowerArm', 'Hand')},
+        'R': {n for n in names if n.endswith('.R') and n.split('.')[0] in ('UpperArm', 'LowerArm', 'Hand')}}
+def _armw(k, side):
+    return sum(float(V['w'][k][j]) for j in range(4) if V['b'][k][j] >= 0 and names[V['b'][k][j]] in ARMB[side])
+_aw = np.array([[_armw(k, 'L'), _armw(k, 'R')] for k in range(nv)])
+CLS = np.where(_aw[:, 0] > 0.5, 1, np.where(_aw[:, 1] > 0.5, 2, 0))       # 0 body, 1 arm L, 2 arm R
+MIXED = int(np.sum((_aw.sum(1) > 1e-4) & (_aw.sum(1) < 1 - 1e-4)))
+print('SHELLS vertices body', int(np.sum(CLS == 0)), 'arm L', int(np.sum(CLS == 1)), 'arm R', int(np.sum(CLS == 2)),
+      '| vertices with mixed body+arm weight:', MIXED)
+for c, nm in ((0, 'body'), (1, 'arm L'), (2, 'arm R')):
+    se = {}
+    for t in IDX:
+        if not all(CLS[t] == c): continue
+        w3 = weld[t]
+        if len(set(w3)) < 3: continue
+        for e in ((w3[0], w3[1]), (w3[1], w3[2]), (w3[2], w3[0])):
+            k = tuple(sorted(e)); se[k] = se.get(k, 0) + 1
+    print('SHELL', nm, 'open boundary edges', sum(1 for v in se.values() if v == 1), 'non-manifold', sum(1 for v in se.values() if v > 2))
+# webbing: triangles of the body shell (no arm weight at all on any corner) whose area grows > 1.5x, and any
+# triangle touching both shells (a bridge)
+BODY_T = np.array([all(_aw[t].sum(1) < 1e-4) for t in IDX])
+BRIDGE_T = np.array([len(set(CLS[t])) > 1 for t in IDX])
+print('BRIDGES triangles spanning body and an arm:', int(BRIDGE_T.sum()))
+def _areas(X):
+    return 0.5 * np.linalg.norm(np.cross(X[IDX[:, 1]] - X[IDX[:, 0]], X[IDX[:, 2]] - X[IDX[:, 0]]), axis=1)
+A0 = _areas(V['p'].astype(float))
+UPPER_T = V['p'][IDX][:, :, 2].min(1) > 0.80     # above the belt: where arm webbing shows (legs stretch on their own)
+
 # ---------- scene ----------
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -129,19 +158,34 @@ for poly in me.polygons:
     for li in poly.loop_indices:
         u, v = V['uv'][me.loops[li].vertex_index]; uvl.data[li].uv = (u, v)
 me.materials.append(mat)
+if os.environ.get('COLOR_SHELLS'):
+    # debug: body grey, arm L red, arm R blue, flat-coloured lids/plug (all three UVs equal) green
+    cols = [(0.6, 0.6, 0.6), (0.9, 0.15, 0.1), (0.1, 0.3, 0.9), (0.1, 0.9, 0.2)]
+    me.materials.clear()
+    for c in cols:
+        m = bpy.data.materials.new('S'); m.use_nodes = True; m.use_backface_culling = True
+        m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*c, 1); me.materials.append(m)
+    uvs = V['uv'][IDX]
+    flat = np.all(np.abs(uvs - uvs[:, :1]) < 1e-6, axis=(1, 2))
+    for k, poly in enumerate(me.polygons):
+        poly.material_index = 3 if flat[k] else int(np.bincount(CLS[IDX[k]], minlength=3).argmax())
 obj = bpy.data.objects.new('Runtime', me); sc.collection.objects.link(obj)
 PRESET = {'front': (0, 8, (0, 0, 1.0), 2.6), 'back': (180, 8, (0, 0, 1.0), 2.6), 'threequarter': (-35, 15, (0, 0, 1.0), 2.6),
           'threequarter_back': (145, 15, (0, 0, 1.0), 2.6), 'low': (-30, -8, (0, 0.1, 1.12), 1.1),
-          'select': (0, 10, (0, 0, 1.0), 2.5), 'neck': (-30, -14, (0, -0.05, 1.12), 0.6), 'neckfront': (0, -14, (0, -0.05, 1.12), 0.6), 'shoulder': (-35, 15, (0, 0.05, 1.02), 1.25)}
+          'select': (0, 10, (0, 0, 1.0), 2.5), 'side': (90, 8, (0, 0, 1.0), 2.6), 'sideL': (-90, 8, (0, 0, 1.0), 2.6), 'neck': (-30, -14, (0, -0.05, 1.12), 0.6), 'neckfront': (0, -14, (0, -0.05, 1.12), 0.6), 'shoulder': (-35, 15, (0, 0.05, 1.02), 1.25)}
 for job in JOBS.split(';'):
     clip, frs = job.split(':')
     for f in (int(x) for x in frs.split(',')):
         pose = clips[clip][f % len(clips[clip])]
         U = skin(pose)
         Bp = np.stack([-U[:, 0], -U[:, 2], U[:, 1]], 1)          # back to Blender space for viewing
+        _r = _areas(Bp) / np.maximum(A0, 1e-9); _ok = A0 > 1e-7
+        _web = _ok & ~BRIDGE_T & (_r > 1.5)
+        print(f'WEB {clip}:{f} stretched >1.5x: body {int(np.sum(_web & BODY_T))} (max {(_r[_ok & BODY_T].max() if np.any(_ok & BODY_T) else 0):.2f}x), '
+              f'upper body only {int(np.sum(_web & UPPER_T & BODY_T))} (max {(_r[_ok & UPPER_T & BODY_T].max() if np.any(_ok & UPPER_T & BODY_T) else 0):.2f}x), upper body+arms {int(np.sum(_web & UPPER_T))} (max {_r[_ok & ~BRIDGE_T & UPPER_T].max():.2f}x), bridges max {(_r[_ok & BRIDGE_T].max() if np.any(_ok & BRIDGE_T) else 0):.2f}x')
         for k, v in enumerate(me.vertices): v.co = Bp[k]
         me.update()
-        for view in VIEWS:
+        for view in ([] if VIEWS == ['none'] else VIEWS):
             yaw, pitch, tgt, ortho = PRESET[view]
             yw, pt = math.radians(yaw), math.radians(pitch); c = Vector(tgt); dist = 8
             cam.location = c + Vector((math.sin(yw) * math.cos(pt) * dist, -math.cos(yw) * math.cos(pt) * dist, math.sin(pt) * dist))
