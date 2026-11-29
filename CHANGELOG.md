@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.3
+
+- The Last Grain dial is "Sunlit gold" (option A, Stefan's pick from docs/concepts/last-grain/options_v2): a warm gold
+  face and rim, white-gold numerals and hands, gold glints and sand, with the glow kept as low as the game's own ground
+  spells (measured against the Sun Mage's Solarflare: no bloom blow-out; the old violet dial was about 40 % stronger
+  and blew out to white). The slowed-enemy effect follows the same colours.
+- New setting Visual.DialPalette: SunlitGold (default), AmberSand, FrozenTime, Minimal, SandVortex or Classic (the
+  0.5-0.6.2 violet look). Switching is only a palette swap (Core/DialPalette.cs).
+- Check render: docs/concepts/last-grain/sunlit_gold_0.6.3/.
+
 ## 0.6.2
 
 - Arms that move like the game's own wizards (measured from Eugenie's, Knelly's and a coat-wearing wizard's clips):

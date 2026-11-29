@@ -29,6 +29,10 @@ internal sealed class DialVisual : IGrainVisual
     private static readonly Color GoldTint = new(1f, 0.8f, 0.35f, 1f);
     private static readonly Color GoldGlow = new(2.6f, 1.5f, 0.35f, 1f);
 
+    /// <summary>The look (Visual.DialPalette), read when the dial is made.</summary>
+    private readonly DialPalette _p = DialPalette.Get(ModConfig.DialPalette.Value);
+    private static Color Col(Rgba c) => new(c.R, c.G, c.B, c.A);
+
     private sealed class Part
     {
         public Transform T = null!;
@@ -94,6 +98,20 @@ internal sealed class DialVisual : IGrainVisual
         _suck = Child(fx, "OutroSuck").GetComponent<ParticleSystem>();
         // for a constant rate the multiplier IS the rate, so keep the authored rates to scale from
         _sparkleRate = _sparkles.emission.rateOverTimeMultiplier;
+        // the palette tints every particle (as in the rendered options)
+        foreach (var ps in new[] { _sparkles, _orbit, _burst, _tick, _suck })
+        {
+            var pr = ps.GetComponent<ParticleSystemRenderer>();
+            if (pr == null || pr.sharedMaterial == null) continue;
+            var pm = new Material(pr.sharedMaterial) { name = "HourglassMage_" + ps.gameObject.name };
+            pm.hideFlags = HideFlags.HideAndDontSave;
+            // the burst and the outro use alpha-blended sand, which needs a brighter tint than the additive glints
+            bool sand = ps == _burst || ps == _suck;
+            var tint = sand ? new Color(Mathf.Min(1f, _p.Particles.R * 1.6f), Mathf.Min(1f, _p.Particles.G * 1.6f), Mathf.Min(1f, _p.Particles.B * 1.6f), 1f) : Col(_p.Particles);
+            if (pm.HasProperty("_BaseColor")) pm.SetColor("_BaseColor", tint);
+            pr.sharedMaterial = pm;
+        }
+        if (_p.Orbit > 1f) { var om = _orbit.main; om.maxParticles = 1200; }
         _orbitRate = _orbit.emission.rateOverTimeMultiplier;
         _suckRate = _suck.emission.rateOverTimeMultiplier;
         StopAll();
@@ -197,12 +215,13 @@ internal sealed class DialVisual : IGrainVisual
 
         _root.transform.position = pos;
         Place(_ground, 0.05f, r * 2.05f, 0f);
-        GameVfx.SetGlow(_ground.M, VioletTint, VioletGlow * 0.6f, ModConfig.FaceOpacity.Value * 0.7f * fade);
+        // FaceOpacity (default 0.7) scales the palette's face opacity
+        GameVfx.SetGlow(_ground.M, Col(_p.FaceTint), Col(_p.FaceGlow), _p.Face * ModConfig.FaceOpacity.Value / 0.7f * fade);
         float pulse = 0.7f + 0.2f * Mathf.Sin(now * 4f) + 0.6f * tick;
         Place(_rim, 0.06f, r * 2.12f * (1f + 0.03f * tick), 0f);
-        GameVfx.SetGlow(_rim.M, VioletTint, VioletGlow * pulse, Mathf.Clamp01(pulse) * fade);
+        GameVfx.SetGlow(_rim.M, Col(_p.RimTint), Col(_p.RimGlow) * pulse, Mathf.Clamp01(pulse) * fade * _p.Rim);
         Place(_ticks, 0.07f, r * 2f, 0f);
-        GameVfx.SetGlow(_ticks.M, GoldTint, GoldGlow, Mathf.Clamp01(u * 1.5f) * fade);
+        GameVfx.SetGlow(_ticks.M, Col(_p.MarkTint), Col(_p.MarkGlow), Mathf.Clamp01(u * 1.5f) * fade * _p.Ticks);
 
         float nh = r * 0.17f;
         for (int i = 0; i < 12; i++)
@@ -211,7 +230,7 @@ internal sealed class DialVisual : IGrainVisual
             var n = _numerals[i];
             n.T.localPosition = new Vector3(Mathf.Sin(a) * r * 0.66f, 0.08f, Mathf.Cos(a) * r * 0.66f);
             n.T.localScale = new Vector3(nh, nh, 1f);
-            GameVfx.SetGlow(n.M, GoldTint, GoldGlow, DialTiming.NumeralAlpha(i, elapsed) * fade);
+            GameVfx.SetGlow(n.M, Col(_p.NumTint), Col(_p.NumGlow), DialTiming.NumeralAlpha(i, elapsed) * fade * _p.Nums);
         }
 
         float minute = DialTiming.MinuteAngle(elapsed, remaining), hour = DialTiming.HourAngle(elapsed, remaining);
@@ -219,18 +238,18 @@ internal sealed class DialVisual : IGrainVisual
         SizeHand(_hour, r * 0.56f, 128f / 512f, 64f / 512f, 0.12f);
         _minute.localRotation = Quaternion.Euler(0f, minute, 0f);
         _hour.localRotation = Quaternion.Euler(0f, hour, 0f);
-        GameVfx.SetGlow(_minuteMat, GoldTint, GoldGlow, hands);
-        GameVfx.SetGlow(_hourMat, GoldTint, GoldGlow, hands);
+        GameVfx.SetGlow(_minuteMat, Col(_p.HandTint), Col(_p.HandGlow), hands * _p.Hands);
+        GameVfx.SetGlow(_hourMat, Col(_p.HandTint), Col(_p.HandGlow), hands * _p.Hands);
         foreach (var (pivot, m, lag, isMinute, k) in _smears)
         {
             if (isMinute) SizeHand(pivot, r * 0.84f, 96f / 640f, 48f / 640f, 0.10f);
             else SizeHand(pivot, r * 0.56f, 128f / 512f, 64f / 512f, 0.10f);
             pivot.localRotation = Quaternion.Euler(0f, (isMinute ? minute : hour) + lag * (1f + 2f * outro), 0f);
-            GameVfx.SetGlow(m, VioletTint, VioletGlow, (0.45f - 0.12f * k) * hands);
+            GameVfx.SetGlow(m, Col(_p.SmearTint), Col(_p.SmearGlow), (0.45f - 0.12f * k) * hands * _p.Smears);
         }
 
         Place(_gear, 0.13f, r * 0.15f, -now * 90f);
-        GameVfx.SetGlow(_gear.M, GoldTint, GoldGlow, hands);
+        GameVfx.SetGlow(_gear.M, Col(_p.HandTint), Col(_p.HandGlow), hands * _p.Gear);
 
         if (_fromBundle)
         {
@@ -240,8 +259,8 @@ internal sealed class DialVisual : IGrainVisual
             Radius(_burst, 0.15f * r);
             Radius(_tick, r);
             Radius(_suck, r);
-            Rate(_sparkles, _sparkleRate * fade * radius / 6f);
-            Rate(_orbit, _orbitRate * fade * Mathf.Pow(1f - outro, 3f) * radius / 6f);
+            Rate(_sparkles, _sparkleRate * fade * radius / 6f * _p.Sparkle);
+            Rate(_orbit, _orbitRate * fade * Mathf.Pow(1f - outro, 3f) * radius / 6f * _p.Orbit);
             Rate(_suck, outro < 0.95f ? _suckRate * radius / 6f : 0f);
             if (!_burstDone) { _burst?.Play(); _burstDone = true; }
             if (!_tickDone && elapsed > DialTiming.Unfold) { _tick?.Play(); _tickDone = true; }

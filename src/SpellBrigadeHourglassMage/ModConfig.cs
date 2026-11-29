@@ -46,6 +46,7 @@ internal static class ModConfig
     public static ConfigEntry<RigMode> Rig = null!;
     public static ConfigEntry<DialStyleMode> DialStyle = null!;
     public static ConfigEntry<bool> UseVfxBundle = null!;
+    public static ConfigEntry<DialPaletteName> DialPalette = null!;
     public static ConfigEntry<bool> HeadSpring = null!;
     public static ConfigEntry<float> HeadStiffness = null!, HeadDamping = null!, HeadGain = null!, HeadMaxTilt = null!;
 
@@ -80,6 +81,9 @@ internal static class ModConfig
         DialStyle = cfg.Bind("Visual", "DialStyle", DialStyleMode.Game,
             "Game: the clock dial is drawn with the game's own magic-circle shader (found in memory at runtime) and brush masks. " +
             "Painted: the 0.4.x painted dial. Game falls back to Painted by itself if the game's shader isn't found.");
+        DialPalette = cfg.Bind("Visual", "DialPalette", DialPaletteName.SunlitGold,
+            "Colours of the clock dial (game style): SunlitGold (A), AmberSand (B), FrozenTime (C), Minimal (D, rim and hands only), " +
+            "SandVortex (E, mostly sand), Classic (the 0.5-0.6.2 violet look). Previews: docs/concepts/last-grain/options_v2.");
         UseVfxBundle = cfg.Bind("Visual", "UseVfxBundle", true,
             "Game style only: use the mod's Unity-made effects (HourglassVfx.bundle: particle sand, sparkles, bursts). Off = the 0.5.0 dial built in code.");
         Rig = cfg.Bind("Model", "Rig", RigMode.Own,

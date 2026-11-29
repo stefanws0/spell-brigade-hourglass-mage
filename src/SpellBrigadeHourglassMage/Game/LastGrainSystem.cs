@@ -321,6 +321,7 @@ internal static class LastGrainSystem
             try
             {
                 var b = VfxBundle.Spawn(VfxBundle.Slowed, FxHolder());
+                TintSlowed(b);
                 var ps = b.GetComponent<ParticleSystem>();
                 if (ps != null)
                 {
@@ -345,6 +346,28 @@ internal static class LastGrainSystem
         frozen.transform.localPosition = new Vector3(0f, 0.9f, 0f);
         frozen.transform.localRotation = Quaternion.identity;
         return made;
+    }
+
+    /// <summary>The slowed-enemy effect in the dial's palette: its little clock face like the rim, its sand like the dial's.</summary>
+    private static void TintSlowed(GameObject b)
+    {
+        var p = DialPalette.Get(ModConfig.DialPalette.Value);
+        Color Col(Rgba c, float k = 1f) => new(Mathf.Min(1f, c.R * k), Mathf.Min(1f, c.G * k), Mathf.Min(1f, c.B * k), 1f);
+        var dial = b.transform.Find("MiniDial");
+        if (dial != null)
+        {
+            var r = dial.GetComponent<MeshRenderer>();
+            if (r != null) GameVfx.SetGlow(r.sharedMaterial, Col(p.RimTint), new Color(p.RimGlow.R, p.RimGlow.G, p.RimGlow.B, 1f), Mathf.Max(0.35f, p.Rim));
+        }
+
+        foreach (var pr in b.GetComponentsInChildren<ParticleSystemRenderer>(true))
+        {
+            if (pr.sharedMaterial == null) continue;
+            var m = new Material(pr.sharedMaterial) { name = "HourglassMage_SlowedSand" };
+            m.hideFlags = HideFlags.HideAndDontSave;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Col(p.Particles, 1.6f));   // alpha-blended sand needs it brighter than the additive glints
+            pr.sharedMaterial = m;
+        }
     }
 
     /// <summary>

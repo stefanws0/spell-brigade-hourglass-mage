@@ -556,7 +556,9 @@ class PreviewDialDriver
         foreach (var ps in new[] { rim, orbit, burst, tick, suck })
         {
             var pr = ps.GetComponent<ParticleSystemRenderer>();
-            var pm = new Material(pr.sharedMaterial); pm.SetColor("_BaseColor", L.Particles); pr.sharedMaterial = pm;
+            bool sand = ps == burst || ps == suck;   // alpha-blended sand: brighter tint than the additive glints
+            var tint = sand ? new Color(Mathf.Min(1f, L.Particles.r * 1.6f), Mathf.Min(1f, L.Particles.g * 1.6f), Mathf.Min(1f, L.Particles.b * 1.6f), 1f) : L.Particles;
+            var pm = new Material(pr.sharedMaterial); pm.SetColor("_BaseColor", tint); pr.sharedMaterial = pm;
         }
     }
 
