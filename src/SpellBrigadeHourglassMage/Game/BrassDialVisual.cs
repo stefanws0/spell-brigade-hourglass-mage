@@ -27,7 +27,7 @@ internal sealed class BrassDialVisual : IGrainVisual
     private static readonly Color Light = new(1f, 0.95f, 0.75f, 1f);
     private static readonly Color Shade = new(0.35f, 0.18f, 0.05f, 1f);
     private static readonly Color FlashCol = new(1f, 0.95f, 0.75f, 1f);
-    private const float Thick = 0.006f; // frame thickness at radius 1 (about 5 cm at 7.8 m)
+    private const float Thick = 0.003f; // frame thickness at radius 1 (about 2 cm at 7.8 m): a near-flat ring
 
     /// <summary>Set by LastGrainSystem: your own bubble (shake, rumble, full volume) or someone else's.</summary>
     public bool Local = true;
@@ -60,10 +60,14 @@ internal sealed class BrassDialVisual : IGrainVisual
         _warm = ParticleMat("BrassWarm", SoftDisc(), multiply: false, 3001);
         _warmT = FlatQuad("Warm", _warm, 2f, 0.019f);
 
-        // 2. the game's brushy edge, sized so its bright ring sits on the frame
+        // 2. the game's brushy edge: only its bright band (texture radius 0.62-0.82, peak 0.73) on a ring mesh over the
+        //    frame, so nothing washes inwards (0.8.0 review: the whole texture made a wide cream band)
         _edge = GameVfx.Glow("BrassEdge", GameVfx.Texture("MagicCircleEdge") ?? GameVfx.Texture("ps_circle_soft_outline"), EdgeTint, EdgeTint, 3002, edge: true)
                 ?? Fx.TexturedMaterial("HourglassMage_BrassEdge", GameVfx.Texture("ps_circle_soft_outline"), EdgeTint, 3002);
-        _edgeT = FlatQuad("Edge", _edge, 2f / 0.86f, 0.018f);
+
+        var edgeMesh = MeshBuild.New("Brass_Edge");
+        RadialRing(edgeMesh, 0.95f, 1.02f, 0.31f, 0.41f, 96);
+        _edgeT = MeshBuild.Part(_dial, "Edge", edgeMesh, _edge, new Vector3(0f, 0f, -Thick - 0.002f));
 
         // 3. brass frame: outline, painted ring, painted bands, thin inner ring
         var paint = SpellMaterials.Sawblade("BrassFrame", 3003);
@@ -96,7 +100,9 @@ internal sealed class BrassDialVisual : IGrainVisual
         _handPivot.SetParent(_dial, false);
         const float L = 0.76f;
         _wedge = ParticleMat("BrassWedge", null, multiply: false, 3005);
-        var wedge = Flat("Wedge", Shapes.Arc(0f, L, 40f / 360f, 96), _wedge, -0.0005f, _handPivot);
+        var wedgeMesh = MeshBuild.New("Brass_Wedge");
+        GradientWedge(wedgeMesh, 0.04f, L, 40f, 24);
+        MeshBuild.Part(_handPivot, "Wedge", wedgeMesh, _wedge, new Vector3(0f, 0f, -0.0005f));
         var hand = HandShape(L);
         Solid("HandOutline", Solids.Prism(Grow(hand, 0.006f), Thick * 0.5f), outline, 0f, L, _handPivot, Thick * 0.3f);
         Solid("Hand", Solids.Prism(hand, Thick), paint, 0f, L, _handPivot);
@@ -209,19 +215,20 @@ internal sealed class BrassDialVisual : IGrainVisual
         float strength = ModConfig.SepiaStrength.Value / 0.7f;
         var grey = new Color(1f - dark, 1f - dark, 1f - dark, 1f);
         var tint = Color.Lerp(grey, Sepia, sepiaF);
-        float alpha = Mathf.Lerp(dark > 0f ? 1f : 0f, 0.55f * strength, sepiaF) * BrassTiming.Fade(rem);
+        // 0.8.0 review: 0.55 read as a cream wash; the grass must stay clearly visible (an aged photo of the same ground)
+        float alpha = Mathf.Lerp(dark > 0f ? 1f : 0f, 0.32f * strength, sepiaF) * BrassTiming.Fade(rem);
         SetCol(_sepia, new Color(tint.r, tint.g, tint.b, Mathf.Clamp01(alpha)));
-        SetCol(_warm, new Color(Warm.r, Warm.g, Warm.b, sepiaF * strength * BrassTiming.Fade(rem)));
+        SetCol(_warm, new Color(Warm.r, Warm.g, Warm.b, 0.35f * sepiaF * strength * BrassTiming.Fade(rem)));
 
-        // edge: alpha 0.28 (+0.25 per tick), turning slowly
-        float edgeA = (0.28f + BrassTiming.EdgePulse(t, duration)) * fade;
+        // edge: alpha 0.12 (+ the tick pulse), turning slowly
+        float edgeA = (0.12f + BrassTiming.EdgePulse(t, duration)) * fade;
         GameVfx.SetGlow(_edge, EdgeTint, EdgeTint, edgeA);
         if (_edge != null && !_edge.HasProperty("_EmmisionColor")) SetCol(_edge, new Color(EdgeTint.r, EdgeTint.g, EdgeTint.b, edgeA));
-        _edgeT.localRotation = Quaternion.Euler(90f, now * 10f, 0f);
+        _edgeT.localRotation = Quaternion.Euler(0f, 0f, now * 10f);
 
         // the hand: clockwise angle from 12 (negative = backwards); local Z on the flat dial turns the other way
         _handPivot.localRotation = Quaternion.Euler(0f, 0f, -BrassTiming.HandAngle(t, rem));
-        SetCol(_wedge, new Color(1f, 0.85f, 0.45f, 0.28f * fade));
+        SetCol(_wedge, new Color(1f, 0.85f, 0.45f, fade)); // the wedge's own vertex alpha fades 0.25 -> 0
         SetCol(_lightBand, new Color(Light.r, Light.g, Light.b, 0.35f * fade));
         SetCol(_shadeBand, new Color(Shade.r, Shade.g, Shade.b, 0.35f * fade));
 
@@ -376,6 +383,70 @@ internal sealed class BrassDialVisual : IGrainVisual
     {
         var mesh = MeshBuild.Painted("Brass_" + name, s, inner, outer, Thick / 2f);
         MeshBuild.Part(parent ?? _dial, name, mesh, m, new Vector3(0f, 0f, z));
+    }
+
+    /// <summary>
+    /// A ring from <paramref name="r0"/> to <paramref name="r1"/> whose UVs show only texture radii
+    /// <paramref name="t0"/>..<paramref name="t1"/> (of 0.5) of a round texture: one band of it, stretched over the ring.
+    /// </summary>
+    private static void RadialRing(Mesh mesh, float r0, float r1, float t0, float t1, int segs)
+    {
+        var v = new Il2CppStructArray<Vector3>((segs + 1) * 2);
+        var uv = new Il2CppStructArray<Vector2>((segs + 1) * 2);
+        var tris = new Il2CppStructArray<int>(segs * 6);
+        for (int i = 0; i <= segs; i++)
+        {
+            float a = i * Mathf.PI * 2f / segs, sx = Mathf.Sin(a), cy = Mathf.Cos(a);
+            v[i * 2] = new Vector3(sx * r0, cy * r0, 0f);
+            v[i * 2 + 1] = new Vector3(sx * r1, cy * r1, 0f);
+            uv[i * 2] = new Vector2(0.5f + sx * t0, 0.5f + cy * t0);
+            uv[i * 2 + 1] = new Vector2(0.5f + sx * t1, 0.5f + cy * t1);
+        }
+
+        for (int i = 0; i < segs; i++)
+        {
+            int a = i * 2, b = a + 1, c = a + 2, d = a + 3; // a, c inner; b, d outer; clockwise seen from -Z
+            tris[i * 6] = a; tris[i * 6 + 1] = b; tris[i * 6 + 2] = d;
+            tris[i * 6 + 3] = a; tris[i * 6 + 4] = d; tris[i * 6 + 5] = c;
+        }
+
+        mesh.vertices = v;
+        mesh.uv = uv;
+        mesh.triangles = tris;
+        mesh.RecalculateBounds();
+    }
+
+    /// <summary>The hand's trailing wedge: alpha 0.25 at the hand, fading to 0 over <paramref name="degrees"/> clockwise (vertex colours).</summary>
+    private static void GradientWedge(Mesh mesh, float r0, float r1, float degrees, int segs)
+    {
+        var v = new Il2CppStructArray<Vector3>((segs + 1) * 2);
+        var col = new Il2CppStructArray<Color32>((segs + 1) * 2);
+        var uv = new Il2CppStructArray<Vector2>((segs + 1) * 2);
+        var tris = new Il2CppStructArray<int>(segs * 6);
+        for (int i = 0; i <= segs; i++)
+        {
+            float f = (float)i / segs, a = f * degrees * Mathf.Deg2Rad, sx = Mathf.Sin(a), cy = Mathf.Cos(a);
+            byte alpha = (byte)Mathf.RoundToInt(255f * 0.25f * (1f - f) * (1f - f));
+            v[i * 2] = new Vector3(sx * r0, cy * r0, 0f);
+            v[i * 2 + 1] = new Vector3(sx * r1, cy * r1, 0f);
+            col[i * 2] = new Color32(255, 255, 255, (byte)(alpha / 3));
+            col[i * 2 + 1] = new Color32(255, 255, 255, alpha);
+            uv[i * 2] = new Vector2(0.5f, 0.5f);
+            uv[i * 2 + 1] = new Vector2(0.5f, 0.5f);
+        }
+
+        for (int i = 0; i < segs; i++)
+        {
+            int a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+            tris[i * 6] = a; tris[i * 6 + 1] = b; tris[i * 6 + 2] = d;
+            tris[i * 6 + 3] = a; tris[i * 6 + 4] = d; tris[i * 6 + 5] = c;
+        }
+
+        mesh.vertices = v;
+        mesh.colors32 = col;
+        mesh.uv = uv;
+        mesh.triangles = tris;
+        mesh.RecalculateBounds();
     }
 
     /// <summary>A ring sector starting <paramref name="start"/> of a turn after 12, clockwise.</summary>
