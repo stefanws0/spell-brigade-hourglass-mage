@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1
+
+- Fix: the own skeleton (rig v6) never ran in 0.3.0-0.5.0. `GetComponentInParent<Animator>(true)` throws a
+  VerificationException in this game's IL2CPP interop, so the model fell back to Eugenie's skeleton (the log said
+  "own rig failed ... using Eugenie's skeleton instead"). The Animator above the body and our animator below the
+  player (for the Flip) are now found by walking the transforms by hand (Core/TreeWalk.cs, unit-tested). The trait
+  row's GetComponentInChildren<T> fallback uses the non-generic overload for the same reason.
+
 ## 0.5.0
 
 - The clock dial is drawn the way the game draws its magic circles: the game's own MagicGlow shader graph (found in

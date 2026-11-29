@@ -131,7 +131,7 @@ internal static class LastGrainSystem
         if (before != GrainState.Active && t.State.State == GrainState.Active && t.Player != null)
         {
             // the glass turns over on every peer (each one sees the same health)
-            var anim = t.Player.GetComponentInChildren<HourglassAnimator>(true);
+            var anim = OwnRig.FindAnimatorBelow(t.Player.transform);
             if (anim != null) anim.PlayFlip();
         }
 

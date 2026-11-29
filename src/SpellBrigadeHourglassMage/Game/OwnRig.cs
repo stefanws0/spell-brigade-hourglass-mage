@@ -70,6 +70,22 @@ internal static class OwnRig
     }
 
     /// <summary>
+    /// The Animator on the body or one of its parents. Walked by hand (<see cref="TreeWalk"/>): the generic
+    /// GetComponentInParent&lt;T&gt;(bool) of this game's interop throws a VerificationException (0.3.0-0.5.0 fell back to
+    /// Eugenie's skeleton because of it).
+    /// </summary>
+    public static Animator? FindAnimatorAbove(Transform? t) =>
+        TreeWalk.Above<Transform, Animator>(t, x => x.parent, x => x.GetComponent<Animator>());
+
+    /// <summary>Our animator under a player or menu model (by hand, for the same reason as above).</summary>
+    public static HourglassAnimator? FindAnimatorBelow(Transform root)
+    {
+        var type = Il2CppInterop.Runtime.Il2CppType.Of<HourglassAnimator>();
+        return TreeWalk.Below<Transform, HourglassAnimator>(root, x => x.childCount, (x, i) => x.GetChild(i),
+            x => x.GetComponent(type)?.TryCast<HourglassAnimator>());
+    }
+
+    /// <summary>
     /// Builds our model next to Eugenie's body renderer (same parent, same local transform) and adds the animator.
     /// Returns false (and leaves everything as it was) if the files are missing.
     /// </summary>
@@ -80,7 +96,7 @@ internal static class OwnRig
         {
             var a = _hga!;
             var parent = donor.transform.parent;
-            var animator = donor.GetComponentInParent<Animator>(true);
+            var animator = FindAnimatorAbove(donor.transform);
             if (animator == null)
             {
                 ModLog.Warn($"{what}: no Animator above the body; using Eugenie's skeleton instead.");

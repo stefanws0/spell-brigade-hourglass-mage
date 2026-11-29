@@ -76,7 +76,9 @@ internal static class MenuPatches
             ModLog.StepOnce("trait", "MenuPatches: trait row");
             var row = UnityEngine.Object.Instantiate(prefab, parent);
             row.name = "HourglassMage_LastGrainTrait";
-            var panel = row.GetComponent<StatEntryPanel>() ?? row.GetComponentInChildren<StatEntryPanel>();
+            // non-generic lookup: the generic GetComponentIn*<T> overloads can throw a VerificationException here
+            var panel = row.GetComponent<StatEntryPanel>()
+                        ?? row.GetComponentInChildren(Il2CppInterop.Runtime.Il2CppType.Of<StatEntryPanel>(), true)?.TryCast<StatEntryPanel>();
             if (panel != null) panel.SetText(Texts.TraitKey, "");
             row.transform.SetAsFirstSibling();
         }
