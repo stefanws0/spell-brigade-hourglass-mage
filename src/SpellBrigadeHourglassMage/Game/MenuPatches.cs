@@ -1,0 +1,118 @@
+namespace SpellBrigadeHourglassMage.Game;
+
+using System;
+using HarmonyLib;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using SpellBrigadeHourglassMage.Core;
+using UnityEngine;
+
+/// <summary>Character-select button and the 3D model in the menu.</summary>
+[HarmonyPatch]
+internal static class MenuPatches
+{
+    public static readonly Color IconTint = new(0.78f, 0.62f, 1f, 1f);
+
+    /// <summary>
+    /// The 17 buttons are placed by hand in the scene; the 18th grid cell ("CharacterSelectButton (17)") is an empty
+    /// placeholder. Put a copy of a real button in its place and add it to the selector's list, before the game
+    /// hands out characters to buttons.
+    /// </summary>
+    [HarmonyPrefix]
+    [HarmonyPatch(typeof(CharacterSelector), nameof(CharacterSelector.InitializeCharacterButtons))]
+    private static void AddButton(CharacterSelector __instance)
+    {
+        try
+        {
+            var buttons = __instance.characterButtons;
+            if (buttons == null || buttons.Count == 0 || !CharacterSetup.Ensure()) return;
+            foreach (var b in buttons)
+                if (b != null && b.gameObject.name.EndsWith(" (Hourglass)", StringComparison.Ordinal))
+                    return;
+
+            ModLog.Step("MenuPatches: cloning a character button");
+            var template = buttons[buttons.Count - 1];
+            var parent = template.transform.parent;
+            Transform? placeholder = null;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                var c = parent.GetChild(i);
+                if (c.name.StartsWith("CharacterSelectButton", StringComparison.Ordinal) && c.GetComponent<CharacterButton>() == null)
+                {
+                    placeholder = c;
+                    break;
+                }
+            }
+
+            var clone = UnityEngine.Object.Instantiate(template.gameObject, parent);
+            clone.name = "CharacterSelectButton (Hourglass)";
+            if (placeholder != null)
+            {
+                clone.transform.SetSiblingIndex(placeholder.GetSiblingIndex());
+                placeholder.gameObject.SetActive(false);
+            }
+            else ModLog.Warn("No empty slot in the character grid; the Hourglass Mage button goes at the end.");
+
+            buttons.Add(clone.GetComponent<CharacterButton>());
+            ModLog.Info($"Character-select button added ({buttons.Count} buttons).");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error($"Could not add the character-select button: {ex}");
+        }
+    }
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(CharacterButton), nameof(CharacterButton.Initialize))]
+    private static void TintIcon(CharacterButton __instance, CharacterResource resource)
+    {
+        if (!ModConfig.TintMenuIcon.Value || !CharacterSetup.IsOurs(resource)) return;
+        if (__instance.iconImage != null) __instance.iconImage.color = IconTint;
+        if (__instance.iconLockedImage != null) __instance.iconLockedImage.color = IconTint;
+    }
+
+    /// <summary>
+    /// Every CharacterModelVisualizer (your preview and the four lobby seats) builds a SkinId → model dictionary in
+    /// Awake and throws for skins it doesn't know. Add a copy of Eugenie's menu model with the hourglass mesh.
+    /// </summary>
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(CharacterModelVisualizer), nameof(CharacterModelVisualizer.Awake))]
+    private static void AddMenuModel(CharacterModelVisualizer __instance)
+    {
+        try
+        {
+            var models = __instance.characterModels;
+            if (models == null || models.ContainsKey(CharacterSetup.SkinIdValue)) return;
+            if (!models.ContainsKey((SkinId)Ids.DonorSkinId))
+            {
+                ModLog.WarnOnce("menuvis", $"A CharacterModelVisualizer ({__instance.name}) has no Eugenie model to copy.");
+                return;
+            }
+
+            ModLog.Step("MenuPatches: cloning a menu model");
+            var template = models[(SkinId)Ids.DonorSkinId];
+            var clone = UnityEngine.Object.Instantiate(template.gameObject, template.transform.parent);
+            clone.name = "VisualForMenu_HourglassMage_Skin0";
+            clone.SetActive(false);
+            var visual = clone.GetComponent<MenuSkinVisual>();
+            visual.SkinId = CharacterSetup.SkinIdValue;
+            var body = ModelAssets.FindBody(clone);
+            if (body != null) ModelAssets.Apply(body, "menu model");
+            models.Add(CharacterSetup.SkinIdValue, visual);
+
+            var old = __instance.CharacterSkinVisuals;
+            if (old != null)
+            {
+                var arr = new Il2CppReferenceArray<MenuSkinVisual>(old.Length + 1);
+                for (int i = 0; i < old.Length; i++) arr[i] = old[i];
+                arr[old.Length] = visual;
+                __instance.CharacterSkinVisuals = arr;
+            }
+
+            ModLog.InfoOnce("menuvis-ok", "Hourglass Mage menu model added to the character previews.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error($"Could not add the menu model: {ex}");
+        }
+    }
+}

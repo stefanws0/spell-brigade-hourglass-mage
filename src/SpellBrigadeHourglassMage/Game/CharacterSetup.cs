@@ -1,0 +1,179 @@
+namespace SpellBrigadeHourglassMage.Game;
+
+using System;
+using HarmonyLib;
+using SpellBrigadeHourglassMage.Core;
+using Unity.Netcode;
+using UnityEngine;
+using Il2CppList = Il2CppSystem.Collections.Generic;
+
+/// <summary>
+/// Creates the Hourglass Mage's CharacterResource, CharacterSkinResource and gameplay prefab (copies of Eugenie's)
+/// and appends them to the game's two static repository lists.
+/// </summary>
+internal static class CharacterSetup
+{
+    public static CharacterResource? Resource { get; private set; }
+    public static CharacterSkinResource? Skin { get; private set; }
+    public static GameObject? Prefab { get; private set; }
+
+    private static bool _building;
+    private static bool _failed;
+
+    public static CharacterId Id => (CharacterId)Ids.CharacterId;
+    public static SkinId SkinIdValue => (SkinId)Ids.SkinId;
+
+    /// <summary>Builds everything once; safe to call often. Returns false while the game's data isn't loaded.</summary>
+    public static bool Ensure()
+    {
+        if (Resource != null && Skin != null) return true;
+        if (_building || _failed) return false;
+        _building = true;
+        try
+        {
+            // the game's Get() loads each list from Resources on first use (our postfixes see _building and step aside)
+            var chars = CharacterResourceRepository.CharacterResources ?? CharacterResourceRepository.Get();
+            var skins = CharacterSkinResourceRepository.CharacterSkinResources ?? CharacterSkinResourceRepository.Get();
+            if (chars == null || skins == null) return false;
+
+            CharacterResource? donor = null;
+            foreach (var r in chars)
+                if (r != null && (int)r.Id == Ids.DonorCharacterId) donor = r;
+            CharacterSkinResource? donorSkin = null;
+            foreach (var s in skins)
+                if (s != null && (int)s.SkinId == Ids.DonorSkinId) donorSkin = s;
+            if (donor == null || donorSkin == null || donorSkin.GameplayPrefab == null)
+            {
+                ModLog.Error("Eugenie (IllusionMage) or her first skin was not found in the game's data; the Hourglass Mage is not added.");
+                _failed = true;
+                return false;
+            }
+
+            ModLog.Step("CharacterSetup: building prefab");
+            var prefab = BuildPrefab(donorSkin.GameplayPrefab.gameObject);
+
+            ModLog.Step("CharacterSetup: skin resource");
+            var skin = UnityEngine.Object.Instantiate(donorSkin);
+            skin.name = "CharacterSkin_HourglassMage_0";
+            skin.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            skin.SkinId = SkinIdValue;
+            skin.NameEntry = Texts.SkinNameKey;
+            skin.DescriptionEntry = Texts.SkinDescriptionKey;
+            skin.IsIncludedInDemo = true;
+            skin.GameplayPrefab = prefab.GetComponent<NetworkObject>();
+
+            ModLog.Step("CharacterSetup: character resource");
+            var res = UnityEngine.Object.Instantiate(donor); // copies stats, emotes, sprites, spells, seat height
+            res.name = "HourglassMage";
+            res.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            res.Id = Id;
+            res.DefaultSkin = SkinIdValue;
+            res.CharacterSkins = new Il2CppList.List<CharacterSkinResource>();
+            res.CharacterSkins.Add(skin);
+            res.UniqueModifiers = new Il2CppList.List<UniqueModifier>(); // Last Grain is the mod's own system
+            res.CharacterSelectionOrder = 18;
+            res.IsComingSoon = false;
+            res.Disabled = false;
+            res.IsIncludedInDemo = true;
+
+            Prefab = prefab;
+            Skin = skin;
+            Resource = res;
+            AddTo(chars, skins);
+            ModLog.Info($"Hourglass Mage added: CharacterId {Ids.CharacterId}, SkinId {Ids.SkinId}, initial spell {res.InitialSpell}, " +
+                        $"prestige spell {res.InitialPrestigeSpell}. Every co-op player needs this mod.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _failed = true;
+            ModLog.Error($"Could not create the Hourglass Mage: {ex}");
+            return false;
+        }
+        finally
+        {
+            _building = false;
+        }
+    }
+
+    private static GameObject BuildPrefab(GameObject donor)
+    {
+        // An inactive holder keeps the template asleep (no Awake/OnEnable, never spawned itself); copies made from it
+        // by Netcode are active as usual.
+        var holder = new GameObject("HourglassMage_PrefabHolder");
+        holder.SetActive(false);
+        UnityEngine.Object.DontDestroyOnLoad(holder);
+        holder.hideFlags = HideFlags.HideAndDontSave;
+        var go = UnityEngine.Object.Instantiate(donor, holder.transform);
+        go.name = Ids.PrefabName;
+        var body = ModelAssets.FindBody(go);
+        if (body == null) ModLog.Error("The gameplay prefab has no body renderer; the Hourglass Mage looks like Eugenie in runs.");
+        else ModelAssets.Apply(body, "gameplay prefab");
+        var no = go.GetComponent<NetworkObject>();
+        no.GlobalObjectIdHash = Ids.PrefabHash; // re-checked against the game's prefabs in NetworkSetup
+        return go;
+    }
+
+    /// <summary>Appends the resources to the game's lists if they are missing (the lists can be reloaded).</summary>
+    public static void AddTo(Il2CppList.List<CharacterResource>? chars, Il2CppList.List<CharacterSkinResource>? skins)
+    {
+        if (Resource == null || Skin == null) return;
+        if (chars != null && !Contains(chars, Resource)) chars.Add(Resource);
+        if (skins != null && !Contains(skins, Skin)) skins.Add(Skin);
+    }
+
+    private static bool Contains<T>(Il2CppList.List<T> list, T item) where T : UnityEngine.Object
+    {
+        foreach (var x in list)
+            if (x != null && x.Pointer == item.Pointer)
+                return true;
+        return false;
+    }
+
+    public static bool IsOurs(CharacterResource? r) => r != null && (int)r.Id == Ids.CharacterId;
+}
+
+/// <summary>
+/// The repositories load their lists from Resources the first time they are asked. Each patch runs after the game's
+/// own method (so the list exists), adds the Hourglass Mage, and fixes up the value the caller gets.
+/// </summary>
+[HarmonyPatch]
+internal static class RepositoryPatches
+{
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(CharacterResourceRepository), nameof(CharacterResourceRepository.Get), new Type[0])]
+    private static void GetAll(Il2CppList.List<CharacterResource> __result)
+    {
+        if (CharacterSetup.Ensure()) CharacterSetup.AddTo(__result, CharacterSkinResourceRepository.CharacterSkinResources);
+    }
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(CharacterResourceRepository), nameof(CharacterResourceRepository.GetWithoutTestCharacter))]
+    private static void GetWithoutTest(Il2CppList.List<CharacterResource> __result)
+    {
+        if (CharacterSetup.Ensure()) CharacterSetup.AddTo(__result, null);
+    }
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(CharacterResourceRepository), nameof(CharacterResourceRepository.Get), typeof(CharacterId))]
+    private static void GetOne(CharacterId character, ref CharacterResource __result)
+    {
+        if (__result != null || (int)character != Ids.CharacterId) return;
+        if (CharacterSetup.Ensure()) __result = CharacterSetup.Resource!;
+    }
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(CharacterSkinResourceRepository), nameof(CharacterSkinResourceRepository.Get), new Type[0])]
+    private static void GetAllSkins(Il2CppList.List<CharacterSkinResource> __result)
+    {
+        if (CharacterSetup.Ensure()) CharacterSetup.AddTo(null, __result);
+    }
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(CharacterSkinResourceRepository), nameof(CharacterSkinResourceRepository.Get), typeof(SkinId))]
+    private static void GetOneSkin(SkinId skinId, ref CharacterSkinResource __result)
+    {
+        if (__result != null || (int)skinId != Ids.SkinId) return;
+        if (CharacterSetup.Ensure()) __result = CharacterSetup.Skin!;
+    }
+}

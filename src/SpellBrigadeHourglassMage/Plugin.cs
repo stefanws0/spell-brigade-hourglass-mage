@@ -1,0 +1,48 @@
+namespace SpellBrigadeHourglassMage;
+
+using System;
+using BepInEx;
+using BepInEx.Unity.IL2CPP;
+using HarmonyLib;
+using SpellBrigadeHourglassMage.Game;
+
+/// <summary>BepInEx entry point: config, Harmony patches and the per-frame runner.</summary>
+[BepInPlugin(Guid, Name, Version)]
+public class Plugin : BasePlugin
+{
+    public const string Guid = "com.stefanws0.spellbrigadehourglassmage";
+    public const string Name = "SpellBrigadeHourglassMage";
+    public const string Version = "0.1.0";
+
+    public override void Load()
+    {
+        ModLog.Init(Log);
+        ModLog.Step("Load: config");
+        ModConfig.Init(Config);
+        ModelAssets.Load();
+
+        var harmony = new Harmony(Guid);
+        foreach (var t in new[]
+                 {
+                     typeof(RepositoryPatches), typeof(NetworkSetup), typeof(MenuPatches), typeof(LobbyPatches),
+                     typeof(SavePatches), typeof(ProjectilePatches),
+                 })
+        {
+            ModLog.Step($"Load: patching {t.Name}");
+            try
+            {
+                harmony.CreateClassProcessor(t).Patch();
+            }
+            catch (Exception ex)
+            {
+                ModLog.Error($"Patch group {t.Name} failed: {ex.Message}");
+            }
+        }
+
+        ModLog.Step("Load: registering HourglassRunner");
+        AddComponent<HourglassRunner>();
+        ModLog.Step("Load: done");
+        ModLog.Info($"{Name} {Version} loaded. Adds the Hourglass Mage (CharacterId {Core.Ids.CharacterId}). " +
+                    "Every player in a co-op lobby needs this mod: the game refuses joins between players with different prefab lists.");
+    }
+}

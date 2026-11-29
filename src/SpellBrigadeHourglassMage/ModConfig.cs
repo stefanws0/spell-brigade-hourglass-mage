@@ -1,0 +1,64 @@
+namespace SpellBrigadeHourglassMage;
+
+using BepInEx.Configuration;
+using SpellBrigadeHourglassMage.Core;
+
+public enum VertexColorMode
+{
+    None,
+    White,
+    Black,
+}
+
+/// <summary>BepInEx/config/com.stefanws0.spellbrigadehourglassmage.cfg</summary>
+internal static class ModConfig
+{
+    public static ConfigEntry<float> HpThreshold = null!;
+    public static ConfigEntry<float> Duration = null!;
+    public static ConfigEntry<float> Cooldown = null!;
+    public static ConfigEntry<float> Radius = null!;
+    public static ConfigEntry<float> SlowFactor = null!;
+    public static ConfigEntry<bool> SlowProjectiles = null!;
+    public static ConfigEntry<float> BubbleOpacity = null!;
+    public static ConfigEntry<bool> ShowHudMarker = null!;
+    public static ConfigEntry<VertexColorMode> VertexColors = null!;
+    public static ConfigEntry<bool> TintMenuIcon = null!;
+    public static ConfigEntry<bool> DebugHotkey = null!;
+
+    public static void Init(ConfigFile cfg)
+    {
+        HpThreshold = cfg.Bind("LastGrain", "HpThreshold", 0.30f,
+            new ConfigDescription("Health fraction below which the bubble opens (0.30 = 30 %).", new AcceptableValueRange<float>(0.05f, 0.95f)));
+        Duration = cfg.Bind("LastGrain", "Duration", 4f,
+            new ConfigDescription("Seconds the bubble stays open.", new AcceptableValueRange<float>(0.5f, 30f)));
+        Cooldown = cfg.Bind("LastGrain", "Cooldown", 45f,
+            new ConfigDescription("Seconds before the bubble can open again (counted from when it closes).", new AcceptableValueRange<float>(1f, 600f)));
+        Radius = cfg.Bind("LastGrain", "Radius", 6f,
+            new ConfigDescription("Bubble radius in metres (the game's units).", new AcceptableValueRange<float>(1f, 20f)));
+        SlowFactor = cfg.Bind("LastGrain", "SlowFactor", 0.6f,
+            new ConfigDescription("How much enemies inside are slowed: 0.6 = they move at 40 % speed. Uses the game's own slow-down " +
+                                  "(the same one quicksand and the slow bushes use), applied by the host.", new AcceptableValueRange<float>(0.05f, 0.95f)));
+        SlowProjectiles = cfg.Bind("LastGrain", "SlowProjectiles", true,
+            "Also slow enemy projectiles inside the bubble (by the same factor).");
+        BubbleOpacity = cfg.Bind("Visual", "BubbleOpacity", 0.22f,
+            new ConfigDescription("Opacity of the violet bubble.", new AcceptableValueRange<float>(0f, 1f)));
+        ShowHudMarker = cfg.Bind("Visual", "ShowHudMarker", true,
+            "Show the Last Grain marker on your health bar (like Spud's Frenzy marker) when you play the Hourglass Mage.");
+        VertexColors = cfg.Bind("Visual", "VertexColors", VertexColorMode.None,
+            "Vertex colours given to the model. The game's wizard shader uses the mesh's vertex colour as an effect mask; " +
+            "if the model looks wrong in game (too dark, glowing, flat), try White or Black.");
+        TintMenuIcon = cfg.Bind("Visual", "TintMenuIcon", true,
+            "Tint the character-select icon violet (the portrait is Eugenie's for now).");
+        DebugHotkey = cfg.Bind("Debug", "Hotkey", false,
+            "For testing: Ctrl+G opens the bubble on your own Hourglass Mage right away (it still needs to be off cooldown).");
+    }
+
+    public static LastGrainSettings Settings() => new()
+    {
+        HpThreshold = HpThreshold.Value,
+        Duration = Duration.Value,
+        Cooldown = Cooldown.Value,
+        Radius = Radius.Value,
+        SlowFactor = SlowFactor.Value,
+    };
+}

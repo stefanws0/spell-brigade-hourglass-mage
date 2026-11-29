@@ -1,0 +1,40 @@
+namespace SpellBrigadeHourglassMage.Game;
+
+using System;
+using UnityEngine;
+
+/// <summary>
+/// The mod's only injected MonoBehaviour (IL2CPP needs the IntPtr constructor). Lives on BepInEx's persistent manager
+/// object. Field-free on purpose: all state is in the static classes it calls.
+/// </summary>
+public class HourglassRunner : MonoBehaviour
+{
+    public HourglassRunner(IntPtr ptr) : base(ptr)
+    {
+    }
+
+    public void Update()
+    {
+        var real = Time.realtimeSinceStartup;
+        Run("network", () => NetworkSetup.TryRegister("first frames"), real);
+        Run("localization", () => LocalizationEntries.Tick(real), real);
+        var now = Time.time;
+        Run("lastgrain", () => LastGrainSystem.Tick(now), real);
+        Run("hud", () => HudMarker.Tick(now), real);
+    }
+
+    private static void Run(string key, Action a, float real)
+    {
+        try
+        {
+            a();
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled(key, ex, real);
+        }
+    }
+
+    /// <summary>Marks a normal quit, so the next start can tell a crash from a clean exit.</summary>
+    public void OnApplicationQuit() => ModLog.Step(ModLog.CleanExit);
+}
