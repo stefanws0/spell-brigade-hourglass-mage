@@ -116,6 +116,10 @@ internal static class FrameMeshes
             var em = TextureFiles.Texture(name + "_em.png");
             if (col != null && m.HasProperty("_Texture2D")) m.SetTexture("_Texture2D", col);
             if (em != null && m.HasProperty("_EmmisionTexture")) m.SetTexture("_EmmisionTexture", em);
+            // the vanilla trick: the emission map (the bright painted highlights) times an HDR gold, like the Sawblade's (4, 2.84, 0)
+            var gold = new Color(3.5f, 2.5f, 0f, 1f);
+            if (m.HasProperty("_EmmisionColor")) m.SetColor("_EmmisionColor", gold);
+            if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", gold);
             if (m.HasProperty("_Normal")) m.SetTexture("_Normal", FlatNormal());
         }
 

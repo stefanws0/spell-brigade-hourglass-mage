@@ -20,6 +20,9 @@ public enum FieldStyleMode
 
     /// <summary>The Dice's way: an opaque painted face whose emission glows.</summary>
     Dice,
+
+    /// <summary>The Dice's glowing face with the Sawblade's swirl scrolling over it (the default).</summary>
+    DiceSwirl,
 }
 
 
@@ -88,8 +91,9 @@ internal static class SpellConfig
         FrameMaterial = cfg.Bind(V, "FrameMaterial", FrameMaterialMode.Meshy,
             "What the watch case and the cog are painted with: Meshy (their own painted texture in the game's lit Sawblade shader, " +
             "with a glow map like the Sawblade's) or Sawblade (the Sawblade's own painted gold).");
-        FieldStyle = cfg.Bind(V, "FieldStyle", FieldStyleMode.Swirl,
-            "The magic inside the watch face and the cog's hole: Swirl (the Sawblade's energy core) or Dice (a glowing painted face, like the Dice's pips).");
+        FieldStyle = cfg.Bind(V, "FieldStyle", FieldStyleMode.DiceSwirl,
+            "The magic inside the watch face and the cog's hole: DiceSwirl (a glowing painted face like the Dice's pips, with the " +
+            "Sawblade's swirl scrolling over it), Dice (the face alone) or Swirl (the Sawblade's energy core alone).");
         Sounds = cfg.Bind(S, "Sounds", true, "Game sounds for Borrowed Time: pin, bolt hit, watch ticks, burst.");
         SoundPin = cfg.Bind(S, "PinSound", "timertick", "FMOD event when a watch appears (words that must all be in the event path, or a full event:/ path; logged).");
         SoundHit = cfg.Bind(S, "HitSound", "buzzsaw impact", "FMOD event when a bolt hits (e.g. 'buzzsaw impact' or 'timertick').");

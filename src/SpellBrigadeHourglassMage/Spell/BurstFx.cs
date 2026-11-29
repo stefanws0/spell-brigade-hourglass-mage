@@ -30,7 +30,6 @@ internal static class BurstFx
 
     private static readonly List<Burst> Pool = new();
     private static GameObject? _holder;
-    private static readonly DialPalette P = DialPalette.Get(DialPaletteName.SunlitGold);
 
     public static void Play(Vector3 pos, float radius, bool strong)
     {
@@ -101,19 +100,19 @@ internal static class BurstFx
         float flashA = (1f - flashT) * k;
         if (GameVfx.Available)
         {
-            GameVfx.SetGlow(b.RingMat, Col(P.RimTint), Col(P.RimGlow).Scale(2f), ringA);
-            GameVfx.SetGlow(b.FlashMat, Col(P.FaceTint), Col(P.FaceGlow).Scale(2f), flashA * 0.8f);
+            GameVfx.SetGlow(b.RingMat, RingTint, RingGlow, ringA);
+            GameVfx.SetGlow(b.FlashMat, FlashTint, FlashGlow, flashA * 0.8f);
         }
         else
         {
-            Fx.SetColor(b.RingMat, new Color(1f, 0.86f, 0.42f, ringA));
-            Fx.SetColor(b.FlashMat, new Color(1f, 0.9f, 0.6f, flashA * 0.6f));
+            Fx.SetColor(b.RingMat, new Color(1f, 0.78f, 0.25f, ringA));
+            Fx.SetColor(b.FlashMat, new Color(1f, 0.85f, 0.45f, flashA * 0.6f));
         }
     }
 
-    private static Color Col(Rgba c) => new(c.R, c.G, c.B, c.A);
-
-    private static Color Scale(this Color c, float k) => new(c.r * k, c.g * k, c.b * k, c.a);
+    // vanilla gold: the Sawblade's HDR (4, 2.84, 0) on a saturated gold tint
+    private static readonly Color RingTint = new(1f, 0.78f, 0.25f, 1f), RingGlow = new(3.5f, 2.5f, 0.2f, 1f);
+    private static readonly Color FlashTint = new(1f, 0.86f, 0.45f, 1f), FlashGlow = new(3f, 2.3f, 0.5f, 1f);
 
     private static Burst? New()
     {
@@ -129,13 +128,13 @@ internal static class BurstFx
         bool glow = GameVfx.Available;
         var ringTex = (Texture?)GameVfx.Texture("ps_circle_soft_outline") ?? GameVfx.Texture("ps_circle_soft") ?? TextureFiles.Texture("DialTicks.png");
         var flashTex = (Texture?)GameVfx.Texture("ps_circle_soft") ?? TextureFiles.Texture("Grain.png");
-        b.RingMat = glow ? GameVfx.Glow("BT_BurstRing", ringTex, Col(P.RimTint), Col(P.RimGlow), 3105, edge: true) : null;
+        b.RingMat = glow ? GameVfx.Glow("BT_BurstRing", ringTex, RingTint, RingGlow, 3105, edge: true) : null;
         b.RingMat ??= Fx.TexturedMaterial("HourglassMage_BT_BurstRing", ringTex as Texture2D, Color.white, 3105);
-        b.FlashMat = glow ? GameVfx.Glow("BT_BurstFlash", flashTex, Col(P.FaceTint), Col(P.FaceGlow), 3104) : null;
+        b.FlashMat = glow ? GameVfx.Glow("BT_BurstFlash", flashTex, FlashTint, FlashGlow, 3104) : null;
         b.FlashMat ??= Fx.TexturedMaterial("HourglassMage_BT_BurstFlash", flashTex as Texture2D, Color.white, 3104);
         b.Ring = Flat("Ring", b.Root.transform, b.RingMat);
         b.Flash = Flat("Flash", b.Root.transform, b.FlashMat);
-        b.Sand = Fx.Sand(b.Root.transform, "Sand", 0.3f, 0f, 0.9f, 0.16f, new Color(P.Particles.R * 1.5f, P.Particles.G * 1.5f, P.Particles.B * 1.5f, 1f),
+        b.Sand = Fx.Sand(b.Root.transform, "Sand", 0.3f, 0f, 0.9f, 0.16f, new Color(1.5f, 1.15f, 0.4f, 1f),
             ParticleSystemShapeType.Sphere, lifetime: 0.8f, speed: 3f);
         var em = b.Sand.emission;
         em.rateOverTime = 0f;

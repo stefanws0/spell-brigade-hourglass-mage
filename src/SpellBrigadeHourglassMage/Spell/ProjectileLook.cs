@@ -126,12 +126,18 @@ internal static class ProjectileLook
         var field = MeshBuild.New("HourglassMage_CogField");
         MeshBuild.Swirl(field, Solids.Swirl(0f, hole, 1f, 0f, 32, 3));
         var fm = Field.Create("CogField", 3001);
-        Field.Set(fm, (1f, 0.82f, 0.30f), 1.2f, 1f);
+        Field.Set(fm, (1f, 0.82f, 0.30f), 1.5f, 1f);
         MeshBuild.Part(holder.transform, "Field", field, fm, Vector3.zero);
+        var fo = Field.Overlay("CogFieldSwirl", 3002);
+        if (fo != null)
+        {
+            Field.Set(fo, (1f, 0.82f, 0.30f), 1.5f, Field.OverlayFade);
+            MeshBuild.Part(holder.transform, "FieldSwirl", field, fo, new Vector3(0f, 0f, -0.01f));
+        }
         var smear = MeshBuild.New("HourglassMage_CogSmear");
-        MeshBuild.Swirl(smear, Solids.Swirl(0.92f, 1.2f, 1f, 0f, 48, 2));
-        var sm = SpellMaterials.Energy("CogSmear", SpellMaterials.RimSwirlName, 3002, out _);
-        SpellMaterials.SetEnergy(sm, new Color(2f, 1.6f, 0.6f, 1f), new Color(1f, 0.85f, 0.4f, 1f), 1f, 0.33f);
+        MeshBuild.Swirl(smear, Solids.Swirl(0.9f, 1.25f, 1f, 0f, 48, 2));
+        var sm = SpellMaterials.Energy("CogSmear", SpellMaterials.RimSwirlName, 3003, out _);
+        SpellMaterials.SetEnergy(sm, new Color(2.4f, 1.7f, 0.3f, 1f), new Color(1f, 0.8f, 0.3f, 1f), 1f, 0.4f);
         MeshBuild.Part(holder.transform, "Smear", smear, sm, Vector3.zero);
         look.Trail = SandTrail(projectile.transform);
         look.Gear = holder.transform;

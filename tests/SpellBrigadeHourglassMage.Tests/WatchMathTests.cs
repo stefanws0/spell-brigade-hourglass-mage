@@ -29,9 +29,12 @@ public class WatchMathTests
     {
         Assert.Equal((1f, 0.82f, 0.30f), WatchMath.FieldColor(0f));
         var half = WatchMath.FieldColor(0.5f);
-        Assert.Equal(0.55f, half.G, 3);
+        Assert.Equal(0.40f, half.G, 3);
         Assert.Equal((0.95f, 0.22f, 0.12f), WatchMath.FieldColor(1f));
         Assert.True(WatchMath.FieldColor(0.9f).G > 0.3f); // not red before it is lethal
+        Assert.True(WatchMath.FieldColor(0.5f).G < WatchMath.FieldColor(0f).G - 0.3f); // clearly orange at 50 %
+        Assert.Equal(1f, WatchMath.Crack(0f), 3);
+        Assert.Equal(0f, WatchMath.Crack(0.2f), 3);
     }
 
     [Fact]

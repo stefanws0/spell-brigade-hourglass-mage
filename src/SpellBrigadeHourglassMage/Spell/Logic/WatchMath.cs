@@ -42,17 +42,27 @@ public static class WatchMath
     public static float TickInterval(bool lethal) => lethal ? 0.35f : 1.0f;
 
     /// <summary>
-    /// The field colour for the bank against the enemy's current health: gold (1, 0.82, 0.30) → orange (1, 0.55, 0.15) at
-    /// 50 % → red (0.95, 0.22, 0.12) at lethal, blended in between.
+    /// The field colour for the bank against the enemy's current health: saturated gold (1, 0.82, 0.30) → a clear orange
+    /// (1, 0.40, 0.04) at 50 % → red (0.95, 0.22, 0.12) at lethal. Between 50 % and lethal it only goes half way to red,
+    /// so red always means "the burst will kill".
     /// </summary>
     public static (float R, float G, float B) FieldColor(float fill)
     {
         fill = Clamp01(fill);
-        (float, float, float) gold = (1f, 0.82f, 0.30f), orange = (1f, 0.55f, 0.15f), red = (0.95f, 0.22f, 0.12f);
+        (float, float, float) gold = (1f, 0.82f, 0.30f), orange = (1f, 0.40f, 0.04f), red = (0.95f, 0.22f, 0.12f);
         if (fill >= 1f) return red;
         if (fill <= 0.5f) return Lerp(gold, orange, fill / 0.5f);
-        return Lerp(orange, red, (fill - 0.5f) / 0.5f * 0.6f); // stays orange-ish until it truly becomes lethal
+        return Lerp(orange, red, (fill - 0.5f) / 0.5f * 0.5f);
     }
+
+    /// <summary>Degrees of the pie's soft edge along the hand (fading out towards the hand).</summary>
+    public const float SoftEdge = 10f;
+
+    /// <summary>The burst: the crack glows on the intact case for this long, then the case splits.</summary>
+    public const float CrackTime = 0.08f;
+
+    /// <summary>The crack's glow: full at the burst, gone after 0.15 s.</summary>
+    public static float Crack(float age) => age < 0f ? 0f : Clamp01(1f - age / 0.15f);
 
     private static (float, float, float) Lerp((float r, float g, float b) a, (float r, float g, float b) b, float t) =>
         (a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t);

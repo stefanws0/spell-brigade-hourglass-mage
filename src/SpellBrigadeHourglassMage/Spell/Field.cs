@@ -10,6 +10,7 @@ using UnityEngine;
 ///    swirl mesh laid out like the Sawblade's VfxSwirl (u round, v outer → inner). The swirl turns by moving u.
 ///  * Dice: the Dice's own material ("Shader Graphs/Dice": an opaque painted surface whose emission map glows with the
 ///    HDR _Emission_Color (3.48, 2.44, 0), plus a fresnel noise), with a white emission map: a solid glowing face.
+///  * DiceSwirl (default): the Dice face with the Swirl drawn over it (<see cref="Overlay"/>) at about half strength.
 /// Both are clones of the game's materials found in memory; a see-through yellow stands in until they load.
 /// </summary>
 internal static class Field
@@ -18,7 +19,7 @@ internal static class Field
 
     public static Material? Create(string name, int queue)
     {
-        if (SpellConfig.FieldStyle.Value == FieldStyleMode.Dice)
+        if (SpellConfig.FieldStyle.Value != FieldStyleMode.Swirl)
         {
             var dice = SpellMaterials.FindByName(DiceName);
             if (dice != null)
@@ -35,15 +36,22 @@ internal static class Field
         return SpellMaterials.Energy(name, SpellMaterials.CoreName, queue, out _);
     }
 
+    /// <summary>The swirl drawn over a Dice face (DiceSwirl), or null for the other styles.</summary>
+    public static Material? Overlay(string name, int queue) =>
+        SpellConfig.FieldStyle.Value == FieldStyleMode.DiceSwirl ? SpellMaterials.Energy(name, SpellMaterials.CoreName, queue, out _) : null;
+
+    /// <summary>The overlay's strength against the face.</summary>
+    public const float OverlayFade = 0.5f;
+
     /// <summary>Colour and brightness (1 = normal) of a field made by <see cref="Create"/>.</summary>
     public static void Set(Material? m, (float R, float G, float B) c, float bright, float fade)
     {
         if (m == null) return;
         if (m.HasProperty("_Emission_Color"))
         {
-            // Dice: HDR emission like the pips (3.48, 2.44, 0) at full gold
-            float k = 3.4f * bright * fade;
-            m.SetColor("_Emission_Color", new Color(c.R * k, c.G * k, c.B * k * 0.6f, 0f));
+            // Dice: HDR emission like the pips (3.48, 2.44, 0) at full gold; the blue kept low so it stays saturated
+            float k = 3.5f * bright * fade;
+            m.SetColor("_Emission_Color", new Color(c.R * k, c.G * k, c.B * k * 0.3f, 0f));
             return;
         }
 

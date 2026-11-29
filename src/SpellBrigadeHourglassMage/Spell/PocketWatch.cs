@@ -14,10 +14,13 @@ using UObject = UnityEngine.Object;
 ///  * Face: a dark backing disc at 35 % so the ground shows a little, and on it the field (<see cref="Field"/>): a pie
 ///    of the TIME LEFT draining clockwise behind the hand, its swirl turning 220°/s, coloured by the bank against the
 ///    enemy's current health (gold → orange at 50 % → red when the burst will kill).
-///  * One solid painted hand from the centre to 0.75 of the face and a hub.
+///    The pie is the Dice's glowing face with the Sawblade's swirl scrolling over it, and its last 10° before the hand
+///    fade out in three steps so the edge is soft.
+///  * A thick solid painted hand from the centre to 0.75 of the face and a hub, and a faint Orb-style additive halo
+///    (about 30-40 %, 1.9x the case) behind it all so it stands off the grass.
 ///  * Pops in (0 → 1.1 → 1 in 0.2 s) with a puff of gold sparks and a tick; jumps 8 % for 80 ms and flashes the field on
-///    each banked hit; once lethal it wobbles ±2° at 12 Hz and ticks faster. At the burst the case cracks in two, the
-///    gear springs up and out spinning, and the field flashes and is gone.
+///    each banked hit; once lethal it wobbles ±2° at 12 Hz and ticks faster. At the burst a glowing crack runs down the
+///    case, then it splits in two with a few shards, the gear springs up and out spinning, and the field flashes and is gone.
 /// Faces the camera on yaw only, with a slight tilt.
 /// </summary>
 internal sealed class PocketWatch
@@ -25,12 +28,18 @@ internal sealed class PocketWatch
     private static readonly List<PocketWatch> Dying = new();
     private static Mesh? _backMesh, _handMesh, _hubMesh;
     private static List<Mesh>? _codeFrame;
-    private static Mesh? _halfL, _halfR, _gearMesh;
+    private static Mesh? _halfL, _halfR, _gearMesh, _shardMesh;
+
+    // the crack down the case at the burst, as segments in case radii (12 o'clock to 6, zigzag)
+    private static readonly (float X0, float Y0, float X1, float Y1)[] CrackPath =
+        { (0.02f, 0.95f, 0.14f, 0.40f), (0.14f, 0.40f, -0.10f, -0.15f), (-0.10f, -0.15f, 0.06f, -0.95f) };
 
     private readonly GameObject _root;
     private readonly Transform _billboard, _scaler, _wobble, _hand, _frame;
     private readonly Mesh _fieldMesh;
-    private readonly Material? _field, _back;
+    private readonly Mesh[] _edgeMesh = new Mesh[3];
+    private readonly Material?[] _edge = new Material?[3];
+    private readonly Material? _field, _overlay, _back, _halo;
     private readonly ParticleSystem? _sparks;
     private readonly float _faceR;
     private readonly float _born;
@@ -40,7 +49,10 @@ internal sealed class PocketWatch
 
     // burst state
     private float _burstAt = -1f;
-    private Transform? _left, _right, _gear;
+    private Transform? _left, _right, _gear, _crack;
+    private readonly List<(Transform T, Vector3 From, Vector3 V, float Spin)> _shards = new();
+    private Material? _crackMat;
+    private bool _split;
     private bool _gone;
 
     private PocketWatch()
@@ -76,11 +88,26 @@ internal sealed class PocketWatch
         _fieldMesh = MeshBuild.New("HourglassMage_WatchField");
         _field = Field.Create("WatchField", 3001);
         MeshBuild.Part(_wobble, "Field", _fieldMesh, _field, new Vector3(0f, 0f, fz - 0.012f));
+        _overlay = Field.Overlay("WatchFieldSwirl", 3002);
+        if (_overlay != null) MeshBuild.Part(_wobble, "FieldSwirl", _fieldMesh, _overlay, new Vector3(0f, 0f, fz - 0.016f));
+        // the soft edge along the hand: three thin see-through wedges, fading towards the hand
+        for (int i = 0; i < 3; i++)
+        {
+            _edgeMesh[i] = MeshBuild.New("HourglassMage_WatchEdge" + i);
+            _edge[i] = Fx.TexturedMaterial("HourglassMage_WatchEdge" + i, null, Color.white, 3003);
+            MeshBuild.Part(_wobble, "Edge" + i, _edgeMesh[i], _edge[i], new Vector3(0f, 0f, fz - 0.014f));
+        }
+
+        // a faint Orb-style halo behind the watch (the Orb's own additive orb_default_glow, about 40 % at 1.9x)
+        _halo = SpellMaterials.Halo("WatchHalo", new Color(0.3f, 0.25f, 0.09f, 1f), 2990);
+        var halo = Fx.Primitive(PrimitiveType.Quad, "Halo", _wobble, _halo);
+        halo.transform.localPosition = new Vector3(0f, 0f, 0.15f);
+        halo.transform.localScale = new Vector3(3.8f, 3.8f, 1f);
         _hand = Child(_wobble, "HandPivot");
         _hand.localPosition = new Vector3(0f, 0f, fz - 0.04f);
         var gold = SpellMaterials.Sawblade("WatchHand", 2000);
-        _handMesh ??= MeshBuild.Painted("HourglassMage_WatchHand", Solids.Bar(0.07f, -0.1f, 0.75f, 0.05f, pointed: true), 0f, 0.75f, 0.025f);
-        _hubMesh ??= MeshBuild.Painted("HourglassMage_WatchHub", Solids.Disc(0.09f, 0.07f, 12), 0f, 0.09f, 0.035f);
+        _handMesh ??= MeshBuild.Painted("HourglassMage_WatchHand", Solids.Bar(0.13f, -0.14f, 0.75f, 0.07f, pointed: true), 0f, 0.75f, 0.035f);
+        _hubMesh ??= MeshBuild.Painted("HourglassMage_WatchHub", Solids.Disc(0.13f, 0.09f, 16), 0f, 0.13f, 0.045f);
         MeshBuild.Part(_hand, "Hand", _handMesh, gold, Vector3.zero);
         MeshBuild.Part(_wobble, "Hub", _hubMesh, gold, new Vector3(0f, 0f, fz - 0.05f));
 
@@ -127,10 +154,26 @@ internal sealed class PocketWatch
         _wobble.localRotation = Quaternion.Euler(0f, 0f, WatchMath.Wobble(_lethal, now));
         _hand.localRotation = Quaternion.Euler(0f, 0f, -360f * progress); // clockwise as the camera sees it
 
-        // the time left as a pie behind the hand, its swirl turning
-        MeshBuild.Swirl(_fieldMesh, Solids.Swirl(0f, _faceR, 1f - progress, progress, 48, 4, now * WatchMath.FieldSpin / 360f));
+        // the time left as a pie behind the hand, its swirl turning; the last 10° before the hand fade out
+        float left = 1f - progress, edge = Mathf.Min(WatchMath.SoftEdge / 360f, left), step = edge / 3f;
+        MeshBuild.Swirl(_fieldMesh, Solids.Swirl(0f, _faceR, left - edge, progress + edge, 48, 4, now * WatchMath.FieldSpin / 360f));
         _color = WatchMath.FieldColor(fill);
-        Field.Set(_field, _color, 1f + 0.35f * Mathf.Clamp01(fill) + WatchMath.HitFlash(now - _hitAt), SpellConfig.Intensity.Value);
+        float bright = 1f + 0.15f * Mathf.Clamp01(fill) + WatchMath.HitFlash(now - _hitAt), k = SpellConfig.Intensity.Value;
+        Field.Set(_field, _color, bright, k);
+        Field.Set(_overlay, _color, bright, k * Field.OverlayFade);
+        for (int i = 0; i < 3; i++)
+        {
+            if (step <= 0.0005f)
+            {
+                _edgeMesh[i].Clear();
+                continue;
+            }
+
+            MeshBuild.Swirl(_edgeMesh[i], Solids.Swirl(0f, _faceR, step, progress + step * i, 48, 4));
+            Fx.SetColor(_edge[i], new Color(_color.R, _color.G, _color.B, 0.25f * (i + 1) * k));
+        }
+
+        SpellMaterials.SetColor(_halo, new Color(_color.R * 0.4f * k, _color.G * 0.4f * k, _color.B * 0.4f * k, 0.4f * k));
 
         if (now >= _nextTick && age > WatchMath.PopTime)
         {
@@ -147,12 +190,36 @@ internal sealed class PocketWatch
     {
         if (_root == null || _burstAt >= 0f) return;
         _burstAt = Time.time;
-        _frame.gameObject.SetActive(false);
+        // first a glowing crack down the intact case (WatchMath.CrackTime), then it splits (TickDying)
+        _crackMat = SpellMaterials.Glow("WatchCrack", new Color(1f, 0.92f, 0.6f, 1f), new Color(4f, 3.2f, 1.2f, 1f), 3010);
+        _crack = Child(_wobble, "Crack");
+        _crack.localPosition = new Vector3(0f, 0f, FrameMeshes.FaceZ(FrameMeshes.WatchName) - 0.08f);
+        int n = 0;
+        foreach (var (x0, y0, x1, y1) in CrackPath)
+        {
+            float len = Mathf.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+            var seg = MeshBuild.Part(_crack, "Seg" + n++, CrackMesh(len), _crackMat, new Vector3(x0, y0, 0f));
+            seg.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(-(x1 - x0), y1 - y0) * Mathf.Rad2Deg);
+        }
+
         var gold = SpellMaterials.Sawblade("WatchShard", 2000);
-        _halfL ??= MeshBuild.Painted("HourglassMage_WatchHalfL", Solids.TubeArc(1f, 0.86f, 0.12f, 0.5f, 0.5f, 48), 0.86f, 1f, 0.06f);
-        _halfR ??= MeshBuild.Painted("HourglassMage_WatchHalfR", Solids.TubeArc(1f, 0.86f, 0.12f, 0f, 0.5f, 48), 0.86f, 1f, 0.06f);
+        _halfL ??= MeshBuild.Painted("HourglassMage_WatchHalfL", Solids.TubeArc(1f, 0.8f, 0.16f, 0.5f, 0.5f, 48), 0.8f, 1f, 0.08f);
+        _halfR ??= MeshBuild.Painted("HourglassMage_WatchHalfR", Solids.TubeArc(1f, 0.8f, 0.16f, 0f, 0.5f, 48), 0.8f, 1f, 0.08f);
         _left = MeshBuild.Part(_wobble, "HalfL", _halfL, gold, Vector3.zero);
         _right = MeshBuild.Part(_wobble, "HalfR", _halfR, gold, Vector3.zero);
+        _left.gameObject.SetActive(false);
+        _right.gameObject.SetActive(false);
+        _shardMesh ??= MeshBuild.Painted("HourglassMage_WatchShardBit",
+            Solids.Prism(new List<(float x, float y)> { (0f, 0.12f), (0.07f, -0.06f), (-0.08f, -0.05f) }, 0.05f), 0f, 0.12f, 0.025f);
+        for (int i = 0; i < 6; i++)
+        {
+            float a = (i * 60f + 25f) * Mathf.Deg2Rad;
+            var from = new Vector3(Mathf.Sin(a) * 0.9f, Mathf.Cos(a) * 0.9f, 0f);
+            var t = MeshBuild.Part(_wobble, "Shard" + i, _shardMesh, gold, from);
+            t.gameObject.SetActive(false);
+            _shards.Add((t, from, new Vector3(Mathf.Sin(a) * 2.4f, Mathf.Cos(a) * 2.4f + 1f, 0f), (i % 2 == 0 ? 1f : -1f) * (500f + 90f * i)));
+        }
+
         var cog = FrameMeshes.Get(FrameMeshes.CogName);
         _gearMesh ??= cog ?? MeshBuild.Painted("HourglassMage_WatchGear", GearSolid(), 0.3f, 1f, 0.15f);
         _gear = MeshBuild.Part(_billboard, "Gear", _gearMesh, cog != null ? FrameMeshes.Material(FrameMeshes.CogName) : gold, Vector3.zero);
@@ -182,7 +249,32 @@ internal sealed class PocketWatch
             }
 
             w.Face();
-            float u = age / WatchMath.GearFlight;
+            // the crack glows on the intact case, then the case splits and throws its shards
+            if (w._crack != null)
+            {
+                float c = WatchMath.Crack(age);
+                w._crack.gameObject.SetActive(c > 0f);
+                SpellMaterials.SetGlow(w._crackMat, new Color(1f, 0.92f, 0.6f, 1f), new Color(4f, 3.2f, 1.2f, 1f), c);
+            }
+
+            if (!w._split && age >= WatchMath.CrackTime)
+            {
+                w._split = true;
+                w._frame.gameObject.SetActive(false);
+                w._left?.gameObject.SetActive(true);
+                w._right?.gameObject.SetActive(true);
+                foreach (var sh in w._shards) sh.T.gameObject.SetActive(true);
+            }
+
+            float ts = Mathf.Max(0f, age - WatchMath.CrackTime);
+            foreach (var (t, from, v, sp) in w._shards)
+            {
+                t.localPosition = from + v * ts + new Vector3(0f, -4f * ts * ts, 0f);
+                t.localRotation = Quaternion.Euler(0f, 0f, sp * ts);
+                t.localScale = Vector3.one * Mathf.Clamp01(1f - ts / 0.5f);
+            }
+
+            float u = ts / (WatchMath.GearFlight - WatchMath.CrackTime);
             // the field flashes for a moment, then is gone
             Field.Set(w._field, w._color, 2.5f * Mathf.Clamp01(1f - age / 0.1f), SpellConfig.Intensity.Value);
             if (age > 0.1f) w._fieldMesh.Clear();
@@ -231,6 +323,9 @@ internal sealed class PocketWatch
         // yaw-only billboard, keeping a slight tilt towards the camera
         _billboard.rotation = Quaternion.Euler(Mathf.Clamp(pitch, 0f, 89f) * 0.45f, e.y, 0f);
     }
+
+    private static Mesh CrackMesh(float len) =>
+        MeshBuild.Painted("HourglassMage_WatchCrack", Solids.Bar(0.05f, 0f, len, 0.02f), 0f, len, 0.01f);
 
     private static Transform Child(Transform parent, string name)
     {
