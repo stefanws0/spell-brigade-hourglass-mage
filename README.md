@@ -26,14 +26,14 @@ The display name lives in one place, `Texts.Name` in `src/SpellBrigadeHourglassM
 ## Borrowed Time (Horatio's starting spell, 0.7.0)
 
 Each cast fires a small spinning cogwheel at the nearest enemy (every 2.5 s, 1 bolt; Cast Speed, Projectiles and
-Damage scale it like any spell). A bolt hit deals small damage and pins a **yellow clock timer** above the enemy: one
+Damage scale it like any spell). A bolt hit deals small damage and pins a **clock** above the enemy: one
 clock per enemy per Horatio, a re-hit only deals its hit damage. For 3 s (the Lifetime stat scales it) the clock banks
 **40 % of all damage that enemy takes**, from every player and every source (spells, burns, explosions), except
 Borrowed Time's own bursts. When the ring reaches 12 the clock **bursts**: the whole bank to that enemy and half of
 it to enemies within 2.5 m (Size scales it). The burst can crit and carries the spell's infused element. A clock holds
 at most 5x the enemy's max health. If the enemy dies first, the clock just disappears.
 
-The ring shows the time left; the pale pie inside shows the bank against the enemy's remaining health (full = the
+The cream ring outside the clock shows the time left (empty = burst); the pie inside shows the bank against the enemy's current health (gold, orange above 60 %, red = the
 burst will kill it).
 
 How it's made: the game can't take new spell types (new enum values crash its switch statements), so Borrowed Time is
@@ -91,6 +91,7 @@ In `BepInEx/config/com.stefanws0.spellbrigadehourglassmage.cfg`, created on firs
 | BorrowedTime | `VerboseLog` | false | log every pin, bank and burst |
 | BorrowedTime.Visual | `ShowClocks` | true | draw the clock timers |
 | BorrowedTime.Visual | `ClockSize` | 0.9 | clock diameter in metres |
+| BorrowedTime.Visual | `BoltSize` | 0.6 | cogwheel bolt diameter in metres |
 | BorrowedTime.Visual | `ClockHeight` | 0.6 | metres above the top of the enemy |
 | BorrowedTime.Visual | `Intensity` | 1 | how strongly clocks and bursts are drawn (0 = invisible) |
 

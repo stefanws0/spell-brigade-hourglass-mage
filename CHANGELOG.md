@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.3
+
+- Borrowed Time's bolt is a spinning cogwheel (8 teeth, 0.6 m, new setting BorrowedTime.Visual BoltSize). 0.7.0 drew
+  the cog with the Orb's glow at 1.2 m, so it still looked like the Orb. Now every Orb visual on Horatio's bolts
+  (meshes, particles, VFX graphs; the trail stays) is hidden, also after the projectile's own setup and on pooled reuse.
+- The cog and the clock above clocked enemies are drawn in the game's own spell materials, cloned at runtime: Knelly's
+  Bell armour glow (MagicGlow, see-through yellow) and the Orb's additive halo under the cog. Nothing of the game is
+  shipped; if a material isn't loaded yet, a plainer fallback is used.
+- The clock (Stefan's pick, "ring = time, pie = damage"): a translucent face with 12 ticks (big at 12/3/6/9) and a
+  glowing rim; the bank as a pie from 12 (bank / the enemy's current health), gold, orange above 60 %, red when the
+  burst will kill; a cream time ring outside the rim, full at the pin and empty at the burst; one hand turning to 12.
+- Fix: the burst's damage info uses the player's own stats object (GameplayPlayerIdentity.Stats) instead of building
+  an IPlayerStats wrapper from a pointer (refcheck flagged it).
+- Check render vs the vanilla Orb and Bell armour: docs/concepts/borrowed-time/style_check.png.
+
 ## 0.7.2
 
 - Fix (0.7.1 was never installed): shards at the shoulders. 0.7.1 split the coat from the sleeves per patch by where
