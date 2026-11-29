@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.7
+
+- No more see-through gap under the glass's base ring in the character-select twirl: a closed neck plug in the scarf's
+  purple runs from inside the chest up into the base plate, and in the Select clip the glass's 7 cm lift is carried by
+  the Neck bone (which holds the plug's top) instead of the Head. The gameplay Flip is unchanged: there the glass lifts
+  off on purpose. Built on the 0.6.3 mesh (tools/blender/add_neck_plug.py); checked through the runtime path with back
+  faces culled, at 4 and 2 skin bones, open edges unchanged at 0.6.3's 20 (docs/concepts/anim/neck_plug_077).
+
 ## 0.7.6
 
 - Debug screenshots (only with Debug.Hotkey on): Ctrl+F12 saves one any time (menu, select screen, run), and Ctrl+G
