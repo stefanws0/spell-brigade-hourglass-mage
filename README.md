@@ -6,6 +6,8 @@ A mod for The Spell Brigade that adds a new playable wizard: the **Hourglass Mag
 
 - An 18th character in the character-select grid, with its own 3D model (an hourglass for a head), in the menu
   preview, the lobby seats and in runs.
+- It has its own skeleton and animations: a bouncy hop-run leaning into the run, a breathing idle, and a flip of
+  the hourglass head when Last Grain opens.
 - It plays like Eugenie: her stats, emotes, starting spell (21) and prestige spell (16). It has its own portraits and
   TRAITS icon, rendered from the model.
 - Perk **Last Grain** (shown under TRAITS): when a hit drops you below 30 % health, a bubble of slowed time opens
@@ -47,6 +49,7 @@ In `BepInEx/config/com.stefanws0.spellbrigadehourglassmage.cfg`, created on firs
 | Visual | `SlowedEnemyEffect` | true | violet sand around every enemy being slowed |
 | Visual | `ShowHudMarker` | true | the Last Grain marker on your health bar |
 | Visual | `VertexColors` | None | try `White` or `Black` if the model looks too dark, flat or glowing (the wizard shader uses vertex colour as an effect mask) |
+| Model | `Rig` | Own | `Own`: its own skeleton and animations. `Eugenie`: the 0.2.0 fallback, the mesh on Eugenie's skeleton with her animations. Restart after changing |
 | Debug | `Hotkey` | false | Ctrl+G opens your bubble right away (when it's ready) |
 
 In co-op, the perk settings (`HpThreshold`, `Duration`, `Cooldown`, `Radius`, `SlowFactor`) should be the same for
@@ -85,6 +88,16 @@ If the game crashes, the last `STEP` line shows what the mod was doing; the prev
   - A copy of Eugenie's `CharacterResource` with `CharacterId 1000` and a copy of her first `CharacterSkinResource`
     with `SkinId 1000`.
   - Both are appended to the game's two repository lists, which the game loads from Resources.
+- **Own rig (0.3.0):**
+  - `tools/blender/build_rig_v6.py` builds the 20-bone skeleton, moves the weights onto it and keys the Idle, Run
+    and Flip clips. `tools/blender/export_hga.py` bakes them at 30 fps into `assets/HourglassMage.hga` (bones, rest
+    pose, bind poses, per-frame local transforms, already in Unity space). `assets/HourglassMage_own.hgm` is the mesh
+    for that skeleton. `tools/blender/render_clips.py` renders check sheets.
+  - In game the bones are built under the character's model, the mesh is skinned to them, and Eugenie's body is
+    hidden. Her Animator keeps running unseen: `HourglassAnimator` reads IsMoving, SpeedMultiplier, the Animator
+    speed and the phase of her Move state from it, crossfades Idle and Run (0.12 s) and plays Flip on top.
+  - `Core/HgaFile.cs` parses and samples the clips; the unit tests check the bind poses, which way the skeleton
+    faces, seamless loops, the hop timing and the flip.
 - **Model:**
   - The `.blend` has the arms fitted to Eugenie's arm bones (`tools/blender/fit_arms.py`). The original sleeves were
     about 1.8 times as long as her upper arm and swung wide in her run animation.

@@ -23,6 +23,13 @@ internal static class ModelAssets
     private static readonly Dictionary<string, Mesh> Meshes = new();
     private static readonly Dictionary<string, Material> Materials = new();
 
+    /// <summary>Gameplay prefab or menu model: own skeleton (default) or the hourglass mesh on Eugenie's skeleton.</summary>
+    public static void ApplyModel(SkinnedMeshRenderer body, string what)
+    {
+        if (ModConfig.Rig.Value == RigMode.Own && OwnRig.Attach(body, what)) return;
+        Apply(body, what);
+    }
+
     public static string Folder => Path.GetDirectoryName(typeof(ModelAssets).Assembly.Location) ?? ".";
 
     public static bool Load()
@@ -70,26 +77,7 @@ internal static class ModelAssets
                 Meshes[key] = mesh;
             }
 
-            var srcMat = smr.sharedMaterial;
-            var matKey = srcMat != null ? srcMat.name : "";
-            if (!Materials.TryGetValue(matKey, out var mat))
-            {
-                mat = srcMat != null ? new Material(srcMat) : null;
-                if (mat != null)
-                {
-                    mat.name = "HourglassMage_skin_0";
-                    mat.hideFlags = HideFlags.HideAndDontSave;
-                    var tex = Texture();
-                    if (tex != null)
-                    {
-                        // the wizard shader (Shader Graphs/Base) reads its colour map from _Color and _DarkColor
-                        if (mat.HasProperty("_Color")) mat.SetTexture("_Color", tex);
-                        if (mat.HasProperty("_DarkColor")) mat.SetTexture("_DarkColor", tex);
-                    }
-
-                    Materials[matKey] = mat;
-                }
-            }
+            var mat = MaterialFor(smr);
 
             var bounds = smr.localBounds;
             smr.sharedMesh = mesh;
@@ -106,14 +94,41 @@ internal static class ModelAssets
         }
     }
 
+    /// <summary>A copy of the body's material (the game's wizard shader) with the Hourglass Mage's colour map; cached.</summary>
+    public static Material? MaterialFor(SkinnedMeshRenderer smr)
+    {
+        var srcMat = smr.sharedMaterial;
+        if (srcMat == null) return null;
+        if (Materials.TryGetValue(srcMat.name, out var mat)) return mat;
+        mat = new Material(srcMat) { name = "HourglassMage_skin_0" };
+        mat.hideFlags = HideFlags.HideAndDontSave;
+        var tex = Texture();
+        if (tex != null)
+        {
+            // the wizard shader (Shader Graphs/Base) reads its colour map from _Color and _DarkColor
+            if (mat.HasProperty("_Color")) mat.SetTexture("_Color", tex);
+            if (mat.HasProperty("_DarkColor")) mat.SetTexture("_DarkColor", tex);
+        }
+
+        Materials[srcMat.name] = mat;
+        return mat;
+    }
+
     private static Mesh BuildMesh(SkinnedMeshRenderer smr, string[] boneNames, Il2CppReferenceArray<Transform> bones)
     {
-        var h = _hgm!;
         ModLog.Step("ModelAssets: BuildMesh");
-        var remap = h.RemapBones(boneNames);
-        int n = h.VertexCount;
+        var mesh = MeshFrom(_hgm!, _hgm!.RemapBones(boneNames), "HourglassMage");
+        mesh.bindposes = BindPoses(smr, bones);
+        mesh.RecalculateBounds();
+        ModLog.Info($"Built the Hourglass Mage mesh for a {bones.Length}-bone skeleton (mesh bounds {mesh.bounds}).");
+        return mesh;
+    }
 
-        var mesh = new Mesh { name = "HourglassMage" };
+    /// <summary>Vertices, normals, UVs, triangles and skin weights (bone indices already mapped); no bind poses yet.</summary>
+    public static Mesh MeshFrom(HgmMesh h, int[] remap, string name)
+    {
+        int n = h.VertexCount;
+        var mesh = new Mesh { name = name };
         mesh.hideFlags = HideFlags.HideAndDontSave;
         if (n > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
 
@@ -154,9 +169,6 @@ internal static class ModelAssets
             mesh.colors32 = colors;
         }
 
-        mesh.bindposes = BindPoses(smr, bones);
-        mesh.RecalculateBounds();
-        ModLog.Info($"Built the Hourglass Mage mesh for a {bones.Length}-bone skeleton (mesh bounds {mesh.bounds}).");
         return mesh;
     }
 

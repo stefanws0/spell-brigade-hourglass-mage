@@ -12,7 +12,7 @@ public class Plugin : BasePlugin
 {
     public const string Guid = "com.stefanws0.spellbrigadehourglassmage";
     public const string Name = "SpellBrigadeHourglassMage";
-    public const string Version = "0.2.0";
+    public const string Version = "0.3.0";
 
     public override void Load()
     {
@@ -20,6 +20,8 @@ public class Plugin : BasePlugin
         ModLog.Step("Load: config");
         ModConfig.Init(Config);
         ModelAssets.Load();
+        ModLog.Step("Load: registering HourglassAnimator");
+        Il2CppInterop.Runtime.Injection.ClassInjector.RegisterTypeInIl2Cpp<HourglassAnimator>();
 
         var harmony = new Harmony(Guid);
         foreach (var t in new[]

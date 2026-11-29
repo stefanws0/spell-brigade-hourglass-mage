@@ -3,6 +3,15 @@ namespace SpellBrigadeHourglassMage;
 using BepInEx.Configuration;
 using SpellBrigadeHourglassMage.Core;
 
+public enum RigMode
+{
+    /// <summary>The Hourglass Mage's own skeleton and Idle/Run/Flip animations.</summary>
+    Own,
+
+    /// <summary>0.2.0 behaviour: the hourglass mesh on Eugenie's skeleton with her animations.</summary>
+    Eugenie,
+}
+
 public enum VertexColorMode
 {
     None,
@@ -24,6 +33,7 @@ internal static class ModConfig
     public static ConfigEntry<VertexColorMode> VertexColors = null!;
     public static ConfigEntry<bool> SlowedEnemyEffect = null!;
     public static ConfigEntry<bool> DebugHotkey = null!;
+    public static ConfigEntry<RigMode> Rig = null!;
 
     public static void Init(ConfigFile cfg)
     {
@@ -50,6 +60,9 @@ internal static class ModConfig
             "if the model looks wrong in game (too dark, glowing, flat), try White or Black.");
         SlowedEnemyEffect = cfg.Bind("Visual", "SlowedEnemyEffect", true,
             "Violet and gold sand around every enemy the bubble is slowing (visual only, shown on every player's screen).");
+        Rig = cfg.Bind("Model", "Rig", RigMode.Own,
+            "Own: the Hourglass Mage's own skeleton with its own Idle, Run and Flip animations. Eugenie: the 0.2.0 fallback, " +
+            "the hourglass mesh on Eugenie's skeleton with her animations (use it if the own rig misbehaves). Restart the game after changing.");
         DebugHotkey = cfg.Bind("Debug", "Hotkey", false,
             "For testing: Ctrl+G opens the bubble on your own Hourglass Mage right away (it still needs to be off cooldown).");
     }

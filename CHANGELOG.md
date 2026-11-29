@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+- Own skeleton (rig v6): 20 bones fitted to the hourglass: Root, Pelvis, Spine, Chest, Neck (the collar ring), Head
+  (the glass, turning on its waist), arms and legs, and two coat flaps. Built by tools/blender/build_rig_v6.py.
+- Own animations in the game's chunky style: Idle (1.0 s, breathing bob, gentle glass tilt, swaying mitts), Run
+  (0.533 s, bouncy hop-run leaning forward, arms pumping, coat flapping, the glass upright with the body) and Flip
+  (0.7 s, the glass turns a full circle on its waist when Last Grain opens, on every player's screen).
+- Shorter arms: sleeves and mitts are pulled 20 % towards the shoulders and hang closer to the body.
+- Eugenie's skeleton and Animator stay on the character, hidden, as the source of the movement state, the speed
+  (freeze, tiny mode) and the footstep sounds; the Run follows her Move clock so the footsteps line up.
+- New setting Model.Rig: Own (default) or Eugenie (the 0.2.0 model on her skeleton) as a fallback.
+
 ## 0.2.0
 
 - Model: the arms are fitted to Eugenie's arm bones. The sleeves were about 1.8 times as long as her upper arm and the

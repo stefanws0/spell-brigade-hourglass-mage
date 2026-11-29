@@ -122,8 +122,15 @@ internal static class LastGrainSystem
             max = hc.MaxHealth;
         }
 
+        var before = t.State.State;
         if (t.Local && ModConfig.DebugHotkey.Value && CtrlG()) t.State.ForceActivate(now);
         t.State.Update(cur, max, now);
+        if (before != GrainState.Active && t.State.State == GrainState.Active && t.Player != null)
+        {
+            // the glass turns over on every peer (each one sees the same health)
+            var anim = t.Player.GetComponentInChildren<HourglassAnimator>(true);
+            if (anim != null) anim.PlayFlip();
+        }
 
         if (t.State.State != GrainState.Active || t.Player == null)
         {

@@ -118,7 +118,7 @@ internal static class CharacterSetup
         go.name = Ids.PrefabName;
         var body = ModelAssets.FindBody(go);
         if (body == null) ModLog.Error("The gameplay prefab has no body renderer; the Hourglass Mage looks like Eugenie in runs.");
-        else ModelAssets.Apply(body, "gameplay prefab");
+        else ModelAssets.ApplyModel(body, "gameplay prefab");
         var no = go.GetComponent<NetworkObject>();
         no.GlobalObjectIdHash = Ids.PrefabHash; // re-checked against the game's prefabs in NetworkSetup
         return go;

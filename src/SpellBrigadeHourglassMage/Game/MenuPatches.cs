@@ -112,7 +112,7 @@ internal static class MenuPatches
             var visual = clone.GetComponent<MenuSkinVisual>();
             visual.SkinId = CharacterSetup.SkinIdValue;
             var body = ModelAssets.FindBody(clone);
-            if (body != null) ModelAssets.Apply(body, "menu model");
+            if (body != null) ModelAssets.ApplyModel(body, "menu model");
             models.Add(CharacterSetup.SkinIdValue, visual);
 
             var old = __instance.CharacterSkinVisuals;

@@ -1,6 +1,6 @@
 # Hourglass Mage
 
-A new playable wizard: the **Hourglass Mage**, *Keeper of the Last Grain*. It has its own 3D model and plays like
+A new playable wizard: the **Hourglass Mage**, *Keeper of the Last Grain*. It has its own 3D model, skeleton and animations, and plays like
 Eugenie (her stats, spells and emotes).
 
 **Last Grain:** when a hit drops you below 30 % health, a bubble of slowed time opens around you for 4 seconds.
@@ -19,6 +19,7 @@ In `BepInEx/config/com.stefanws0.spellbrigadehourglassmage.cfg`:
 - `HpThreshold` (0.30), `Duration` (4 s), `Cooldown` (45 s), `Radius` (6 m), `SlowFactor` (0.7 = 30 % speed)
 - `SlowProjectiles`, `BubbleIntensity`, `SlowedEnemyEffect`, `ShowHudMarker`
 - `VertexColors`: try `White` or `Black` if the model looks wrong
+- `Model.Rig`: `Eugenie` falls back to the 0.2.0 model on Eugenie's skeleton
 - `Debug.Hotkey`: Ctrl+G opens your bubble right away
 
 Source and bug reports: https://github.com/stefanws0/spell-brigade-hourglass-mage

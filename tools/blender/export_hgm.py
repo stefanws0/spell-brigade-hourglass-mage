@@ -10,7 +10,7 @@
 #   indexCount  x int32 (triangles, Blender winding)
 import bpy, sys, os, struct, json
 argv = sys.argv[sys.argv.index('--') + 1:]
-OUT = argv[0]; NAME = argv[1] if len(argv) > 1 else 'HourglassMage'
+OUT = argv[0]; NAME = argv[1] if len(argv) > 1 else 'HourglassMage'; BASE = argv[2] if len(argv) > 2 else 'HourglassMage'
 os.makedirs(OUT, exist_ok=True)
 arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
 body = bpy.data.objects[NAME]
@@ -43,7 +43,7 @@ for tri in me.loop_triangles:
         idx.append(remap[key])
 bad = [k for k, (_, _, _, w) in enumerate(verts) if w[0][0] < 0]
 print('HGM verts', len(verts), 'indices', len(idx), 'bones', len(gnames), 'unweighted', len(bad))
-with open(os.path.join(OUT, 'HourglassMage.hgm'), 'wb') as f:
+with open(os.path.join(OUT, BASE + '.hgm'), 'wb') as f:
     f.write(b'HGM1'); f.write(struct.pack('<4i', 1, len(verts), len(idx), len(gnames)))
     for g in gnames:
         b = g.encode('utf-8'); f.write(struct.pack('<i', len(b))); f.write(b)
@@ -59,5 +59,5 @@ heads = {b.name: list(arm.matrix_world @ b.head_local) for b in arm.data.bones}
 xs = [v[0] for v in verts]
 json.dump({'bone_heads_blender': heads,
            'min': [min(v[0][i] for v in verts) for i in range(3)], 'max': [max(v[0][i] for v in verts) for i in range(3)],
-           'groups': gnames}, open(os.path.join(OUT, 'HourglassMage_check.json'), 'w'), indent=1)
+           'groups': gnames}, open(os.path.join(OUT, BASE + '_check.json'), 'w'), indent=1)
 print('HGM done', OUT)
