@@ -267,35 +267,40 @@ def run(t):
         p[f'Hand.{s2}'] = ((14 * C(TAU * (ua - 2 * F)), 0, sg * 6), (0, 0, 0))
     return p
 
+POP = 0.27   # how high the glass pops: its turning corners reach 0.55 m from its centre, so it must rise ~0.2 m to clear
 def turn_glass(f, start=0):
-    """The glass turned over like a real hourglass, by frame (30 fps): crouch, the glass lifts 5 cm off the collar,
-    turns a full circle in the screen plane about its own centre (ease-out, 12 frames; a full turn because the gold cap
-    and face sit on the bottom bulb, so a half turn would end upside down), drops back with a bounce, the body hops.
-    Returns (crouch, lift, angle, bounce, hop) for frame f; the whole move lasts 23 frames from start."""
+    """The glass turned over like a real hourglass, by frame (30 fps). Anticipation: the body crouches and the glass
+    squashes 2 cm into the collar (f 0-4). It pops straight up out of the collar (f 4-8, ease-out) high enough that
+    its corners clear the collar and shoulders, turns a full circle in the screen plane about its own centre in the
+    air (f 7-18, ease-in-out; a full turn because the gold cap with the face sits on the bottom bulb), drops back in
+    (f 18-20, ease-in) and squashes and bounces (f 20-23) while the body lands from its hop.
+    Returns (crouch, lift, angle, land, hop): lift in metres."""
     f = f - start
-    crouch = S(math.pi * f / 5) if 0 <= f < 5 else 0
-    lift = smooth((f - 3) / 3) * (1 - smooth((f - 16) / 2))
-    x = min(1, max(0, (f - 5) / 12))
-    angle = 360 * (1 - (1 - x) ** 2)                      # 12 frames, ease-out: at most ~57 degrees per frame
-    bounce = (S(math.pi * (f - 18) / 3) if 18 <= f < 21 else 0) - (0.4 * S(math.pi * (f - 21) / 2) if 21 <= f < 23 else 0)
-    hop = S(math.pi * (f - 5) / 10) if 5 <= f <= 15 else 0
-    return crouch, lift, angle, bounce, hop
+    crouch = S(math.pi * f / 4) if 0 <= f < 4 else 0
+    rise = 1 - (1 - min(1, max(0, (f - 4) / 4))) ** 2          # ease-out up
+    fall = min(1, max(0, (f - 18) / 2)) ** 2                    # ease-in down
+    lift = POP * rise * (1 - fall) - 0.02 * crouch
+    x = min(1, max(0, (f - 7) / 11))
+    angle = 360 * (0.5 - 0.5 * C(math.pi * x))                 # ease in-out
+    land = (S(math.pi * (f - 20) / 2) if 20 <= f < 22 else 0) - (0.35 * S(math.pi * (f - 22)) if 22 <= f < 23 else 0)
+    hop = S(math.pi * (f - 4) / 7) if 4 <= f <= 11 else 0
+    return crouch, lift, angle, land, hop
 
 def flip_pose(base, f, start=0):
-    crouch, lift, angle, bounce, hop = turn_glass(f, start)
+    crouch, lift, angle, land, hop = turn_glass(f, start)
     p = dict(base)
-    p['Pelvis'] = (base.get('Pelvis', ((0, 0, 0), (0, 0, 0)))[0], (0, 0, -0.07 * crouch + 0.08 * hop - 0.02 * bounce))
-    p['Spine'] = ((5 * crouch - 3 * hop, 0, 0), (0, 0, 0))
-    p['Neck'] = ((0, 0, 0), (0, 0, 0))
-    # screen-plane turn about the glass's own centre (armature Y = depth), lifted straight up the collar axis
-    p['Head'] = ((0, angle, 0), (0, 0, 0.05 * lift - 0.012 * bounce))
+    p['Pelvis'] = (base.get('Pelvis', ((0, 0, 0), (0, 0, 0)))[0], (0, 0, -0.07 * crouch + 0.08 * hop - 0.03 * land))
+    p['Spine'] = ((5 * crouch - 3 * hop + 3 * land, 0, 0), (0, 0, 0))
+    p['Neck'] = ((0, 0, 0), (0, 0, -0.01 * land))
+    # screen-plane turn about the glass's own centre (armature Y = depth), popped straight up the collar axis
+    p['Head'] = ((0, angle, 0), (0, 0, lift - 0.02 * land))
     for s_, sg in (('L', 1), ('R', -1)):
-        p[f'UpperArm.{s_}'] = ((0, sg * (22 - 25 * hop + 10 * crouch), 0), (0, 0, 0))
+        p[f'UpperArm.{s_}'] = ((0, sg * (22 - 20 * hop + 10 * crouch), 0), (0, 0, 0))   # arms out to the sides, low
         p[f'LowerArm.{s_}'] = ((-12 - 10 * hop, 0, 0), (0, 0, 0))
         p[f'Hand.{s_}'] = ((0, 0, 0), (0, 0, 0))
-        p[f'Thigh.{s_}'] = ((-20 * hop - 10 * crouch, 0, 0), (0, 0, 0))
-        p[f'Shin.{s_}'] = ((35 * hop + 20 * crouch, 0, 0), (0, 0, 0))
-        p[f'Foot.{s_}'] = ((-12 * hop - 10 * crouch, 0, 0), (0, 0, 0))
+        p[f'Thigh.{s_}'] = ((-20 * hop - 10 * crouch - 6 * land, 0, 0), (0, 0, 0))
+        p[f'Shin.{s_}'] = ((35 * hop + 20 * crouch + 12 * land, 0, 0), (0, 0, 0))
+        p[f'Foot.{s_}'] = ((-12 * hop - 10 * crouch - 6 * land, 0, 0), (0, 0, 0))
     return p
 
 FLIP_FRAMES = 24
@@ -353,8 +358,8 @@ def menu_idle(t):
         'Hand.R': ((0, 0, -25), (0, 0, 0)),
         # left arm = the clock hand: one rigid rotation in the frontal plane (armature Y), straight elbow and wrist
         'UpperArm.L': ((0, a - ARM_REST_ANGLE, 0), shoulder_out(a)),
-        'LowerArm.L': ((0, 0, 0), (0, 0, 0)),
-        'Hand.L': ((0, 0, 0), (0, 0, 0)),
+        'LowerArm.L': (STRAIGHT_LOWER_L, (0, 0, 0)),     # elbow locked: forearm in line with the upper arm
+        'Hand.L': (STRAIGHT_HAND_L, (0, 0, 0)),          # mitt pointing along the arm, the tip of the clock hand
         'Thigh.L': ((0, 3, 0), (0, 0, 0)), 'Thigh.R': ((0, -5, 0), (0, 0, 0)),
         'FlapFront': ((-2 * imp, 0, 0), (0, 0, 0)), 'FlapBack': ((2 * imp, 0, 0), (0, 0, 0)),
     }
@@ -367,6 +372,7 @@ def select(t):
     rest = menu_idle(0)
     p = flip_pose(rest, f, start=1)
     for n in ('UpperArm.R', 'LowerArm.R', 'Hand.R', 'LowerArm.L', 'Hand.L'): p[n] = rest[n]
+    # the clock arm goes to 4 o'clock and the glass pops high: they never meet
     # the clock arm sweeps down to 4 o'clock in the crouch (out of the turning glass's way), holds, and rewinds to 12
     down = smooth(f / 5) * (1 - smooth((f - 19) / 6))
     a = 10 + 110 * down - 6 * S(math.pi * min(1, max(0, (f - 19) / 6))) * smooth((f - 22) / 3)
@@ -374,9 +380,30 @@ def select(t):
     return p
 
 # the left arm's clock angle at rest (shoulder -> hand, frontal plane, 0 = up, clockwise from the front = toward +X)
-_sh = rig.data.bones['UpperArm.L'].head_local; _hd = rig.data.bones['Hand.L'].tail_local
+_sh = rig.data.bones['UpperArm.L'].head_local; _hd = rig.data.bones['UpperArm.L'].tail_local   # the straightened arm follows the upper arm
 ARM_REST_ANGLE = math.degrees(math.atan2(_hd.x - _sh.x, _hd.z - _sh.z))
 print('ARM rest clock angle', round(ARM_REST_ANGLE, 1))
+# rotations (armature-axis Euler degrees, as qlocal takes them) that bring the forearm and the mitt in line with the
+# upper arm, so the whole arm is one straight hand
+def _align(child, ref):
+    bones = rig.data.bones
+    d_ref = (bones[ref].tail_local - bones[ref].head_local).normalized()
+    d_ch = (bones[child].tail_local - bones[child].head_local).normalized()
+    q = d_ch.rotation_difference(d_ref)
+    e = q.to_matrix().to_euler('XYZ')
+    return tuple(math.degrees(x) for x in e)
+STRAIGHT_LOWER_L = _align('LowerArm.L', 'UpperArm.L')
+STRAIGHT_HAND_L = _align('Hand.L', 'UpperArm.L')
+# the hand is a child of the forearm: its alignment must not count the forearm's correction twice
+from mathutils import Euler
+_q_low = Euler([math.radians(x) for x in STRAIGHT_LOWER_L], 'XYZ').to_quaternion()
+_q_hand = Euler([math.radians(x) for x in STRAIGHT_HAND_L], 'XYZ').to_quaternion()
+HAND_ROLL = float(__import__('os').environ.get('HAND_ROLL', '0'))    # mitt roll about the arm; 0 = narrowest tip (90 shows the palm: reads as waving)
+_d_up = (rig.data.bones['UpperArm.L'].tail_local - rig.data.bones['UpperArm.L'].head_local).normalized()
+from mathutils import Quaternion
+_q_hand = Quaternion(_d_up, math.radians(HAND_ROLL)) @ _q_hand
+STRAIGHT_HAND_L = tuple(math.degrees(x) for x in (_q_low.inverted() @ _q_hand).to_matrix().to_euler('XYZ'))
+print('ARM straighten lower', [round(x, 1) for x in STRAIGHT_LOWER_L], 'hand', [round(x, 1) for x in STRAIGHT_HAND_L])
 
 
 def ground_lock(action_name):

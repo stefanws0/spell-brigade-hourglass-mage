@@ -4,9 +4,11 @@
 
 - Fix: the glass and collar had about 35 % of every vertex weighted to the pelvis, so any turn of the glass sheared it
   and left the bottom cap behind (the "detaching" flip). The glass is now rigid on its own bone, pivoting at its centre.
-- Flip / select reaction: crouch, the glass lifts 5 cm off the collar, turns a full circle in the screen plane about
-  its own centre and drops back with a bounce while the body hops (a full turn: the gold cap with the face sits on the
-  bottom bulb, so a half turn would end upside down).
+- Flip / select reaction: anticipation crouch with the glass squashing into the collar, then it pops 27 cm straight
+  up out of the collar (clear of collar and shoulders in every frame, checked per frame), turns a full circle in the
+  screen plane about its own centre in the air (12 frames, ease in-out), drops back in with a squash and bounce while
+  the body lands from its hop (a full turn: the gold cap with the face sits on the bottom bulb).
+- The clock arm is straight and stiff: elbow locked, the mitt in line with the arm as the tip of the hand.
 - Menu idle: a ticking clock. The left arm is the clock hand: it ticks clockwise from 12 to 5 with a 2-frame snap,
   overshoot and settle, the body bobs and the glass jiggles on every tick, then it winds up and rewinds to 12.
   (The left arm, not the right: on screen its sweep goes outward and never crosses the glass.)

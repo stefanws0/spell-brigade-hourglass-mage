@@ -40,6 +40,8 @@ def dominant(v): return gi[max(v.groups, key=lambda g: g.weight).group] if len(v
 DOM = [dominant(v) for v in body.data.vertices]
 ARM = [i for i, d in enumerate(DOM) if d in ('UpperArm.L', 'LowerArm.L', 'Hand.L')]
 GLASS = [i for i, d in enumerate(DOM) if d in ('Head', 'Neck')]
+HEAD = [i for i, d in enumerate(DOM) if d == 'Head']
+BODY = [i for i, d in enumerate(DOM) if d != 'Head']   # collar, shoulders, arms, everything else
 shoulder = rig.data.bones['UpperArm.L'].head_local
 
 
@@ -59,6 +61,19 @@ def clearance():
     return best
 
 
+def glass_clearance():
+    """Smallest distance between the glass (Head) and the rest of the body (collar included). At rest the glass sits
+    in the collar (about 0); during the flip it must stay above 0 once it has popped out."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = body.evaluated_get(dg); me = ev.to_mesh()
+    co = [body.matrix_world @ me.vertices[i].co for i in range(len(me.vertices))]
+    ev.to_mesh_clear()
+    kd = kdtree.KDTree(len(BODY))
+    for k, i in enumerate(BODY): kd.insert(co[i], k)
+    kd.balance()
+    return min(kd.find(co[i])[2] for i in HEAD)
+
+
 def W(bone, tail=False):
     pb = rig.pose.bones[bone]
     return list(rig.matrix_world @ (pb.tail if tail else pb.head))
@@ -66,6 +81,7 @@ def W(bone, tail=False):
 
 ONLY = os.environ.get('CLIPS', 'Idle,Run,Flip,MenuIdle,Select').split(',')
 CHECK_ARM = set(os.environ.get('CLEARANCE', 'MenuIdle,Select').split(','))
+CHECK_GLASS = {'Flip', 'Select'}
 for name in ONLY:
     act = bpy.data.actions[name]
     rig.animation_data.action = act
@@ -81,6 +97,7 @@ for name in ONLY:
             'hand_l': W('Hand.L', True), 'hand_r': W('Hand.R', True), 'foot_l': W('Foot.L', True), 'foot_r': W('Foot.R', True),
             'glass_tilt_side': math.degrees(math.atan2(up.x, up.z)), 'glass_tilt_fwd': math.degrees(math.atan2(-up.y, up.z)),
             'arm_clearance': clearance() if name in CHECK_ARM else None,
+            'glass_clearance': glass_clearance() if name in CHECK_GLASS else None,
         })
     for view in VIEWS:
         place(view); vd = os.path.join(d, view); os.makedirs(vd, exist_ok=True)
@@ -88,3 +105,4 @@ for name in ONLY:
             sc.frame_set(f); sc.render.filepath = os.path.join(vd, f'{f:03d}.png'); bpy.ops.render.render(write_still=True)
     json.dump({'clip': name, 'frames': n, 'loop': bool(act.get('loop', True)), 'motion': motion}, open(os.path.join(d, 'motion.json'), 'w'), indent=1)
     print('REVIEW', name, n, 'min arm clearance', min((m['arm_clearance'] for m in motion if m['arm_clearance'] is not None), default=None))
+    if name in CHECK_GLASS: print('GLASS', name, [round(m['glass_clearance'], 3) for m in motion])

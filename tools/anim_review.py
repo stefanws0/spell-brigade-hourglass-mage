@@ -60,6 +60,8 @@ for clip in sys.argv[2:]:
         ('glass tilt side (deg/100)', [p['glass_tilt_side'] / 100 for p in m], (20, 150, 60)),
         ('glass tilt fwd (deg/100)', [p['glass_tilt_fwd'] / 100 for p in m], (120, 120, 120)),
     ]
+    if m[0].get('glass_clearance') is not None:
+        series.append(('glass-body clearance (m)', [p['glass_clearance'] for p in m], (160, 0, 120)))
     if m[0].get('arm_clearance') is not None:
         series.append(('arm-glass clearance (m)', [p['arm_clearance'] for p in m], (0, 0, 0)))
     W, H, pad = 900, 140, 40
