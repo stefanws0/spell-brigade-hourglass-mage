@@ -23,7 +23,7 @@ internal sealed class BrassDialVisual : IGrainVisual
     private static readonly Color Warm = new(0.06f, 0.04f, 0.0f, 1f);
     private static readonly Color SepiaTone = new(0.60f, 0.50f, 0.36f, 1f);
     private static readonly Color EdgeTint = new(1.0f, 0.80f, 0.38f, 1f);
-    private static readonly Color Outline = new(0.42f, 0.22f, 0.06f, 1f);
+    private static readonly Color Outline = new(0.24f, 0.12f, 0.03f, 1f); // darker (0.7.17 review: the frame must read as painted and solid)
     private static readonly Color Brass = new(0.93f, 0.72f, 0.28f, 1f);
     private static readonly Color Light = new(1f, 0.95f, 0.75f, 1f);
     private static readonly Color Shade = new(0.35f, 0.18f, 0.05f, 1f);
@@ -90,8 +90,9 @@ internal sealed class BrassDialVisual : IGrainVisual
         var outline = Fx.TexturedMaterial("HourglassMage_BrassOutline", null, Outline, 3003);
         _lightBand = Fx.TexturedMaterial("HourglassMage_BrassLight", null, new Color(Light.r, Light.g, Light.b, 0.18f), 3004);
         _shadeBand = Fx.TexturedMaterial("HourglassMage_BrassShade", null, new Color(Shade.r, Shade.g, Shade.b, 0.35f), 3004);
-        float rc = 0.985f, hw = 0.018f;
-        Flat("FrameOutline", Shapes.Arc(rc - hw - 0.006f, rc + hw + 0.006f, 1f, 96), outline, Thick / 2f + 0.001f);
+        // 0.7.17 in-game review: the frame read as a thin pale line, so 1.5x wider (0.055 R) with a wider dark outline
+        float rc = 0.98f, hw = 0.0275f;
+        Flat("FrameOutline", Shapes.Arc(rc - hw - 0.009f, rc + hw + 0.009f, 1f, 96), outline, Thick / 2f + 0.001f);
         Solid("Frame", Solids.Tube(rc + hw, rc - hw, Thick, 96), paint, rc - hw, rc + hw);
         _warmGold = Fx.TexturedMaterial("HourglassMage_BrassWarmGold", null, new Color(WarmGold.r, WarmGold.g, WarmGold.b, 0.22f), 3004);
         Flat("FrameWarm", Shapes.Arc(rc - hw, rc + hw, 1f, 96), _warmGold, -Thick / 2f - 0.0005f);
@@ -104,12 +105,12 @@ internal sealed class BrassDialVisual : IGrainVisual
         for (int k = 0; k < 12; k++)
         {
             bool big = k % 3 == 0;
-            float len = big ? 0.12f : 0.07f, w = big ? 0.052f : 0.032f;
+            float len = big ? 0.18f : 0.105f, w = big ? 0.078f : 0.048f; // 1.5x: they were lost at game distance
             var poly = Lozenge(0.955f, len, w);
             var holder = new GameObject($"Marker{k}").transform;
             holder.SetParent(_dial, false);
             holder.localRotation = Quaternion.Euler(0f, 0f, -30f * k);
-            Solid($"MarkerOutline{k}", Solids.Prism(Grow(poly, 0.006f), Thick * 0.5f), outline, 0.955f - len, 0.955f, holder, Thick * 0.3f);
+            Solid($"MarkerOutline{k}", Solids.Prism(Grow(poly, 0.009f), Thick * 0.5f), outline, 0.955f - len, 0.955f, holder, Thick * 0.3f);
             Solid($"Marker{k}", Solids.Prism(poly, Thick), paint, 0.955f - len, 0.955f, holder);
         }
 
@@ -165,6 +166,12 @@ internal sealed class BrassDialVisual : IGrainVisual
                     pm.hideFlags = HideFlags.HideAndDontSave;
                     if (pm.HasProperty("_BaseColor")) pm.SetColor("_BaseColor", sand);
                     pr.sharedMaterial = pm;
+                }
+
+                if (_burst != null)
+                {
+                    var bm = _burst.main;
+                    bm.maxParticles = Math.Max(1, bm.maxParticles / 2); // the unfold burst: half as many grains
                 }
 
                 _orbitRate = _orbit != null ? _orbit.emission.rateOverTimeMultiplier : 0f;
@@ -299,11 +306,12 @@ internal sealed class BrassDialVisual : IGrainVisual
 
         // sand: orbit backwards between 0.5 and 1 R at 0.8x, suck in during the anticipation and the release
         float release = BrassTiming.ReleaseProgress(rem);
-        Radius(_orbit, 0.75f * r);
-        Rate(_orbit, _orbitRate * 0.8f * fade * (1f - release) * radius / 6f);
-        Radius(_suck, t < BrassTiming.Impact ? radius : r);
+        // 0.7.17 in-game review: the sand around Horatio was noisy: half the particles, kept within about 0.5 R
+        Radius(_orbit, 0.45f * r);
+        Rate(_orbit, _orbitRate * 0.4f * fade * (1f - release) * radius / 6f);
+        Radius(_suck, 0.5f * (t < BrassTiming.Impact ? radius : r));
         if (release > 0f && _suck != null && !_suck.isPlaying) _suck.Play();
-        Rate(_suck, _suckRate * radius / 6f);
+        Rate(_suck, _suckRate * 0.5f * radius / 6f);
         Radius(_sparkles, 0.97f * r);
         Rate(_sparkles, _sparkleRate * 0.5f * fade * radius / 6f);
         Radius(_burst, 0.15f * radius);
