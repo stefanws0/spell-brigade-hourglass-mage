@@ -180,8 +180,12 @@ for job in JOBS.split(';'):
         U = skin(pose)
         Bp = np.stack([-U[:, 0], -U[:, 2], U[:, 1]], 1)          # back to Blender space for viewing
         _r = _areas(Bp) / np.maximum(A0, 1e-9); _ok = A0 > 1e-7
-        _web = _ok & ~BRIDGE_T & (_r > 1.5)
-        print(f'WEB {clip}:{f} stretched >1.5x: body {int(np.sum(_web & BODY_T))} (max {(_r[_ok & BODY_T].max() if np.any(_ok & BODY_T) else 0):.2f}x), '
+        _web = _ok & ~BRIDGE_T & (_r > float(os.environ.get('WEB_T', '1.5')))
+        if os.environ.get('WEB_DUMP'):
+            for k in np.argsort(-np.where(_ok & UPPER_T, _r, 0))[:int(os.environ['WEB_DUMP'])]:
+                t = IDX[k]
+                print(f'  tri {k} x{_r[k]:.1f} rest {V["p"][t].mean(0).round(2)} cls {CLS[t]} armw {_aw[t].sum(1).round(2)} area {A0[k]*1e4:.1f}cm2')
+        print(f'WEB {clip}:{f} stretched >{os.environ.get('WEB_T', '1.5')}x: body {int(np.sum(_web & BODY_T))} (max {(_r[_ok & BODY_T].max() if np.any(_ok & BODY_T) else 0):.2f}x), '
               f'upper body only {int(np.sum(_web & UPPER_T & BODY_T))} (max {(_r[_ok & UPPER_T & BODY_T].max() if np.any(_ok & UPPER_T & BODY_T) else 0):.2f}x), upper body+arms {int(np.sum(_web & UPPER_T))} (max {_r[_ok & ~BRIDGE_T & UPPER_T].max():.2f}x), bridges max {(_r[_ok & BRIDGE_T].max() if np.any(_ok & BRIDGE_T) else 0):.2f}x')
         for k, v in enumerate(me.vertices): v.co = Bp[k]
         me.update()

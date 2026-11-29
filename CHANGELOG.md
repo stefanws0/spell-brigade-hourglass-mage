@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.11
+
+- Shoulders, the middle ground (Stefan on 0.7.9: "the arms are detached and he has holes in the armpits"): back to
+  the 0.6.3 surface, all connected, no cuts and no lids, so the sleeves are attached again and nothing can open. Only
+  the weights changed: the coat has no arm weight away from the shoulder, so the long side panels no longer stretch
+  from the waist to the cuff (0.6.3's bat wing); between sleeve and coat the armpit is a smooth band that stretches
+  with the arm, high up only. Points on the same spot share one weight set, so no seam opens. Checked through the
+  runtime path with back faces culled at 4 and 2 skin bones (docs/concepts/anim/shoulder_band_0711). Only
+  HourglassMage_own.hgm changed. (0.7.10 is left for the Borrowed Time thread.)
+
 ## 0.7.9
 
 - No more "bat wing": with an arm raised, the coat's side panel no longer stretches from the waist to the cuff. Arms
