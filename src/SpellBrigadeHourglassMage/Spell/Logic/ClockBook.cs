@@ -14,6 +14,15 @@ public sealed class Clock<T>
     public float Cap;
     public T Payload = default!;
 
+    /// <summary>Scales the bank share (Chain Reaction's planted clocks bank at 50 %).</summary>
+    public float ShareScale = 1f;
+
+    /// <summary>The original cast this clock comes from (a chained clock keeps its parent's), for "chained once per cast".</summary>
+    public long CastId;
+
+    /// <summary>Paused inside a Last Grain dial: its hand doesn't move (Start slides along), it still banks.</summary>
+    public bool Frozen;
+
     public float DueAt => Start + Duration;
 }
 
@@ -54,7 +63,7 @@ public sealed class ClockBook<T>
     public int Bank(long enemy, float damage, float share)
     {
         if (!_byEnemy.TryGetValue(enemy, out var list)) return 0;
-        foreach (var c in list) c.Bank = BorrowedTimeMath.AddToBank(c.Bank, damage, share, c.Cap);
+        foreach (var c in list) c.Bank = BorrowedTimeMath.AddToBank(c.Bank, damage, share * c.ShareScale, c.Cap);
         return list.Count;
     }
 
@@ -63,7 +72,7 @@ public sealed class ClockBook<T>
     {
         var due = new List<Clock<T>>();
         foreach (var c in _clocks.Values)
-            if (now >= c.DueAt)
+            if (!c.Frozen && now >= c.DueAt)
                 due.Add(c);
         due.Sort((a, b) => a.DueAt.CompareTo(b.DueAt));
         foreach (var c in due) Remove(c);
@@ -77,6 +86,22 @@ public sealed class ClockBook<T>
         _byEnemy.Remove(enemy);
         foreach (var c in list) _clocks.Remove((c.Enemy, c.Owner));
         return list;
+    }
+
+    /// <summary>
+    /// Inheritance: moves a clock (its time left and bank) to <paramref name="enemy"/>; false if this owner already has
+    /// a clock there.
+    /// </summary>
+    public bool Move(Clock<T> c, long enemy, float newCap)
+    {
+        if (_clocks.ContainsKey((enemy, c.Owner))) return false;
+        Remove(c);
+        c.Enemy = enemy;
+        c.Cap = Math.Max(c.Cap, newCap);
+        _clocks[(enemy, c.Owner)] = c;
+        if (!_byEnemy.TryGetValue(enemy, out var list)) _byEnemy[enemy] = list = new List<Clock<T>>(1);
+        list.Add(c);
+        return true;
     }
 
     public void Remove(Clock<T> c)

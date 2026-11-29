@@ -37,7 +37,8 @@ internal static class ProjectileLook
         public readonly Dictionary<int, GameObject> Trails = new(); // the vanilla Sawblade trail per element (BoltTrail)
         public Material? FieldMat, SwirlMat, SmearMat, RimMat, HotMat;
         public int Element = -1;
-        public bool ClearTrail; // a pooled bolt: clear its trail again once the game has placed it
+        public bool ClearTrail;
+        public ulong Owner; // a pooled bolt: clear its trail again once the game has placed it
     }
 
     private static readonly Dictionary<IntPtr, Look> Looks = new();
@@ -81,6 +82,7 @@ internal static class ProjectileLook
             if (!ours && look == null) return;
             look ??= Create(__result.gameObject, __result.Pointer);
             look.Ours = ours;
+            look.Owner = __instance.OwnerClientId;
             if (ours)
             {
                 look.Born = Time.time; // launch squash
@@ -256,6 +258,7 @@ internal static class ProjectileLook
 
             if (!look.Ours || !look.Projectile.activeInHierarchy) continue;
             Hide(look);
+            RedVariants.Insurance.BoltAt(look.Owner, look.Projectile.transform.position, Time.time);
             if (look.ClearTrail)
             {
                 // GetProjectileInstance runs before the game moves the pooled bolt to its new start: clear once more

@@ -158,7 +158,7 @@ internal static class VisualSelfTest
                 if (!ElementsLoaded())
                 {
                     ModLog.Info("Visual self-test: the Elements mod isn't loaded; no Air-lift step.");
-                    _step = 18;
+                    _step = 30;
                     break;
                 }
 
@@ -175,19 +175,114 @@ internal static class VisualSelfTest
                 {
                     Shot("watch_air_lifted");
                     ClockSystem.LogWatchGaps("air lifted");
-                    _step = 18;
+                    _step = 30;
                 }
                 else if (real > _lifted)
                 {
                     Shot("watch_air_nolift_timeout");
                     ClockSystem.LogWatchGaps("air (no lift seen in 20 s)");
-                    _step = 18;
+                    _step = 30;
                 }
                 else if (Time.frameCount % 120 == 0)
                 {
                     _step = 16; // pin again: new bolts lift newly pinned enemies
                 }
 
+                break;
+            // ---- the red upgrades (0.7.21)
+            case 30: // Inheritance: a clocked enemy killed, its clock should jump within 4 m
+                RedVariants.Grant(-1);
+                RedVariants.Grant(RedVariantMath.Inheritance);
+                _pinned = ClockSystem.DebugPinNearestOne(Time.time);
+                ModLog.Info($"Visual self-test: Inheritance: pinned {_pinned}.");
+                Next(real, 0.6f);
+                break;
+            case 31:
+                ModLog.Info($"Visual self-test: Inheritance: killed the clocked enemy: {ClockSystem.DebugKillClocked()}.");
+                Next(real, 0.4f);
+                break;
+            case 32:
+                Shot("red_inheritance");
+                ModLog.Info($"Visual self-test: Inheritance: {ClockSystem.Count} live clock(s) after the kill (1 = it jumped).");
+                Next(real, 3.5f);
+                break;
+            case 33: // Chain Reaction x2: one clock bursts, two smaller clocks should appear nearby
+                RedVariants.Grant(-1);
+                RedVariants.Grant(RedVariantMath.ChainReaction);
+                RedVariants.Grant(RedVariantMath.ChainReaction);
+                _pinned = ClockSystem.DebugPinNearestOne(Time.time);
+                ModLog.Info($"Visual self-test: Chain Reaction x2: pinned {_pinned}; waiting for its burst.");
+                _chainBefore = -1;
+                Next(real, 0.2f);
+                break;
+            case 34:
+                if (ClockSystem.Count == 0 || real > _waitUntil + 6f)
+                {
+                    ModLog.Info($"Visual self-test: Chain Reaction: no clock left to watch ({ClockSystem.Count}).");
+                    Next(real, 0f);
+                }
+                else if (ClockSystem.LastBurstAt > _t0 && Time.time - ClockSystem.LastBurstAt < 0.3f)
+                {
+                    Shot("red_chain_after_burst");
+                    ModLog.Info($"Visual self-test: Chain Reaction: {ClockSystem.Count} clock(s) right after the burst (2 = chained).");
+                    Next(real, 3.5f);
+                }
+
+                break;
+            case 35: // Last Grain freeze: pin, open the dial, the hands must stop; then the ripple at the end
+                RedVariants.Grant(-1);
+                ClockSystem.DebugPinNearest(Time.time, schedule: false);
+                LastGrainSystem.DebugRequest = true;
+                Next(real, 1.5f);
+                break;
+            case 36:
+                _frozenAt = ClockSystem.DebugProgress();
+                Shot("red_lastgrain_frozen_a");
+                Next(real, 1.5f);
+                break;
+            case 37:
+                Shot("red_lastgrain_frozen_b");
+                ModLog.Info(FormattableString.Invariant(
+                    $"Visual self-test: Last Grain freeze: average clock progress {_frozenAt:0.000} then {ClockSystem.DebugProgress():0.000} 1.5 s later (equal = frozen); {ClockSystem.FrozenCount} frozen."));
+                _waitUntil = real + 0.2f;
+                _step = 38;
+                break;
+            case 38:
+                if (LastGrainSystem.ActiveCenters.Count == 0 || real > _t0 + 600f)
+                {
+                    Shot("red_lastgrain_ripple");
+                    ModLog.Info($"Visual self-test: Last Grain ended: {ClockSystem.Count} clock(s) left 0 s after (0 = all burst in the ripple).");
+                    Next(real, 2f);
+                }
+
+                break;
+            case 39: // Golden Volley (vanilla Burst on the host spell)
+                RedVariants.Grant(1000);
+                _flightDeadline = real + 6f;
+                Next(real, 0.5f);
+                break;
+            case 40:
+                if (ProjectileLook.BoltInFlight(0.1f, 0.3f) || real > _flightDeadline)
+                {
+                    Shot("red_golden_volley");
+                    Next(real, 0.5f);
+                }
+
+                break;
+            case 41: // the shop: the variant store with our cards (local Horatio)
+                ModLog.Info($"Visual self-test: Insurance can't be checked solo (it needs a teammate); {RedVariants.Insurance.Count} teammate clocks.");
+                ModLog.Info($"Visual self-test: variant shop: {RedVariants.DebugOfferShop()}.");
+                Next(real, 2f);
+                break;
+            case 42:
+                Shot("red_variant_shop");
+                ModLog.Info($"Visual self-test: variant shop pick: {RedVariants.DebugPickChain()}.");
+                Next(real, 1.5f);
+                break;
+            case 43:
+                ModLog.Info($"Visual self-test: Chain Reaction stacks from the game after the shop pick: {RedVariants.GameStacks(RedVariantMath.ChainReaction)}.");
+                RedVariants.Grant(-1);
+                Next(real, 0.5f);
                 break;
             default:
                 _done = true;
@@ -201,6 +296,9 @@ internal static class VisualSelfTest
     }
 
     private static float _flightDeadline;
+    private static string _pinned = "";
+    private static int _chainBefore;
+    private static float _frozenAt;
     private static int _spinShots;
 
     /// <summary>Spawns the tallest enemy type of the registry (no bosses) 4 m from Horatio through EnemySpawner.SpawnEnemy.</summary>

@@ -49,6 +49,15 @@ public class BorrowedTimeRunner : MonoBehaviour
         Run("bt-bursts", () => BurstFx.Tick(now), real);
         Run("bt-gears", () => ProjectileLook.Tick(Time.deltaTime), real);
         Run("bt-selftest", () => VisualSelfTest.Tick(real), real);
+        Run("bt-red", () => RedVariants.Tick(now), real);
+    }
+
+    /// <summary>The test hotkeys' message for 3 s (top centre).</summary>
+    public void OnGUI()
+    {
+        var msg = RedVariants.Banner;
+        if (msg.Length == 0) return;
+        GUI.Label(new Rect(Screen.width / 2f - 400f, 40f, 800f, 30f), msg);
     }
 
     public void LateUpdate()

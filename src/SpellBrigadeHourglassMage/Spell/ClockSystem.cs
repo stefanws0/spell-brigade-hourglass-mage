@@ -2,6 +2,7 @@ namespace SpellBrigadeHourglassMage.Spell;
 
 using System;
 using System.Collections.Generic;
+using SpellBrigadeHourglassMage.Game;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -21,11 +22,15 @@ internal static class ClockSystem
         public PocketWatch? Visual;
         public ElementColors Look = ElementLook.Gold;
         public List<Renderer>? Body; // the enemy's visible meshes under visualsRoot, found once
+        public Vector3 LastPos;      // where the enemy was last seen (Inheritance looks around it when it dies)
     }
 
     private static readonly ClockBook<Refs> Book = new();
     private static BorrowedTimeSettings _s = new();
     private static int _loggedPins, _loggedBursts, _errors;
+    private static long _castIds;
+    private static bool _grainHooked;
+    private static readonly HashSet<(long Cast, long Enemy)> Chained = new();
 
     /// <summary>True while the mod's own burst damage is being dealt: that damage never banks and never pins.</summary>
     public static bool Bursting { get; private set; }
@@ -53,20 +58,37 @@ internal static class ClockSystem
         }
 
         if (SpellConfig.DebugHotkey.Value && CtrlB()) DebugPinNearest(now);
+        if (!_grainHooked)
+        {
+            _grainHooked = true;
+            LastGrainSystem.LastGrainEnded += OnGrainEnded;
+        }
 
-        // enemies that died or were despawned before 12: their clocks just go
+        // enemies that died or were despawned before 12: their clocks go, or with Inheritance jump to the nearest
+        // unclocked enemy within 4 m (time left and bank kept)
         List<long>? dead = null;
         foreach (var c in Book.All)
             if (!Alive(c.Payload.Health))
                 (dead ??= new List<long>()).Add(c.Enemy);
+            else if (c.Payload.Enemy != null)
+                c.Payload.LastPos = c.Payload.Enemy.transform.position;
         if (dead != null)
             foreach (var e in dead)
                 foreach (var c in Book.RemoveEnemy(e))
-                    c.Payload.Visual?.Vanish();
+                    if (!Inherit(c, now))
+                        c.Payload.Visual?.Vanish();
 
-        // TODO (step 2): clocks don't freeze inside Last Grain yet. Once they do, the frozen watches all come due on
-        // LastGrainSystem.LastGrainEnded (owner, centre), each delayed WatchMath.Stagger(distance to the centre,
-        // LastGrainSystem.Radius) so they burst as a ripple. Not wired now: bursting early would change the damage.
+        // step 2: clocks inside a Last Grain dial freeze (the hand stops, the bank keeps filling); they all come due
+        // when the dial ends (OnGrainEnded), rippling outwards
+        float dt = Time.deltaTime;
+        foreach (var c in Book.All)
+        {
+            var pos = c.Payload.Enemy != null ? c.Payload.Enemy.transform.position : c.Payload.LastPos;
+            bool inside = LastGrainSystem.IsInAnyBubble(pos);
+            if (inside) c.Start += dt; // time paused
+            c.Frozen = inside;
+        }
+
         foreach (var c in Book.TakeDue(now))
         {
             try
@@ -136,6 +158,75 @@ internal static class ClockSystem
         return FormattableString.Invariant($"'{name}', model {bestH:0.00} m tall");
     }
 
+    public static float LastBurstAt = -10f;
+    public static int FrozenCount
+    {
+        get
+        {
+            int n = 0;
+            foreach (var c in Book.All)
+                if (c.Frozen)
+                    n++;
+            return n;
+        }
+    }
+
+    /// <summary>Self-test: the average progress (0-1) of the live clocks.</summary>
+    public static float DebugProgress()
+    {
+        float sum = 0f;
+        int n = 0;
+        foreach (var c in Book.All)
+        {
+            sum += BorrowedTimeMath.Progress(Time.time, c.Start, c.Duration);
+            n++;
+        }
+
+        return n > 0 ? sum / n : -1f;
+    }
+
+    /// <summary>Self-test: pins one clock on the enemy nearest to the local Horatio.</summary>
+    public static string DebugPinNearestOne(float now)
+    {
+        var me = Horatios.LocalHoratio;
+        var body = me != null ? me.currentGameplayPlayer : null;
+        if (me == null || body == null || Enemy.AllEnemies == null) return "nobody (not in a run)";
+        EnemyHealthContainer? best = null;
+        float bestD = float.MaxValue;
+        foreach (var e in Enemy.AllEnemies)
+        {
+            var hb = e != null ? e.hitbox : null;
+            var h = hb != null ? hb.HealthContainer?.TryCast<EnemyHealthContainer>() : null;
+            if (h == null || h.CurrentHealth <= 0f || Book.Has(Key(h), me.OwnerClientId)) continue;
+            float d = (e!.transform.position - body.transform.position).sqrMagnitude;
+            if (d < bestD)
+            {
+                bestD = d;
+                best = h;
+            }
+        }
+
+        if (best == null) return "nobody";
+        OnBoltHit(best, me.OwnerClientId, now);
+        return $"'{best.gameObject.name}'";
+    }
+
+    /// <summary>Self-test: kills the first clocked enemy through the game's own hit (for Inheritance).</summary>
+    public static string DebugKillClocked()
+    {
+        foreach (var c in Book.All)
+        {
+            var hb = c.Payload.Enemy != null ? c.Payload.Enemy.hitbox : null;
+            var id = Horatios.Get(c.Owner);
+            if (hb == null || id == null) continue;
+            var info = new PlayerSpellDamageInfo(c.Owner, Horatios.Host, id.Stats) { Damage = c.Payload.Health.CurrentHealth + 1000f };
+            hb.Hit(info);
+            return $"'{c.Payload.Health.gameObject.name}'";
+        }
+
+        return "none clocked";
+    }
+
     /// <summary>Self-test: logs each live watch's height over its enemy's visible model top (should be WatchGap).</summary>
     public static void LogWatchGaps(string what)
     {
@@ -177,6 +268,7 @@ internal static class ClockSystem
         var refs = new Refs { Health = hc, Enemy = FindEnemy(hc), Look = ElementColorsGame.For(element) };
         var c = Book.TryPin(key, owner, now, duration, hc.MaxHealth, _s.BankCapMultiplier, refs);
         if (c == null) return;
+        c.CastId = ++_castIds;
         // the bolt's hit: flash on the enemy, the cog shrinking into it, the click (the watch pops in on the next frame)
         ImpactFx.BoltHit((refs.Enemy != null ? refs.Enemy.transform.position : hc.transform.position) + Vector3.up * 0.6f);
         if (SpellConfig.VerboseLog.Value || _loggedPins < 5)
@@ -215,7 +307,9 @@ internal static class ClockSystem
         // the watch cracks, the field flashes; one ring and gold sparks; a flash on the enemy, the ding, a 50 ms
         // hit-stop on that enemy only, and a very small shake for big bursts of your own
         refs.Visual?.Burst();
+        LastBurstAt = Time.time;
         BurstFx.Play(center, radius, c.Bank > 0f, refs.Look);
+        Chain(c, center, now: Time.time);
         ImpactFx.BurstFlash(center + Vector3.up * 0.6f);
         ImpactFx.HitStop(refs.Enemy);
         SpellSound.Burst(center);
@@ -360,6 +454,96 @@ internal static class ClockSystem
         }
 
         return null;
+    }
+
+    /// <summary>Inheritance: moves a dead enemy's clock to the nearest unclocked enemy within 4 m. False = none / not owned.</summary>
+    private static bool Inherit(Clock<Refs> c, float now)
+    {
+        if (RedVariants.Stacks(c.Owner, RedVariantMath.Inheritance) <= 0 || Enemy.AllEnemies == null) return false;
+        var from = c.Payload.LastPos;
+        EnemyHealthContainer? best = null;
+        Enemy? bestE = null;
+        float bestD = RedVariantMath.InheritRange * RedVariantMath.InheritRange;
+        foreach (var e in Enemy.AllEnemies)
+        {
+            var hb = e != null ? e.hitbox : null;
+            var h = hb != null ? hb.HealthContainer?.TryCast<EnemyHealthContainer>() : null;
+            if (h == null || h.CurrentHealth <= 0f || Book.Has(Key(h), c.Owner)) continue;
+            var d = e!.transform.position - from;
+            d.y = 0f;
+            if (d.sqrMagnitude >= bestD) continue;
+            bestD = d.sqrMagnitude;
+            best = h;
+            bestE = e;
+        }
+
+        if (best == null || !Book.Move(c, Key(best), BorrowedTimeMath.Cap(best.MaxHealth, _s.BankCapMultiplier))) return false;
+        c.Payload.Health = best;
+        c.Payload.Enemy = bestE;
+        c.Payload.Body = null;
+        c.Payload.LastPos = bestE != null ? bestE.transform.position : from;
+        ModLog.Info(FormattableString.Invariant(
+            $"Borrowed Time: Inheritance: clock of client {c.Owner} ({c.DueAt - now:0.0} s left, bank {c.Bank:0}) jumped to '{best.gameObject.name}' {Mathf.Sqrt(bestD):0.0} m away."));
+        return true;
+    }
+
+    /// <summary>Chain Reaction: a burst plants smaller clocks (50 % bank share) on N nearby enemies, each once per cast.</summary>
+    private static void Chain(Clock<Refs> c, Vector3 center, float now)
+    {
+        int n = RedVariantMath.ChainTargets(RedVariants.Stacks(c.Owner, RedVariantMath.ChainReaction));
+        if (n <= 0 || Enemy.AllEnemies == null) return;
+        Chained.Add((c.CastId, c.Enemy));
+        var near = new List<(float d, EnemyHealthContainer h, Enemy e)>();
+        foreach (var e in Enemy.AllEnemies)
+        {
+            var hb = e != null ? e.hitbox : null;
+            var h = hb != null ? hb.HealthContainer?.TryCast<EnemyHealthContainer>() : null;
+            if (h == null || h.CurrentHealth <= 0f) continue;
+            long k = Key(h);
+            if (k == c.Enemy || Book.Has(k, c.Owner) || Chained.Contains((c.CastId, k))) continue;
+            var d = e!.transform.position - center;
+            d.y = 0f;
+            if (d.sqrMagnitude > RedVariantMath.ChainRange * RedVariantMath.ChainRange) continue;
+            near.Add((d.sqrMagnitude, h, e));
+        }
+
+        near.Sort((a, b) => a.d.CompareTo(b.d));
+        int planted = 0;
+        foreach (var (_, h, e) in near)
+        {
+            if (planted >= n) break;
+            var refs = new Refs { Health = h, Enemy = e, Look = c.Payload.Look, LastPos = e.transform.position };
+            var nc = Book.TryPin(Key(h), c.Owner, now, c.Duration, h.MaxHealth, _s.BankCapMultiplier, refs);
+            if (nc == null) continue;
+            nc.CastId = c.CastId;
+            nc.ShareScale = c.ShareScale * RedVariantMath.ChainShare;
+            Chained.Add((c.CastId, Key(h)));
+            planted++;
+        }
+
+        if (planted > 0)
+            ModLog.Info($"Borrowed Time: Chain Reaction (x{n}) planted {planted} smaller clock(s) from cast {c.CastId}.");
+        if (Chained.Count > 4096) Chained.Clear();
+    }
+
+    /// <summary>Last Grain ended: the clocks it froze come due now, each 0-60 ms later by its distance (the ripple).</summary>
+    private static void OnGrainEnded(ulong owner, Vector3 center)
+    {
+        if (!IsHost) return;
+        float now = Time.time, r = LastGrainSystem.Radius;
+        int n = 0;
+        foreach (var c in Book.All)
+        {
+            var pos = c.Payload.Enemy != null ? c.Payload.Enemy.transform.position : c.Payload.LastPos;
+            var d = pos - center;
+            d.y = 0f;
+            if (d.magnitude > r + 0.5f) continue;
+            c.Frozen = false;
+            c.Start = RedVariantMath.RippleDue(now, d.magnitude, r) - c.Duration;
+            n++;
+        }
+
+        if (n > 0) ModLog.Info(FormattableString.Invariant($"Borrowed Time: Last Grain ended: {n} frozen clock(s) burst as a ripple (0-60 ms)."));
     }
 
     private static bool Alive(EnemyHealthContainer? hc)

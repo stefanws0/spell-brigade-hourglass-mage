@@ -19,5 +19,11 @@ public static class SpellTexts
     {
         (TitleKey, Name),
         (DescriptionKey, Description(s)),
+        ("HourglassMage_BT_Variant201", RedVariantMath.Name(RedVariantMath.Inheritance)),
+        ("HourglassMage_BT_Variant201_Description", RedVariantMath.Description(RedVariantMath.Inheritance)),
+        ("HourglassMage_BT_Variant202", RedVariantMath.Name(RedVariantMath.ChainReaction)),
+        ("HourglassMage_BT_Variant202_Description", RedVariantMath.Description(RedVariantMath.ChainReaction)),
+        ("HourglassMage_BT_Variant203", RedVariantMath.Name(RedVariantMath.Insurance)),
+        ("HourglassMage_BT_Variant203_Description", RedVariantMath.Description(RedVariantMath.Insurance)),
     };
 }

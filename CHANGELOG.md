@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.21
+
+- Borrowed Time's own red upgrades, offered in the variant shop to Horatio only (through the game's own variant
+  machinery: variants 201-203 the game doesn't use, so picks, stacks and their network sync are the game's):
+  - Inheritance: when a clocked enemy dies, its clock (time left and bank) jumps to the nearest unclocked enemy
+    within 4 m.
+  - Chain Reaction +1 (up to 5): a burst plants a smaller clock (50 % bank) on 1 more nearby enemy per stack; an
+    enemy is chained once per cast.
+  - Insurance (co-op only): bolts pin a clock on teammates they pass; the damage they take is healed back at 12.
+  - Golden Volley is the Orb's own vanilla Burst variant, already in the shop.
+- Last Grain freezes clocks inside the dial (their hand stops, the bank keeps filling); when the dial ends they all
+  burst, rippling outwards over 0-60 ms.
+- Test hotkeys (Debug.Hotkey): Ctrl+1 Inheritance, Ctrl+2 Chain Reaction +1, Ctrl+3 Insurance, Ctrl+4 Golden Volley,
+  Ctrl+0 clears them; a short message shows at the top of the screen.
+
 ## 0.7.20
 
 From the first in-game self-test (Stefan's "pink pocket watches"):
