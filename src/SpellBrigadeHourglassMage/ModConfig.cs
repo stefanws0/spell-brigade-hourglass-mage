@@ -55,6 +55,7 @@ internal static class ModConfig
     public static ConfigEntry<VertexColorMode> VertexColors = null!;
     public static ConfigEntry<bool> SlowedEnemyEffect = null!;
     public static ConfigEntry<bool> DebugHotkey = null!;
+    public static ConfigEntry<bool> CaptureOnHotkey = null!;
     public static ConfigEntry<RigMode> Rig = null!;
     public static ConfigEntry<DialStyleMode> DialStyle = null!;
 
@@ -144,8 +145,12 @@ internal static class ModConfig
         HeadGain = cfg.Bind("Model", "HeadSpringGain", 0.35f, "Degrees of lean per m/s² of acceleration.");
         HeadMaxTilt = cfg.Bind("Model", "HeadSpringMaxTilt", 4f, "Largest lean in degrees, at most 4 (the hourglass rocks on its base; more would lift the rim off the body).");
         DebugHotkey = cfg.Bind("Debug", "Hotkey", false,
-            "For testing: Ctrl+G opens the bubble on your own Hourglass Mage right away (cooldown and health ignored) and saves two screenshots " +
-            "into BepInEx/HourglassCaptures (0.1, 0.4, 0.6, 2, 3, 5.5 and 6.1 s in); Ctrl+F12 saves a screenshot any time (menu, select screen, run).");
+            "For testing: Ctrl+G opens the bubble on your own Hourglass Mage right away (cooldown and health ignored); " +
+            "Ctrl+F12 saves a screenshot any time (menu, select screen, run) into BepInEx/HourglassCaptures.");
+        CaptureOnHotkey = cfg.Bind("Debug", "CaptureOnHotkey", false,
+            "With Hotkey on: Ctrl+G (Last Grain) and Ctrl+B (Borrowed Time) also save ONE screenshot (2 s into the bubble, " +
+            "1.5 s after the pin). Off by default: the game build has no ScreenCapture, so a shot re-renders the cameras " +
+            "and hitches for a moment.");
     }
 
     public static LastGrainSettings Settings() => new()

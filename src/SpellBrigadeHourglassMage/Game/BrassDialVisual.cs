@@ -36,6 +36,7 @@ internal sealed class BrassDialVisual : IGrainVisual
 
     private readonly GameObject _root;       // at the centre, unscaled
     private readonly Transform _dial;        // flat, scaled by the radius: everything built at radius 1
+    private readonly SoftDiscMesh _sepiaDisc, _warmDisc, _toneDisc;
     private readonly Transform _sepiaT, _warmT, _toneT, _edgeT, _handPivot, _shockT, _flashT;
     private readonly Material? _sepia, _warm, _tone, _edge, _wedge, _shock, _flash, _lightBand, _shadeBand, _warmGold;
     private readonly ParticleSystem? _orbit, _suck, _burst, _tick, _sparkles;
@@ -56,15 +57,24 @@ internal sealed class BrassDialVisual : IGrainVisual
         _dial.SetParent(_root.transform, false);
         _dial.localRotation = Quaternion.Euler(90f, 0f, 0f); // local XY on the ground, local -Z (front faces) up
 
-        // 1. sepia interior: multiply disc + faint warm add (both slightly above the ground)
-        _sepia = ParticleMat("BrassSepia", SoftDisc(), multiply: true, 3000);
-        _sepiaT = FlatQuad("Sepia", _sepia, 2f, 0.02f);
-        _warm = ParticleMat("BrassWarm", SoftDisc(), multiply: false, 3001);
-        _warmT = FlatQuad("Warm", _warm, 2f, 0.019f);
+        // 1. sepia interior: multiply disc + faint warm add (both slightly above the ground). Real disc meshes with the
+        //    soft edge in vertex colour, never quads (0.7.16 drew a tinted square: the build has no alpha-modulate variant
+        //    of the particle shader, so a quad's corners were multiplied too). The multiply's own colour goes into the
+        //    vertex colours (white at the rim = the ground untouched), the material stays white.
+        _sepia = ParticleMat("BrassSepia", null, multiply: true, 3000);
+        _sepiaDisc = new SoftDiscMesh("HourglassMage_BrassSepiaDisc");
+        _sepiaT = FlatDisc("Sepia", _sepiaDisc, _sepia, 0.02f);
+        SetCol(_sepia, Color.white);
+        _warm = ParticleMat("BrassWarm", null, multiply: false, 3001);
+        _warmDisc = new SoftDiscMesh("HourglassMage_BrassWarmDisc");
+        _warmDisc.SetColors(Color.white, new Color(1f, 1f, 1f, 0f));
+        _warmT = FlatDisc("Warm", _warmDisc, _warm, 0.019f);
         // multiply can't turn green grass brown: an alpha-blended sepia mid-tone on top does (0.8.0 review v3), its
         // alpha mottled by noise so it isn't flat. The game has no shader that reads the screen for a real desaturate.
         _tone = ParticleMat("BrassTone", NoisyDisc(), multiply: false, 3001, alphaBlend: true);
-        _toneT = FlatQuad("Tone", _tone, 2f, 0.021f);
+        _toneDisc = new SoftDiscMesh("HourglassMage_BrassToneDisc");
+        _toneDisc.SetColors(Color.white, new Color(1f, 1f, 1f, 0f));
+        _toneT = FlatDisc("Tone", _toneDisc, _tone, 0.021f);
 
         // 2. the game's brushy edge: only its bright band (texture radius 0.62-0.82, peak 0.73) on a ring mesh over the
         //    frame, so nothing washes inwards (0.8.0 review: the whole texture made a wide cream band)
@@ -225,8 +235,11 @@ internal sealed class BrassDialVisual : IGrainVisual
         var grey = new Color(1f - dark, 1f - dark, 1f - dark, 1f);
         var tint = Color.Lerp(grey, Sepia, sepiaF);
         // 0.8.0 review: 0.55 read as a cream wash; the grass must stay clearly visible (an aged photo of the same ground)
-        float alpha = Mathf.Lerp(dark > 0f ? 1f : 0f, 0.32f * strength, sepiaF) * BrassTiming.Fade(rem);
-        SetCol(_sepia, new Color(tint.r, tint.g, tint.b, Mathf.Clamp01(alpha)));
+        float alpha = Mathf.Clamp01(Mathf.Lerp(dark > 0f ? 1f : 0f, 0.32f * strength, sepiaF) * BrassTiming.Fade(rem));
+        // multiply by lerp(white, tint, alpha) inside R, by exactly white at the rim (outside R nothing is drawn)
+        var mul = Color.Lerp(Color.white, tint, alpha);
+        _sepiaDisc.SetColors(new Color(mul.r, mul.g, mul.b, 1f), Color.white);
+        _sepiaT.gameObject.SetActive(alpha > 0.002f);
         SetCol(_warm, new Color(Warm.r, Warm.g, Warm.b, 0.35f * sepiaF * strength * BrassTiming.Fade(rem)));
         SetCol(_tone, new Color(SepiaTone.r, SepiaTone.g, SepiaTone.b, Mathf.Clamp01(0.35f * strength * sepiaF * BrassTiming.Fade(rem))));
 
@@ -373,6 +386,16 @@ internal sealed class BrassDialVisual : IGrainVisual
     }
 
     // ---------------------------------------------------------------- building blocks
+
+    /// <summary>A <see cref="SoftDiscMesh"/> lying on the ground (radius 0.5, scaled like the old unit quads).</summary>
+    private Transform FlatDisc(string name, SoftDiscMesh disc, Material? m, float y)
+    {
+        if (m != null && m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f); // either side up draws
+        var t = MeshBuild.Part(_root.transform, name, disc.Mesh, m, new Vector3(0f, y, 0f));
+        t.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        t.localScale = new Vector3(2f, 2f, 1f);
+        return t;
+    }
 
     private Transform FlatQuad(string name, Material? m, float size, float y)
     {

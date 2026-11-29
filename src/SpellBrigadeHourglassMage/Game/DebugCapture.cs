@@ -2,6 +2,7 @@ namespace SpellBrigadeHourglassMage.Game;
 
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using BepInEx;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -15,17 +16,22 @@ using UnityEngine.InputSystem;
 /// </summary>
 public static class DebugCapture
 {
-    // seconds after Ctrl+G (Last Grain) to shoot: the brass dial's review moments (0.8.0) plus the old 0.6 / 3 s
-    private static readonly float[] GrainTimes = { 0.1f, 0.4f, 0.6f, 2f, 3f, 5.5f, 6.1f };
+    // seconds after Ctrl+G (Last Grain) to shoot, only with Debug.CaptureOnHotkey: ONE shot (0.7.16 took seven, each a
+    // full 4K camera re-render + PNG encode on the main thread: the game hitched every time)
+    private static readonly float[] GrainTimes = { 2f };
     private static readonly float[] Due = new float[GrainTimes.Length];
 
     // seconds after Ctrl+B (Borrowed Time) to shoot: the watch popping in, banking, close to the burst
-    public static readonly float[] WatchTimes = { 0.2f, 1.5f, 2.9f };
+    public static readonly float[] WatchTimes = { 1.5f };
+
+    /// <summary>Largest width a camera-rendered shot is made at (the game runs at up to 4K).</summary>
+    private const int MaxWidth = 1920;
     private static readonly System.Collections.Generic.List<(float At, string Tag)> Queued = new();
 
     /// <summary>Queues shots <paramref name="times"/> seconds from now (real time), tagged <paramref name="prefix"/>_&lt;t&gt;s.</summary>
     public static void Schedule(string prefix, float[] times)
     {
+        if (!ModConfig.CaptureOnHotkey.Value) return;
         float real = Time.realtimeSinceStartup;
         foreach (var t in times) Queued.Add((real + t, FormattableString.Invariant($"{prefix}_{t:0.0#}s")));
     }
@@ -45,7 +51,7 @@ public static class DebugCapture
         if (k != null && (k.leftCtrlKey.isPressed || k.rightCtrlKey.isPressed))
         {
             if (k.f12Key.wasPressedThisFrame) Shoot("manual");
-            if (k.gKey.wasPressedThisFrame)
+            if (k.gKey.wasPressedThisFrame && ModConfig.CaptureOnHotkey.Value)
                 for (int i = 0; i < GrainTimes.Length; i++) Due[i] = real + GrainTimes[i];
         }
         for (int i = 0; i < GrainTimes.Length; i++)
@@ -83,6 +89,12 @@ public static class DebugCapture
     private static bool CamerasToPng(string file)
     {
         int w = Screen.width, h = Screen.height;
+        if (w > MaxWidth)
+        {
+            h = Mathf.Max(1, h * MaxWidth / w);
+            w = MaxWidth;
+        }
+
         var rt = RenderTexture.GetTemporary(w, h, 24);
         var all = Camera.allCameras;            // an Il2Cpp array: copy it out to sort it
         var cams = new System.Collections.Generic.List<Camera>();
@@ -101,7 +113,8 @@ public static class DebugCapture
             var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
             tex.Apply();
-            File.WriteAllBytes(file, ImageConversion.EncodeToPNG(tex));
+            byte[] png = ImageConversion.EncodeToPNG(tex);
+            Task.Run(() => File.WriteAllBytes(file, png)); // the disk write off the main thread
             UnityEngine.Object.Destroy(tex);
             return true;
         }
