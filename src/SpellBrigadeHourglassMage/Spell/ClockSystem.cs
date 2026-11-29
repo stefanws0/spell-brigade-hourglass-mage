@@ -118,13 +118,15 @@ internal static class ClockSystem
         var center = refs.Enemy != null ? refs.Enemy.transform.position : hc.transform.position;
         var identity = Horatios.Get(c.Owner);
         var stats = identity?.stats;
+        // the identity's own IPlayerStats (its Stats getter): nothing to construct, no interop wrapper made by hand
+        var playerStats = identity?.Stats;
         var (sizeNow, sizeBase) = Horatios.Stat(identity, StatType.Size);
         float radius = BorrowedTimeMath.ScaleByStat(_s.SplashRadius, sizeNow, sizeBase);
         float splash = BorrowedTimeMath.Splash(c.Bank, _s.SplashShare);
 
         refs.Visual?.Pop();
         BurstFx.Play(center, radius, c.Bank > 0f);
-        if (stats == null || c.Bank <= 0f) return;
+        if (stats == null || playerStats == null || c.Bank <= 0f) return;
 
         // collect first: a kill changes the enemy list
         var targets = new List<(Hitbox hb, float dmg)>();
@@ -153,7 +155,7 @@ internal static class ClockSystem
             foreach (var (hb, dmg) in targets)
             {
                 if (hb == null) continue;
-                var info = new PlayerSpellDamageInfo(c.Owner, Horatios.Host, new IPlayerStats(stats.Pointer));
+                var info = new PlayerSpellDamageInfo(c.Owner, Horatios.Host, playerStats);
                 info.Damage = dmg;
                 info.Element = element;
                 hb.Hit(info);

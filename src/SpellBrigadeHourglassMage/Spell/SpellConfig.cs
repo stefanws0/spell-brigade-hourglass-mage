@@ -20,6 +20,7 @@ internal static class SpellConfig
 
     public static ConfigEntry<bool> ShowClocks = null!;
     public static ConfigEntry<float> ClockSize = null!;
+    public static ConfigEntry<float> BoltSize = null!;
     public static ConfigEntry<float> ClockHeight = null!;
     public static ConfigEntry<float> Intensity = null!;
 
@@ -54,6 +55,8 @@ internal static class SpellConfig
         ShowClocks = cfg.Bind(V, "ShowClocks", true, "Draw the gold clock above every clocked enemy (host only for now).");
         ClockSize = cfg.Bind(V, "ClockSize", 0.9f,
             new ConfigDescription("Diameter of the clock above the enemy in metres.", new AcceptableValueRange<float>(0.2f, 4f)));
+        BoltSize = cfg.Bind(V, "BoltSize", 0.6f,
+            new ConfigDescription("Diameter of the spinning cogwheel bolt in metres.", new AcceptableValueRange<float>(0.2f, 2f)));
         ClockHeight = cfg.Bind(V, "ClockHeight", 0.6f,
             new ConfigDescription("How far above the top of the enemy the clock floats, in metres.", new AcceptableValueRange<float>(-2f, 5f)));
         Intensity = cfg.Bind(V, "Intensity", 1f,

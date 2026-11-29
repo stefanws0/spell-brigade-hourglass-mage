@@ -36,51 +36,68 @@ def glow_layer(mask, tint, glow, alpha):
 
 
 def overhead_clock(px, progress, fill, alpha=1.0):
-    """The marker as Spell/OverheadClock.cs draws it: dark disc r 0.5 (45 %), yellow ring 0.36-0.48 sweeping clockwise
-    from 12 with the clock's progress, pale yellow pie r 0.3 (65 %) for the bank, white notch at 12."""
-    SS = 4  # supersample
+    """The clock face as Spell/OverheadClock.cs draws it (0.7.3): dark rim r 0.5, cream face r 0.43, yellow bank pie
+    r 0.43 (90 %), 12 dark ticks (outer 0.41; 0.07 x 0.04, big 0.13 x 0.075 at 12/3/6/9), dark minute hand 0.075 wide
+    0.34 long with a 0.06 tail, clockwise with progress, cap r 0.065 with a yellow dot r 0.03."""
+    SS = 4
     s = px * SS
     c = Image.new('RGBA', (s, s), (0, 0, 0, 0))
     cx = cy = s / 2
+    DARKC, FACE, BANK, YEL = (43, 28, 15), (255, 242, 199), (255, 194, 41), (255, 209, 46)
 
-    def layer(draw_fn, rgba):
+    def layer(draw_fn, rgb, a=255):
         m = Image.new('L', (s, s), 0)
         draw_fn(ImageDraw.Draw(m))
-        col = Image.new('RGBA', (s, s), rgba[:3] + (0,))
-        col.putalpha(m.point(lambda v: int(v * rgba[3] / 255 * alpha)))
+        col = Image.new('RGBA', (s, s), rgb + (0,))
+        col.putalpha(m.point(lambda v: int(v * a / 255 * alpha)))
         c.alpha_composite(col)
 
     def circ(r):
         return (cx - r * s, cy - r * s, cx + r * s, cy + r * s)
-    layer(lambda d: d.ellipse(circ(0.5), fill=255), (20, 15, 26, int(255 * 0.45)))
-    if progress > 0:
-        def ring(d):
-            d.pieslice(circ(0.48), -90, -90 + 360 * progress, fill=255)
-            d.ellipse(circ(0.36), fill=0)
-        layer(ring, YELLOW + (255,))
+
+    def rot(x, y, ang):
+        return (cx + (x * math.cos(ang) + y * math.sin(ang)) * s, cy - (-x * math.sin(ang) + y * math.cos(ang)) * s)
+    layer(lambda d: d.ellipse(circ(0.5), fill=255), DARKC)
+    layer(lambda d: d.ellipse(circ(0.43), fill=255), FACE)
     if fill > 0:
-        layer(lambda d: d.pieslice(circ(0.3), -90, -90 + 360 * fill, fill=255), (255, 230, 120, int(255 * 0.65)))
-    layer(lambda d: d.ellipse((cx - 0.045 * s, cy - 0.44 * s - 0.045 * s, cx + 0.045 * s, cy - 0.44 * s + 0.045 * s), fill=255), (255, 255, 255, 230))
+        layer(lambda d: d.pieslice(circ(0.43), -90, -90 + 360 * fill, fill=255), BANK, int(255 * 0.9))
+
+    def ticks(d):
+        for k in range(12):
+            big = k % 3 == 0
+            ln, w = (0.13, 0.075) if big else (0.07, 0.04)
+            a = k * math.pi / 6
+            d.polygon([rot(-w / 2, 0.41 - ln, a), rot(-w / 2, 0.41, a), rot(w / 2, 0.41, a), rot(w / 2, 0.41 - ln, a)], fill=255)
+    layer(ticks, DARKC)
+    ang = 2 * math.pi * progress
+    w, L, tail = 0.075, 0.34, 0.06
+    tip = L - w * 0.9
+    layer(lambda d: d.polygon([rot(-w / 2, -tail, ang), rot(-w / 2, tip, ang), rot(0, L, ang), rot(w / 2, tip, ang), rot(w / 2, -tail, ang)], fill=255), DARKC)
+    layer(lambda d: d.ellipse(circ(0.065), fill=255), DARKC)
+    layer(lambda d: d.ellipse(circ(0.03), fill=255), YEL)
     return c.resize((px, px), Image.LANCZOS)
 
 
-def gear_img(px, angle=0.0, tint=(255, 214, 90)):
-    """Spell/Logic/Shapes.Gear(8, 0.74, 1, 0.32, ...) seen from above, flat-lit with a darker rim."""
+def gear_img(px, angle=0.0, tint=(255, 209, 46)):
+    """Spell/Logic/Shapes.Gear(8, 0.72, 1, 0.3) seen from above (0.7.3): flat yellow body over a dark outline copy 1.14x."""
     SS = 4
     s = px * SS
     im = Image.new('RGBA', (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    teeth, root, tip, hole = 8, 0.74, 1.0, 0.32
-    pts = []
-    for t in range(teeth):
-        a0 = t * 2 * math.pi / teeth
-        for frac, r in ((0, root), (0.18, tip), (0.47, tip), (0.65, root)):
-            a = a0 + frac * 2 * math.pi / teeth + math.radians(angle)
-            pts.append((s / 2 + math.sin(a) * r * s / 2 * 0.95, s / 2 - math.cos(a) * r * s / 2 * 0.95))
-    d.polygon(pts, fill=tuple(int(v * 0.55) for v in tint) + (255,))
-    inner = [((x - s / 2) * 0.9 + s / 2, (y - s / 2) * 0.9 + s / 2) for x, y in pts]
-    d.polygon(inner, fill=tint + (255,))
-    hr = hole * s / 2 * 0.95
+    teeth, root, tip, hole = 8, 0.72, 1.0, 0.3
+
+    def outline(k):
+        pts = []
+        for t in range(teeth):
+            a0 = t * 2 * math.pi / teeth
+            for frac, r in ((0, root), (0.18, tip), (0.47, tip), (0.65, root)):
+                a = a0 + frac * 2 * math.pi / teeth + math.radians(angle)
+                pts.append((s / 2 + math.sin(a) * r * k * s / 2 / 1.14, s / 2 - math.cos(a) * r * k * s / 2 / 1.14))
+        return pts
+    d.polygon(outline(1.14), fill=(43, 28, 15, 255))
+    d.polygon(outline(1.0), fill=tint + (255,))
+    hr = hole * s / 2 / 1.14
+    d.ellipse((s / 2 - hr * 1.14, s / 2 - hr * 1.14, s / 2 + hr * 1.14, s / 2 + hr * 1.14), fill=(43, 28, 15, 255))
     d.ellipse((s / 2 - hr, s / 2 - hr, s / 2 + hr, s / 2 + hr), fill=(0, 0, 0, 0))
     return im.resize((px, px), Image.LANCZOS)
 
@@ -119,7 +136,7 @@ def check_sheet():
         d.text((i * 260 + 8, 6), label, fill=(255, 245, 220))
     sheet.convert('RGB').save(f'{OUT}/clock_check.png')
 
-    # cogwheel bolt: 0.45 m (fallback size), spinning 540 deg/s; a trail like the game's projectile trails
+    # cogwheel bolt: 0.6 m (BoltSize), spinning 720 deg/s; a trail like the game's projectile trails
     G = ground(4 * 200, 200)
     dg = ImageDraw.Draw(G)
     for i, ang in enumerate((0, 22, 45, 67)):
@@ -129,7 +146,7 @@ def check_sheet():
             ImageDraw.Draw(tr).ellipse((0, 0, 40, 40), fill=(255, 214, 90, int(120 * (1 - k / 10))))
             tr = tr.resize((max(4, 30 - 2 * k), max(4, 30 - 2 * k)))
             G.alpha_composite(tr, (x0 - 10 - k * 9 - tr.width // 2, 110 - tr.height // 2))
-        g = gear_img(int(0.45 * M), ang)
+        g = gear_img(int(0.6 * 1.14 * M), ang)
         G.alpha_composite(g, (x0 - g.width // 2, 110 - g.height // 2))
         dg.text((i * 200 + 8, 6), f'cog bolt, {ang} deg', fill=(255, 245, 220))
     G.convert('RGB').save(f'{OUT}/bolt_check.png')

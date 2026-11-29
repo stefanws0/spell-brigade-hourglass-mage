@@ -52,4 +52,34 @@ public class ShapesTests
         for (int t = 0; t < frontTris * 3; t += 3) Assert.True(Area(pos, tris[t], tris[t + 1], tris[t + 2], 3) < 0f);
         foreach (var i in tris) Assert.InRange(i, 0, pos.Length / 3 - 1);
     }
+
+    [Fact]
+    public void TicksAreTwelveFrontFacingQuadsBigAtQuarters()
+    {
+        var (xy, tris) = Shapes.Ticks(12, 0.41f, 0.07f, 0.04f, 0.13f, 0.075f, 3);
+        Assert.Equal(12 * 6, tris.Length);
+        for (int t = 0; t < tris.Length; t += 3) Assert.True(Area(xy, tris[t], tris[t + 1], tris[t + 2]) < 0f);
+        float TickArea(int k)
+        {
+            float a = 0f;
+            for (int t = k * 6; t < k * 6 + 6; t += 3) a -= Area(xy, tris[t], tris[t + 1], tris[t + 2]);
+            return a;
+        }
+
+        Assert.True(TickArea(0) > 2.5f * TickArea(1)); // 12 o'clock is a big one
+        Assert.Equal(TickArea(0), TickArea(3), 4);     // so is 3
+        // the 12 o'clock tick points straight up
+        Assert.Equal(0.41f, Math.Max(xy[3], xy[5]), 3);
+    }
+
+    [Fact]
+    public void HandPointsUpAndFacesTheCamera()
+    {
+        var (xy, tris) = Shapes.Hand(0.075f, 0.34f, 0.06f);
+        Assert.Equal(9, tris.Length);
+        for (int t = 0; t < tris.Length; t += 3) Assert.True(Area(xy, tris[t], tris[t + 1], tris[t + 2]) < 0f);
+        float top = float.MinValue;
+        for (int i = 1; i < xy.Length; i += 2) top = Math.Max(top, xy[i]);
+        Assert.Equal(0.34f, top, 4);
+    }
 }

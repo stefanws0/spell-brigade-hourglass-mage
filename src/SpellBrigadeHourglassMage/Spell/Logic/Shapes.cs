@@ -122,4 +122,57 @@ public static class Shapes
 
         return (pos.ToArray(), nor.ToArray(), tris.ToArray());
     }
+
+    /// <summary>
+    /// <paramref name="count"/> tick marks round a dial of outer radius <paramref name="outer"/>, the first at 12;
+    /// every <paramref name="bigEvery"/>-th one (12, 3, 6, 9 for 12/3) is longer and wider. One flat XY mesh.
+    /// </summary>
+    public static (float[] Xy, int[] Tris) Ticks(int count, float outer, float smallLen, float smallWidth, float bigLen, float bigWidth, int bigEvery)
+    {
+        var xy = new List<float>();
+        var tris = new List<int>();
+        for (int k = 0; k < count; k++)
+        {
+            bool big = bigEvery > 0 && k % bigEvery == 0;
+            float len = big ? bigLen : smallLen, w = big ? bigWidth : smallWidth;
+            double a = 2 * Math.PI * k / count;
+            float dx = (float)Math.Sin(a), dy = (float)Math.Cos(a); // radial direction
+            float px = dy, py = -dx;                                // perpendicular
+            float r0 = outer - len, r1 = outer;
+            AddQuad(xy, tris,
+                (dx * r0 - px * w / 2, dy * r0 - py * w / 2), (dx * r1 - px * w / 2, dy * r1 - py * w / 2),
+                (dx * r1 + px * w / 2, dy * r1 + py * w / 2), (dx * r0 + px * w / 2, dy * r0 + py * w / 2));
+        }
+
+        return (xy.ToArray(), tris.ToArray());
+    }
+
+    /// <summary>A clock hand along +Y: <paramref name="width"/> wide, from -<paramref name="tail"/> to <paramref name="length"/>, with a pointed tip.</summary>
+    public static (float[] Xy, int[] Tris) Hand(float width, float length, float tail)
+    {
+        var xy = new List<float>();
+        var tris = new List<int>();
+        float tip = length - width * 0.9f;
+        AddQuad(xy, tris, (-width / 2, -tail), (-width / 2, tip), (width / 2, tip), (width / 2, -tail));
+        AddTri(xy, tris, (-width / 2, tip), (0f, length), (width / 2, tip));
+        return (xy.ToArray(), tris.ToArray());
+    }
+
+    /// <summary>Signed area seen from -Z, Y up (negative = clockwise = Unity's front face).</summary>
+    public static float Area((float x, float y) a, (float x, float y) b, (float x, float y) c) =>
+        (a.x * b.y - b.x * a.y + b.x * c.y - c.x * b.y + c.x * a.y - a.x * c.y) / 2f;
+
+    private static void AddTri(List<float> xy, List<int> tris, (float x, float y) a, (float x, float y) b, (float x, float y) c)
+    {
+        if (Area(a, b, c) > 0) (b, c) = (c, b); // make it clockwise
+        int i = xy.Count / 2;
+        xy.AddRange(new[] { a.x, a.y, b.x, b.y, c.x, c.y });
+        tris.AddRange(new[] { i, i + 1, i + 2 });
+    }
+
+    private static void AddQuad(List<float> xy, List<int> tris, (float x, float y) a, (float x, float y) b, (float x, float y) c, (float x, float y) d)
+    {
+        AddTri(xy, tris, a, b, c);
+        AddTri(xy, tris, a, c, d);
+    }
 }
