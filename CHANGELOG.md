@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.2
+
+- Arms that move like the game's own wizards (measured from Eugenie's, Knelly's and a coat-wearing wizard's clips):
+  held away from the robe with bent elbows in the idle, a wider run swing in phase with the opposite leg with the
+  forearm a frame late, hands on hips outside the robe in the select screen. Every arm pose goes through one solver:
+  swing-only shoulders, a one-way elbow (0-140 degrees, never backwards), the mitt following the forearm.
+- Cloth no longer warps with the arms: 310 robe and back-cape vertices were weighted to the arms (up to 35 cm away)
+  and 932 coat vertices to the thighs; the upper arm now fades in past the shoulder joint, and the cloth weights are
+  smoothed across the model's loose parts.
+- The hourglass's gold base plate turns and lifts with the glass in the twirl (it was on the neck bone and stayed
+  behind, so the glass span without its base).
+- Select screen: the right arm's 6 o'clock and the left arm's overshoot at 6 no longer swing across the body.
+- Review material and per-frame checks: docs/concepts/anim/v062/ (tools/blender/arm_check.py).
+
 ## 0.6.1
 
 - Fix: Ctrl+G (Debug.Hotkey) did nothing while Last Grain was recharging, so after the first bubble it seemed dead
