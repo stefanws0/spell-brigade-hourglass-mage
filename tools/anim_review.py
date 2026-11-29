@@ -62,6 +62,8 @@ for clip in sys.argv[2:]:
     ]
     if m[0].get('glass_clearance') is not None:
         series.append(('glass-body clearance (m)', [p['glass_clearance'] for p in m], (160, 0, 120)))
+    if m[0].get('glass_stretch') is not None:
+        series.append(('glass max edge stretch (x rest)', [p['glass_stretch'] for p in m], (200, 0, 0)))
     if m[0].get('arm_clearance') is not None:
         series.append(('arm-glass clearance (m)', [p['arm_clearance'] for p in m], (0, 0, 0)))
     W, H, pad = 900, 140, 40

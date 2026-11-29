@@ -74,6 +74,23 @@ def glass_clearance():
     return min(kd.find(co[i])[2] for i in HEAD)
 
 
+HN = set(i for i, d in enumerate(DOM) if d == 'Head')   # edges of the glass (the collar meets the sleeves, which bend)
+EDGES = [tuple(e.vertices) for e in body.data.edges if e.vertices[0] in HN or e.vertices[1] in HN]
+REST = [(body.data.vertices[a].co - body.data.vertices[b].co).length for a, b in EDGES]
+
+
+def glass_stretch():
+    """Longest edge touching the glass, relative to its rest length (1.0 = rigid)."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = body.evaluated_get(dg); me = ev.to_mesh()
+    worst = 0.0
+    for (a, b), r in zip(EDGES, REST):
+        if r < 1e-5: continue
+        worst = max(worst, (me.vertices[a].co - me.vertices[b].co).length / r)
+    ev.to_mesh_clear()
+    return worst
+
+
 def W(bone, tail=False):
     pb = rig.pose.bones[bone]
     return list(rig.matrix_world @ (pb.tail if tail else pb.head))
@@ -98,6 +115,7 @@ for name in ONLY:
             'glass_tilt_side': math.degrees(math.atan2(up.x, up.z)), 'glass_tilt_fwd': math.degrees(math.atan2(-up.y, up.z)),
             'arm_clearance': clearance() if name in CHECK_ARM else None,
             'glass_clearance': glass_clearance() if name in CHECK_GLASS else None,
+            'glass_stretch': glass_stretch() if name in CHECK_GLASS else None,
         })
     for view in VIEWS:
         place(view); vd = os.path.join(d, view); os.makedirs(vd, exist_ok=True)
@@ -105,4 +123,6 @@ for name in ONLY:
             sc.frame_set(f); sc.render.filepath = os.path.join(vd, f'{f:03d}.png'); bpy.ops.render.render(write_still=True)
     json.dump({'clip': name, 'frames': n, 'loop': bool(act.get('loop', True)), 'motion': motion}, open(os.path.join(d, 'motion.json'), 'w'), indent=1)
     print('REVIEW', name, n, 'min arm clearance', min((m['arm_clearance'] for m in motion if m['arm_clearance'] is not None), default=None))
-    if name in CHECK_GLASS: print('GLASS', name, [round(m['glass_clearance'], 3) for m in motion])
+    if name in CHECK_GLASS:
+        print('GLASS', name, 'clearance', [round(m['glass_clearance'], 3) for m in motion])
+        print('GLASS', name, 'max edge stretch', round(max(m['glass_stretch'] for m in motion), 4))

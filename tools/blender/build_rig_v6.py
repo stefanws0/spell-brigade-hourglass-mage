@@ -138,6 +138,25 @@ for s in ('L', 'R'):
         du, dl = seg_dist(P[i], sh, el) + 1e-3, seg_dist(P[i], el, wr) + 1e-3
         ku, kl = du ** -4, dl ** -4
         n[f'UpperArm.{s}'] = wa * ku / (ku + kl); n[f'LowerArm.{s}'] = wa * kl / (ku + kl)
+# The model is ~1700 loose parts. Parts of the glass that reach below the collar top had their lowest vertices put on
+# the Neck, so lifting the glass stretched them into a cone. Every loose part with any vertex on the glass goes to the
+# glass as a whole.
+import bmesh
+_bm = bmesh.new(); _bm.from_mesh(body.data); _bm.verts.ensure_lookup_table()
+_seen = set(); _moved = 0
+for _v in _bm.verts:
+    if _v.index in _seen: continue
+    _st = [_v]; _seen.add(_v.index); _part = []
+    while _st:
+        _a = _st.pop(); _part.append(_a.index)
+        for _e in _a.link_edges:
+            _b = _e.other_vert(_a)
+            if _b.index not in _seen: _seen.add(_b.index); _st.append(_b)
+    if any(NW[i].get('Head', 0) >= 0.5 for i in _part):
+        for i in _part:
+            if NW[i] != {'Head': 1.0}: _moved += 1; NW[i] = {'Head': 1.0}
+_bm.free()
+print('GLASS PARTS: moved', _moved, 'vertices of glass parts onto Head')
 for g in list(body.vertex_groups): body.vertex_groups.remove(g)
 groups = {b.name: body.vertex_groups.new(name=b.name) for b in ad.bones}
 for i, n in enumerate(NW):
@@ -267,45 +286,46 @@ def run(t):
         p[f'Hand.{s2}'] = ((14 * C(TAU * (ua - 2 * F)), 0, sg * 6), (0, 0, 0))
     return p
 
-POP = 0.27   # how high the glass pops: its turning corners reach 0.55 m from its centre, so it must rise ~0.2 m to clear
+TWIRL_LIFT = 0.07   # the glass rises only this much, so its foot stays hidden in the collar
 def turn_glass(f, start=0):
-    """The glass turned over like a real hourglass, by frame (30 fps). Anticipation: the body crouches and the glass
-    squashes 2 cm into the collar (f 0-4). It pops straight up out of the collar (f 4-8, ease-out) high enough that
-    its corners clear the collar and shoulders, turns a full circle in the screen plane about its own centre in the
-    air (f 7-18, ease-in-out; a full turn because the gold cap with the face sits on the bottom bulb), drops back in
-    (f 18-20, ease-in) and squashes and bounces (f 20-23) while the body lands from its hop.
-    Returns (crouch, lift, angle, land, hop): lift in metres."""
+    """The glass twirls (0.5.5), by frame (30 fps): a small crouch with the glass settling 1.5 cm into the collar
+    (f 0-4), the glass rises 7 cm (f 4-7, ease-out), spins a full turn about its own vertical axis (f 6-16, ease
+    in-out) with a coin-like wobble tilt that rises and dies away, drops back (f 16-18, ease-in), squashes and bounces
+    (f 18-21) while the body lands its small hop. Returns (crouch, lift, spin, wobble, land, hop)."""
     f = f - start
     crouch = S(math.pi * f / 4) if 0 <= f < 4 else 0
-    rise = 1 - (1 - min(1, max(0, (f - 4) / 4))) ** 2          # ease-out up
-    fall = min(1, max(0, (f - 18) / 2)) ** 2                    # ease-in down
-    lift = POP * rise * (1 - fall) - 0.02 * crouch
-    x = min(1, max(0, (f - 7) / 11))
-    angle = 360 * (0.5 - 0.5 * C(math.pi * x))                 # ease in-out
-    land = (S(math.pi * (f - 20) / 2) if 20 <= f < 22 else 0) - (0.35 * S(math.pi * (f - 22)) if 22 <= f < 23 else 0)
-    hop = S(math.pi * (f - 4) / 7) if 4 <= f <= 11 else 0
-    return crouch, lift, angle, land, hop
+    rise = 1 - (1 - min(1, max(0, (f - 4) / 3))) ** 2
+    fall = min(1, max(0, (f - 16) / 2)) ** 2
+    lift = TWIRL_LIFT * rise * (1 - fall) - 0.015 * crouch
+    x = min(1, max(0, (f - 6) / 10))
+    spin = 360 * (0.5 - 0.5 * C(math.pi * x))
+    wobble = 6 * S(math.pi * x)                                    # degrees of tilt, precessing with the spin
+    land = (S(math.pi * (f - 18) / 3) if 18 <= f < 21 else 0) - (0.35 * S(math.pi * (f - 21) / 2) if 21 <= f < 23 else 0)
+    hop = S(math.pi * (f - 4) / 8) if 4 <= f <= 12 else 0
+    return crouch, lift, spin, wobble, land, hop
 
 def flip_pose(base, f, start=0):
-    crouch, lift, angle, land, hop = turn_glass(f, start)
+    crouch, lift, spin, wobble, land, hop = turn_glass(f, start)
     p = dict(base)
-    p['Pelvis'] = (base.get('Pelvis', ((0, 0, 0), (0, 0, 0)))[0], (0, 0, -0.07 * crouch + 0.08 * hop - 0.03 * land))
-    p['Spine'] = ((5 * crouch - 3 * hop + 3 * land, 0, 0), (0, 0, 0))
-    p['Neck'] = ((0, 0, 0), (0, 0, -0.01 * land))
-    # screen-plane turn about the glass's own centre (armature Y = depth), popped straight up the collar axis
-    p['Head'] = ((0, angle, 0), (0, 0, lift - 0.02 * land))
-    for s_, sg in (('L', 1), ('R', -1)):
-        p[f'UpperArm.{s_}'] = ((0, sg * (22 - 20 * hop + 10 * crouch), 0), (0, 0, 0))   # arms out to the sides, low
-        p[f'LowerArm.{s_}'] = ((-12 - 10 * hop, 0, 0), (0, 0, 0))
-        p[f'Hand.{s_}'] = ((0, 0, 0), (0, 0, 0))
-        p[f'Thigh.{s_}'] = ((-20 * hop - 10 * crouch - 6 * land, 0, 0), (0, 0, 0))
-        p[f'Shin.{s_}'] = ((35 * hop + 20 * crouch + 12 * land, 0, 0), (0, 0, 0))
-        p[f'Foot.{s_}'] = ((-12 * hop - 10 * crouch - 6 * land, 0, 0), (0, 0, 0))
+    p['Pelvis'] = (base.get('Pelvis', ((0, 0, 0), (0, 0, 0)))[0], (0, 0, -0.05 * crouch + 0.06 * hop - 0.025 * land))
+    p['Spine'] = ((4 * crouch - 2 * hop + 3 * land, base.get('Spine', ((0, 0, 0),))[0][1], 0), (0, 0, 0))
+    p['Neck'] = ((0, 0, 0), (0, 0, -0.008 * land))
+    # Euler XYZ = Rz(spin) Ry Rx(wobble): the tilt is in the glass's own frame and turns with it, like a spinning coin
+    p['Head'] = ((wobble, 0, spin), (0, 0, lift - 0.015 * land))
     return p
 
 FLIP_FRAMES = 24
 def flip(t):
-    return flip_pose(idle(0), t * (FLIP_FRAMES - 1))
+    f = t * (FLIP_FRAMES - 1)
+    p = flip_pose(idle(0), f)
+    crouch, lift, spin, wobble, land, hop = turn_glass(f)
+    for s_, sg in (('L', 1), ('R', -1)):
+        p[f'UpperArm.{s_}'] = ((0, sg * (22 - 14 * hop + 8 * crouch), 0), (0, 0, 0))   # arms flick out a little
+        p[f'LowerArm.{s_}'] = ((-12 - 8 * hop, 0, 0), (0, 0, 0))
+        p[f'Thigh.{s_}'] = ((-14 * hop - 8 * crouch - 5 * land, 0, 0), (0, 0, 0))
+        p[f'Shin.{s_}'] = ((26 * hop + 16 * crouch + 10 * land, 0, 0), (0, 0, 0))
+        p[f'Foot.{s_}'] = ((-10 * hop - 8 * crouch - 5 * land, 0, 0), (0, 0, 0))
+    return p
 
 # ---------- select screen ----------
 # Ticking clock: the right mitt rests on the hip; the LEFT arm (on the viewer's right, so its sweep goes outward and
@@ -365,29 +385,23 @@ def menu_idle(t):
     }
     return p
 
-SELECT_FRAMES = 20
+SELECT_FRAMES = 24
 def select(t):
-    """Picked in character select (0.5.4): a small crouch and hop from the clock pose, and the clock arm ticks one hour
-    forward on the take-off and back to 12 on the landing. The glass stays seated (no flip until the flip is redone)."""
+    """Picked in character select (0.5.5): from the clock pose, a small crouch and hop while the glass twirls (the same
+    twirl as the gameplay Flip); the clock arm ticks one hour forward on take-off and back to 12 after the landing."""
     f = t * (SELECT_FRAMES - 1)
-    p = dict(menu_idle(0))
-    crouch = S(math.pi * f / 4) if 0 <= f < 4 else 0
-    hop = S(math.pi * (f - 4) / 7) if 4 <= f <= 11 else 0
-    land = (S(math.pi * (f - 11) / 3) if 11 <= f < 14 else 0) - (0.3 * S(math.pi * (f - 14) / 2) if 14 <= f < 16 else 0)
-    p['Pelvis'] = (p['Pelvis'][0], (0, 0, -0.05 * crouch + 0.09 * hop - 0.03 * land))
-    p['Spine'] = ((4 * crouch - 3 * hop + 3 * land, p['Spine'][0][1], 0), (0, 0, 0))
-    p['Head'] = ((2 * land - 2 * crouch, 0, 0), (0, 0, -0.012 * land))     # the glass settles into the collar on landing
+    p = flip_pose(menu_idle(0), f)
+    crouch, lift, spin, wobble, land, hop = turn_glass(f)
     for s_ in ('L', 'R'):
-        p[f'Thigh.{s_}'] = ((-18 * hop - 10 * crouch - 6 * land, p.get(f'Thigh.{s_}', ((0, 0, 0),))[0][1], 0), (0, 0, 0))
-        p[f'Shin.{s_}'] = ((30 * hop + 20 * crouch + 12 * land, 0, 0), (0, 0, 0))
+        p[f'Thigh.{s_}'] = ((-16 * hop - 10 * crouch - 6 * land, menu_idle(0).get(f'Thigh.{s_}', ((0, 0, 0),))[0][1], 0), (0, 0, 0))
+        p[f'Shin.{s_}'] = ((28 * hop + 18 * crouch + 12 * land, 0, 0), (0, 0, 0))
         p[f'Foot.{s_}'] = ((-12 * hop - 10 * crouch - 6 * land, 0, 0), (0, 0, 0))
-    # one tick: 2-frame snap to 1 o'clock with overshoot as he takes off, settle, then snap back to 12 as he lands
     def tick(u):
         if u < 0: return 0.0
-        if u < 1: return 0.55 * u / 1
+        if u < 1: return 0.55
         if u < 2: return 1.2
         return 1 + 0.2 * math.exp(-(u - 2) * 0.9) * C((u - 2) * 1.9)
-    hour = tick(f - 4) - tick(f - 13)
+    hour = tick(f - 4) - tick(f - 18)
     a = 10 + 28 * hour
     p['UpperArm.L'] = ((0, a - ARM_REST_ANGLE, 0), shoulder_out(a))
     return p
