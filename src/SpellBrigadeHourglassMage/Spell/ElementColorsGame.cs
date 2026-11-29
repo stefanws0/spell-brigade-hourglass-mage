@@ -24,7 +24,12 @@ internal static class ElementColorsGame
         ElementColors look;
         bool final = true;
         if (v == ElementLook.None || ElementLook.Split(v) != null)
-            look = ElementLook.For(v);
+        {
+            // the game's own Orb variant for this element first (its Glow and muzzle-flash colours), the table if not
+            var orb = FromOrb(element, ElementLook.For(v).Name);
+            final = orb != null || Time.realtimeSinceStartup > 120f; // the prefabs load with the run: keep trying a while
+            look = orb ?? ElementLook.For(v);
+        }
         else
         {
             var theme = Theme(element, out bool found);
@@ -43,6 +48,47 @@ internal static class ElementColorsGame
     }
 
     public static Color ToColor(Rgb c, float a = 1f) => new(c.R, c.G, c.B, a);
+
+    /// <summary>
+    /// Reads the vanilla Orb variant of <paramref name="element"/> (SpellConfiguration.PrefabContainer.GetPrefab): the
+    /// colour of its "Glow" renderer and of its muzzle-flash particles. Null when the prefab isn't reachable.
+    /// </summary>
+    private static ElementColors? FromOrb(ElementType element, string name)
+    {
+        try
+        {
+            var box = CharacterInfoDisplay.GetSpellData(SpellType.Orb)?.Configuration?.PrefabContainer;
+            var prefab = box != null ? box.GetPrefab(element) : null;
+            if (prefab == null) return null;
+            Rgb? glow = null, muzzle = null;
+            string glowMat = "", muzzleMat = "";
+            foreach (var r in prefab.GetComponentsInChildren<Renderer>(true))
+            {
+                var m = r != null ? r.sharedMaterial : null;
+                if (m == null) continue;
+                var c = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.HasProperty("_Color") ? m.GetColor("_Color") : Color.white;
+                if (glow == null && r.gameObject.name == "Glow")
+                {
+                    glow = new Rgb(c.r, c.g, c.b);
+                    glowMat = m.name;
+                }
+                else if (muzzle == null && m.name.IndexOf("muzzle", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    muzzle = new Rgb(c.r, c.g, c.b);
+                    muzzleMat = m.name;
+                }
+            }
+
+            if (glow == null || !ElementLook.Usable(glow.Value)) return null;
+            ModLog.Info($"Borrowed Time: {element} colours from the game's '{prefab.name}': glow '{glowMat}' {glow}, muzzle '{muzzleMat}' {muzzle}.");
+            return ElementLook.FromOrb(name, glow.Value, muzzle);
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("bt-orbcol", $"Borrowed Time: couldn't read the Orb's element prefabs ({ex.Message}); using the table.");
+            return null;
+        }
+    }
 
     private static Rgb? Theme(ElementType element, out bool found)
     {

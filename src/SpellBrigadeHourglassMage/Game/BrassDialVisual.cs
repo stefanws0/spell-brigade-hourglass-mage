@@ -135,10 +135,11 @@ internal sealed class BrassDialVisual : IGrainVisual
         Solid("Hub", Solids.Disc(0.035f, Thick * 1.2f, 16), paint, 0f, 0.035f, _handPivot);
 
         // impact shockwave (ground) and the white-gold flash on the hourglass (camera-facing)
-        var ring = GameVfx.Texture("ps_circle_soft_outline") ?? GameVfx.Texture("ps_circle_soft");
+        // never a null texture on a quad: that draws the whole quad (the square at the start in 0.7.21)
+        var ring = (Texture)(GameVfx.Texture("ps_circle_soft_outline") ?? GameVfx.Texture("ps_circle_soft")) ?? RingTex();
         _shock = ParticleMat("BrassShock", ring, multiply: false, 3006);
         _shockT = FlatQuad("Shock", _shock, 2f, 0.03f);
-        _flash = ParticleMat("BrassFlash", GameVfx.Texture("ps_circle_soft"), multiply: false, 3010);
+        _flash = ParticleMat("BrassFlash", (Texture)GameVfx.Texture("ps_circle_soft") ?? SoftDisc(), multiply: false, 3010);
         var fq = Fx.Primitive(PrimitiveType.Quad, "Flash", _root.transform, _flash);
         _flashT = fq.transform;
 
@@ -370,7 +371,7 @@ internal sealed class BrassDialVisual : IGrainVisual
             return;
         }
 
-        _endFlashMat ??= ParticleMat("BrassEndFlash", GameVfx.Texture("ps_circle_soft"), multiply: false, 3010);
+        _endFlashMat ??= ParticleMat("BrassEndFlash", (Texture)GameVfx.Texture("ps_circle_soft") ?? SoftDisc(), multiply: false, 3010);
         while (FlashPool.Count < EndFlashes.Count)
         {
             var go = Fx.Primitive(PrimitiveType.Quad, "HourglassMage_EndFlash", null!, _endFlashMat);
@@ -673,6 +674,32 @@ internal sealed class BrassDialVisual : IGrainVisual
         tex.SetPixels32(px);
         tex.Apply(false);
         return _noisyDisc = tex;
+    }
+
+    private static Texture2D? _ringTex;
+
+    /// <summary>A soft white ring (radius 0.8-1 of the texture) with alpha, for the shockwave when the game's isn't loaded.</summary>
+    private static Texture2D RingTex()
+    {
+        if (_ringTex != null) return _ringTex;
+        const int n = 128;
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "HourglassMage_Ring" };
+        tex.hideFlags = HideFlags.HideAndDontSave;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        var px = new Il2CppStructArray<Color32>(n * n);
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+            float d = Mathf.Sqrt(dx * dx + dy * dy);
+            float a = Mathf.Clamp01(1f - Mathf.Abs(d - 0.9f) / 0.1f);
+            byte b = (byte)(a * 255f);
+            px[y * n + x] = new Color32(b, b, b, b); // black + alpha 0 outside: nothing under additive or alpha blending
+        }
+
+        tex.SetPixels32(px);
+        tex.Apply(false);
+        return _ringTex = tex;
     }
 
     private static Texture2D? _softDisc;

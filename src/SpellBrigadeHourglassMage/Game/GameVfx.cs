@@ -67,7 +67,13 @@ internal static class GameVfx
     private static float _nextTry;
     private static Material? _fallbackTemplate;
 
-    public static Texture2D? Texture(string name) => Textures.TryGetValue(name, out var t) ? t : null;
+    /// <summary>A game texture by name; searches first (0.7.21: the first bubble asked before any search had run,
+    /// got null, and drew its shockwave and flash as plain white quads: the square at Last Grain's start).</summary>
+    public static Texture2D? Texture(string name)
+    {
+        Search();
+        return Textures.TryGetValue(name, out var t) ? t : null;
+    }
 
     /// <summary>
     /// A copy of the game's glow material showing <paramref name="mask"/> (white on transparent) tinted with an HDR

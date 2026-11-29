@@ -304,7 +304,7 @@ internal static class ProjectileLook
         var c = ElementColorsGame.For(element);
         var b = c.Base;
         Field.Set(look.FieldMat, (b.R, b.G, b.B), 1.1f, 1f);
-        Field.SetSwirl(look.SwirlMat, c.Swirl1, c.Swirl2, 1f, 0.9f);
+        Field.SetSwirl(look.SwirlMat, c.Swirl1.Normalized(), c.Swirl2.Normalized(0.7f), 1f, 0.5f);
         // a small centre highlight only, in the element's own colour (0.7.20 review: Default's hole read cream)
         var h = c.Base.Lerp(new Rgb(1f, 1f, 1f), 0.35f);
         SpellMaterials.SetColor(look.HotMat, new Color(h.R * 0.2f, h.G * 0.2f, h.B * 0.2f, 0.2f));

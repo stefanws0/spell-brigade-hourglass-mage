@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.23
+
+- Fix (Stefan on 0.7.21: "Last Grain shows a square at its start"): the first bubble asked for the game's circle
+  textures before the mod had looked them up, got none, and drew its shockwave and flash as plain white quads. The
+  lookup now happens first, and a missing texture falls back to a drawn soft ring/disc, never to a bare quad.
+- Borrowed Time's element colours come straight from the game: each element's vanilla Orb variant (its Glow and
+  muzzle-flash colours). Earth and Air keep the Elements mod's colours. The watch face no longer clips (two clipped
+  channels made Acid read yellow and Dark pink): its colour stays at or below 1, the extra brightness goes to the
+  centre glow, and the swirl over it is gentler.
+- Less work per frame: the red upgrades' stacks are read from the game at most twice a second.
+
 ## 0.7.22
 
 - The cog's Sawblade trail reads stronger: its head 1.1x the cog, tapering to nothing, 0.4 s long, with 12 sparks a

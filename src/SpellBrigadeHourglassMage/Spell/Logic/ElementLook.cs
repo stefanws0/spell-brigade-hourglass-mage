@@ -26,7 +26,7 @@ public readonly record struct Rgb(float R, float G, float B)
 public sealed record ElementColors(string Name, Rgb Core1, Rgb Core2, Rgb Swirl1, Rgb Swirl2, Rgb Spark, Rgb Halo, Rgb Trail)
 {
     /// <summary>The plain colour of the field (the core's bright end, brightest channel 1); Default is the mod's gold.</summary>
-    public Rgb Base => IsGold ? new Rgb(1f, 0.82f, 0.30f) : Core1.Normalized();
+    public Rgb Base => Core1.Normalized();
 
     /// <summary>The field's hot centre: the base most of the way to white (vanilla cores are near-white in the middle).</summary>
     public Rgb Hot => Base.Lerp(new Rgb(1f, 1f, 1f), 0.7f);
@@ -50,7 +50,7 @@ public static class ElementLook
     public static readonly Rgb AirFallback = new(0.62f, 0.75f, 0.54f);
 
     public static readonly ElementColors Gold = new("Default",
-        new Rgb(2f, 1.1f, 0f), new Rgb(1f, 0.81f, 0f), new Rgb(2.4f, 1.7f, 0.3f), new Rgb(1f, 0.8f, 0.3f),
+        new Rgb(2f, 1.64f, 0.6f), new Rgb(1f, 0.81f, 0f), new Rgb(2.4f, 1.7f, 0.3f), new Rgb(1f, 0.8f, 0.3f),
         new Rgb(1f, 0.86f, 0.4f), new Rgb(1f, 0.82f, 0.3f), new Rgb(0.88f, 0.70f, 0.42f));
 
     private static readonly Dictionary<int, ElementColors> Singles = new()
@@ -108,6 +108,16 @@ public static class ElementLook
         if (kind != null && kind.StartsWith("Earth", StringComparison.OrdinalIgnoreCase)) return FromBase(kind, EarthFallback);
         if (kind != null && kind.StartsWith("Air", StringComparison.OrdinalIgnoreCase)) return FromBase(kind, AirFallback);
         return Gold;
+    }
+
+    /// <summary>
+    /// A look taken from a vanilla Orb variant (0.7.23, Stefan: "take every element's colours from the game"): its
+    /// "Glow" renderer's colour is the field, swirl, halo and trail hue; its muzzle flash colour the sparks.
+    /// </summary>
+    public static ElementColors FromOrb(string name, Rgb glow, Rgb? muzzle)
+    {
+        var n = glow.Normalized();
+        return new ElementColors(name, n.Scale(2f), n.Scale(0.9f), n.Scale(2.5f), n.Scale(1.5f), (muzzle ?? glow).Normalized(1.5f), n, n.Scale(1.5f));
     }
 
     /// <summary>A whole look from one plain colour, scaled the way the vanilla cores are (bright end about 2.4).</summary>

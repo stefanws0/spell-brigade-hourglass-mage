@@ -39,7 +39,20 @@ internal static class RedVariants
     public static string DescKey(int v) => $"HourglassMage_BT_Variant{v}_Description";
 
     /// <summary>Stacks of <paramref name="variant"/> for <paramref name="owner"/>: picked in the game + test grants.</summary>
+    private static readonly Dictionary<(ulong, int), (int N, float At)> StackCache = new();
+
     public static int Stacks(ulong owner, int variant)
+    {
+        // read the game's list at most twice a second per owner and variant (GetSpellVariants allocates a list; Insurance
+        // asks for every bolt every frame)
+        float t = Time.unscaledTime;
+        if (StackCache.TryGetValue((owner, variant), out var hit) && t - hit.At < 0.5f) return hit.N;
+        int n = StacksNow(owner, variant);
+        StackCache[(owner, variant)] = (n, t);
+        return n;
+    }
+
+    private static int StacksNow(ulong owner, int variant)
     {
         Grants.TryGetValue((owner, variant), out int g);
         int game = 0;
@@ -107,7 +120,8 @@ internal static class RedVariants
             {
                 Grants.Remove((me, o));
                 Baseline[(me, o)] = 0;
-                Baseline[(me, o)] = Stacks(me, o); // what the game has now no longer counts
+                StackCache.Clear();
+                Baseline[(me, o)] = StacksNow(me, o); // what the game has now no longer counts
             }
 
             Say("Borrowed Time test: all red upgrades cleared (Golden Volley can't be removed from the game's stats).");
@@ -140,6 +154,7 @@ internal static class RedVariants
         }
 
         Grants[(me, v)] = g + 1;
+        StackCache.Clear();
         Say($"Borrowed Time test: {RedVariantMath.Name(v)} on (stacks {Stacks(me, v)}).");
     }
 

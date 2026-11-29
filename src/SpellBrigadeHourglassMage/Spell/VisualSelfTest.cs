@@ -124,6 +124,7 @@ internal static class VisualSelfTest
                 break;
             case 8:
                 ClockSystem.DebugPinNearest(Time.time, schedule: false);
+                ShowVanillaGlow(Elements[_el]); // the vanilla Orb's own glow for this element, next to Horatio
                 DebugFill = 0.1f;
                 Next(real, 0.35f);
                 break;
@@ -135,6 +136,7 @@ internal static class VisualSelfTest
                 Next(real, 1.5f); // let the clocks burst
                 break;
             case 12:
+                if (_ref != null) UnityEngine.Object.Destroy(_ref);
                 _el++;
                 _step = _el < Elements.Length ? 6 : 13;
                 break;
@@ -297,6 +299,42 @@ internal static class VisualSelfTest
     }
 
     private static float _flightDeadline;
+    private static GameObject? _ref;
+
+    /// <summary>
+    /// A copy of the vanilla Orb variant's "Glow" (and core) renderers for the element, 1.5 m beside Horatio at watch
+    /// height, so a capture has our colours and the game's side by side.
+    /// </summary>
+    private static void ShowVanillaGlow(int element)
+    {
+        try
+        {
+            if (_ref != null) UnityEngine.Object.Destroy(_ref);
+            var me = Horatios.LocalHoratio != null ? Horatios.LocalHoratio.currentGameplayPlayer : null;
+            var box = CharacterInfoDisplay.GetSpellData(SpellType.Orb)?.Configuration?.PrefabContainer;
+            var prefab = box != null ? box.GetPrefab((ElementType)element) : null;
+            if (me == null || prefab == null) return;
+            _ref = new GameObject("HourglassMage_SelfTestVanillaOrb");
+            _ref.transform.position = me.transform.position + me.transform.right * 1.5f + Vector3.up * 1.5f;
+            foreach (var r in prefab.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (r == null || r.gameObject.name != "Glow") continue;
+                var mf = r.GetComponent<MeshFilter>();
+                if (mf == null) continue;
+                var go = new GameObject("Glow");
+                go.transform.SetParent(_ref.transform, false);
+                go.transform.localScale = Vector3.one * 1.2f;
+                go.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                go.AddComponent<MeshRenderer>().sharedMaterial = r.sharedMaterial;
+            }
+
+            ModLog.Info($"Visual self-test: vanilla Orb glow for {Names[_el]} shown beside Horatio ('{prefab.name}').");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Visual self-test: vanilla Orb glow failed: {ex.Message}");
+        }
+    }
     private static string _pinned = "";
     private static int _chainBefore;
     private static float _frozenAt;

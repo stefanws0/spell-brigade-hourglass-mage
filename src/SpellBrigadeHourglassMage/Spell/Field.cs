@@ -70,7 +70,9 @@ internal static class Field
         {
             // Dice-style face: emission about 1.3x at normal brightness. 0.7.19 used the pips' 3.5x over the WHOLE face and
             // the in-game captures clipped: Dark (0.44, 0, 1) became pure magenta ("pink watches"), Ice and Fire white.
-            float k = 1.3f * bright * fade;
+            // keep every channel at or below ~1: two clipped channels change the hue (Acid's (0.78, 1, 0.07) at 1.8x
+            // read plain yellow in the 0.7.21 captures). Brightness above 1 goes to the hot centre glow instead.
+            float k = 0.95f * fade * (0.85f + 0.15f * Mathf.Min(bright, 2f));
             // no blue cut (0.7.20 self-test: the old x0.3 on blue turned Dark (0.44, 0, 1) magenta and Ice/Lightning green)
             m.SetColor("_Emission_Color", new Color(c.R * k, c.G * k, c.B * k, 0f));
             return;

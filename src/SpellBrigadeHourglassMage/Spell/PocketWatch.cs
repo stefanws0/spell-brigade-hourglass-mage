@@ -181,7 +181,7 @@ internal sealed class PocketWatch
             _color = (c.R, c.G, c.B);
             bright = b + WatchMath.HitFlash(now - _hitAt);
             Field.Set(_field, _color, bright, k);
-            Field.SetSwirl(_overlay, _look.Swirl1, _look.Swirl2, bright, k * 0.9f);
+            Field.SetSwirl(_overlay, _look.Swirl1.Normalized(), _look.Swirl2.Normalized(0.7f), 1f, k * 0.5f); // no additive blow-out
             var hc = _look.Hot.Lerp(new Rgb(1f, 1f, 1f), white);
             float ha = k * (0.2f + 0.15f * Mathf.Clamp01(fill) + 0.8f * white) * (0.35f + 0.65f * left);
             SpellMaterials.SetColor(_hot, new Color(hc.R * ha, hc.G * ha, hc.B * ha, ha));

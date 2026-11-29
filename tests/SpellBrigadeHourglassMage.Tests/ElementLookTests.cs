@@ -79,4 +79,14 @@ public class ElementLookTests
         Assert.Equal(0.4f, WatchMath.SmearFade(2000f), 3);
         Assert.Equal(0.05f, WatchMath.SmearFade(0f), 3);
     }
+
+    [Fact]
+    public void OrbColoursKeepTheirHue()
+    {
+        // the vanilla Orb's Dark and Acid glows (orb_dark_glow, orb_acid_glow)
+        var dark = ElementLook.FromOrb("Dark", new Rgb(0.6f, 0.37f, 0.98f), new Rgb(0.24f, 0.16f, 0.34f));
+        Assert.True(dark.Base.B > dark.Base.R && dark.Base.R > dark.Base.G); // violet, not magenta (R > B)
+        var acid = ElementLook.FromOrb("Acid", new Rgb(0.46f, 0.59f, 0.04f), null);
+        Assert.True(acid.Base.G > acid.Base.R && acid.Base.B < 0.1f); // green leads
+    }
 }
