@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.8
+
+- Borrowed Time now looks like the game's other attacks (Stefan: the cog and clock were too glowy). Every vanilla
+  projectile has a solid, painted core with glow only as extras, so:
+  - The cogwheel bolt is painted with the Sawblade's own material (SawBlade_mesh_Default: opaque, lit, painted gold),
+    cloned at runtime, with the texture's gold bar laid over the gear (Shapes.GearUv). No glow body or halo; the game's
+    trail stays. A plain gold stands in until the material is loaded.
+  - The clock above clocked enemies: the time is the game's radial progress ring (Bell's ProgressCircle texture, in
+    cream), full at the pin and empty at the burst; inside it a solid cream face with a dark edge, 12 ticks, a dark hand
+    turning to 12, and the bank as a solid pie (gold, orange above 60 %, red when the burst will kill). No glow.
+- Nothing of the game is shipped: materials and textures are found in memory and cloned.
+
 ## 0.7.7
 
 - No more see-through gap under the glass's base ring in the character-select twirl: a closed neck plug in the scarf's
