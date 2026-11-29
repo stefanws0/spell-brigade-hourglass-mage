@@ -16,7 +16,7 @@ using UnityEngine.Localization.Tables;
 ///    Time's name, description and icon (a postfix on <c>CharacterInfoDisplay.Display</c>);
 ///  * in a run, while you play Horatio: the host spell's name and description in the string table read "Borrowed
 ///    Time" (HUD, store upgrade cards), and go back to the game's text when you don't.
-/// The spell's in-run icon is still the host spell's (placeholder for step 1).
+/// The spell's in-run icons (HUD, store) are swapped per player by <see cref="SpellIconHook"/>.
 /// </summary>
 internal static class SpellUi
 {

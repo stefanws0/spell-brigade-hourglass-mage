@@ -20,6 +20,7 @@ internal static class BorrowedTime
 
         DamageHook.Install(harmony);
         SpellUi.Install(harmony);
+        SpellIconHook.Install(harmony);
         ProjectileLook.Install(harmony);
         ModLog.Info($"Borrowed Time ready: built on {Horatios.Host}; clocks {(DamageHook.Installed ? "on" : "OFF (damage hook refused)")}.");
     }
@@ -41,6 +42,7 @@ public class BorrowedTimeRunner : MonoBehaviour
         var now = Time.time;
         Run("bt-horatios", Horatios.Tick, real);
         Run("bt-ui", () => SpellUi.Tick(real), real);
+        Run("bt-icons", SpellIconHook.EndFrame, real);
         Run("bt-clocks", () => ClockSystem.Tick(now), real);
         Run("bt-dying", () => PocketWatch.TickDying(now), real);
         Run("bt-impact", () => ImpactFx.Tick(now), real);

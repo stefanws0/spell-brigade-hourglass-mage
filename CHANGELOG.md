@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.16
+
+- Borrowed Time's own icons in a run too: the HUD spell slot, the store and upgrade cards and the stat panels show
+  them, one per element (combinations show their first element's), while you play Horatio. Done by answering the icon
+  lookup (SpellIconContainer.GetIcon) for the Orb's icons, never by changing the Orb itself, so other characters'
+  Orb keeps its icon; in a co-op partner's spell overview their real Orb keeps its icon too.
+
 ## 0.7.15
 
 - Rebases Last Grain brass (0.7.12) and the Borrowed Time pocket watch (0.7.13) onto 0.7.14, so one build has the
