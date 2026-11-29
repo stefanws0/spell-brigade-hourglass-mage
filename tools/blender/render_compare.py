@@ -13,14 +13,15 @@ if EUG:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=EUG)
     rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
-    act = next(a for a in bpy.data.actions if a.name.split('|')[-1].lower().startswith('move'))
+    want = __import__('os').environ.get('CLIP', 'Move')
+    act = next(a for a in bpy.data.actions if a.name.split('|')[-1].lower().startswith(want.lower()))
     root = rig
     while root.parent: root = root.parent
 else:
     rig = bpy.data.objects['HourglassRig']
     for o in list(bpy.data.objects):
         if o.type == 'MESH' and o.name != 'HourglassMage': bpy.data.objects.remove(o)
-    act = bpy.data.actions['Run']
+    act = bpy.data.actions[__import__('os').environ.get('CLIP', 'Run')]
     root = rig
 sc = bpy.context.scene
 rig.animation_data_create(); rig.animation_data.action = act
@@ -47,8 +48,9 @@ for view, el in VIEWS.items():
     cam.location = c + Vector((0, -math.cos(el_r) * d, math.sin(el_r) * d))
     cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler()
     vd = os.path.join(OUT, view); os.makedirs(vd, exist_ok=True)
-    for i in range(16):
-        fr = f0 + i * n_src / 16
+    N = int(__import__('os').environ.get('SAMPLES', '16'))
+    for i in range(N):
+        fr = f0 + i * n_src / N
         sc.frame_set(int(fr), subframe=fr - int(fr))
         sc.render.filepath = os.path.join(vd, f'{i:03d}.png'); bpy.ops.render.render(write_still=True)
 print('COMPARE', 'Eugenie' if EUG else 'Horatio', act.name, n_src)

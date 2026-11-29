@@ -117,7 +117,10 @@ for i, w in enumerate(W):
     if 'Head' in w:
         # The hourglass and collar came in with ~35 % of every vertex on the root (now Pelvis): any turn of the glass
         # sheared it and left the bottom cap behind. Rigid: glass 100 % Head, collar 100 % Neck.
-        n = {'Neck' if P[i, 2] < COLLAR_TOP else 'Head': 1.0}
+        # 0.6.2: the gold rings below the old cut are the hourglass's own base plate, not a collar: with them on the
+        # Neck the twirl lifted the glass off its base ("the base is missing during the spin"). The whole hourglass
+        # is one rigid piece on the glass bone; the Neck bone carries no vertices any more.
+        n = {'Head': 1.0}
     wp = n.get('Pelvis', 0)
     if wp > 0 and P[i, 2] < BELT:
         f = 0.9 * smooth((BELT - P[i, 2]) / max(0.05, BELT - HEM)) * wp
@@ -157,6 +160,81 @@ for _v in _bm.verts:
             if NW[i] != {'Head': 1.0}: _moved += 1; NW[i] = {'Head': 1.0}
 _bm.free()
 print('GLASS PARTS: moved', _moved, 'vertices of glass parts onto Head')
+# Arm weights that strayed (0.6.2): the right arm carried 220 vertices of the back cape and the robe (up to 35 cm from
+# the arm), so moving the arm dragged the cloth around ("clothing warps"). An arm group only keeps vertices within
+# 16 cm of its own arm (shoulder -> elbow -> wrist -> mitt); the rest goes back to the torso.
+def _seg(p, a, b):
+    ab = b - a; t = max(0.0, min(1.0, float(np.dot(p - a, ab) / np.dot(ab, ab)))); return float(np.linalg.norm(p - (a + t * ab)))
+_stray = 0
+for _s in ('L', 'R'):
+    _hc = P[dom == f'Hand.{_s}'].mean(0); _wr = np.array(ob[f'Hand.{_s}'][0])
+    _ch = [np.array(ob[f'ArmUpper.{_s}'][0]), np.array(ob[f'ArmLower.{_s}'][0]), _wr, _hc + (_hc - _wr)]   # through the whole mitt
+    for i, n in enumerate(NW):
+        arm = [g for g in n if g in (f'UpperArm.{_s}', f'LowerArm.{_s}')]   # the mitts are measured and fine
+        if not arm: continue
+        d = min(_seg(P[i], _ch[k], _ch[k + 1]) for k in range(3))
+        if d > 0.16:
+            for g in arm: n.pop(g)
+            if not n: n['Chest' if P[i, 2] > 0.95 else 'Spine' if P[i, 2] > 0.75 else 'Pelvis'] = 1.0
+            _stray += 1
+print('ARM STRAYS: removed arm weights from', _stray, 'vertices')
+# Same for the legs: the coat's back panel was partly on the thighs (up to 40 cm from them), so every stride tore the
+# coat. Leg groups keep only vertices within 16 cm of their own leg; the coat goes to the pelvis and the flaps.
+_lstray = 0
+for _s in ('L', 'R'):
+    _ch = [np.array(ob[f'LegUpper.{_s}'][0]), np.array(ob[f'LegLower.{_s}'][0]), np.array(ob[f'Foot.{_s}'][0]), np.array(ob[f'Toes.{_s}'][1])]
+    for i, n in enumerate(NW):
+        leg = [g for g in n if g in (f'Thigh.{_s}', f'Shin.{_s}')]
+        if not leg: continue
+        if min(_seg(P[i], _ch[k], _ch[k + 1]) for k in range(3)) > 0.16:
+            for g in leg: n.pop(g)
+            if not n: n['FlapBack' if P[i, 1] > float(pel.y) + 0.05 else 'FlapFront' if P[i, 1] < float(pel.y) - 0.05 else 'Pelvis'] = 1.0
+            _lstray += 1
+print('LEG STRAYS: removed leg weights from', _lstray, 'vertices')
+# Shoulder falloff: vertices on the body side of the shoulder joint followed the upper arm 85-90 %, so raising or
+# swinging an arm pushed them into the chest and collar. The upper arm's share now fades in along the arm: nothing
+# medial to the joint, all of it 8 cm down the arm; the rest stays on the chest.
+_fall = 0
+for _s in ('L', 'R'):
+    _S0 = np.array(ob[f'ArmUpper.{_s}'][0]); _u0 = np.array(ob[f'ArmUpper.{_s}'][1]) - _S0; _u0 /= np.linalg.norm(_u0)
+    for i, n in enumerate(NW):
+        w = n.get(f'UpperArm.{_s}', 0.0)
+        if w <= 0: continue
+        k = smooth((float(np.dot(P[i] - _S0, _u0)) + 0.02) / 0.10)
+        if k < 1:
+            n[f'UpperArm.{_s}'] = w * k
+            n['Chest'] = n.get('Chest', 0.0) + w * (1 - k)
+            if n[f'UpperArm.{_s}'] < 1e-3: n.pop(f'UpperArm.{_s}')
+            _fall += 1
+print('SHOULDER FALLOFF: blended', _fall, 'vertices onto the chest')
+# The model is ~1700 loose parts welded only by position, and the cloth weights jump between neighbouring parts, so
+# the seams open and the cloth creases when the body bends. Smooth the cloth weights over space (Gaussian, 2.5 cm),
+# so coincident and neighbouring vertices of different parts move together. The glass, mitts, legs and feet keep theirs.
+from mathutils import kdtree as _kdt
+_SMOOTH = {'Pelvis', 'Spine', 'Chest', 'Neck', 'FlapFront', 'FlapBack', 'UpperArm.L', 'LowerArm.L', 'UpperArm.R', 'LowerArm.R'}
+_ok = [all(g in _SMOOTH for g in n) and len(n) > 0 for n in NW]
+def _region(i, n):
+    d = max(n, key=n.get) if n else ''
+    if not d.startswith(('UpperArm', 'LowerArm')): return 'T'
+    return 'T' if P[i, 2] > 0.84 else d[-1]   # armpit and shoulder blend into the torso; the cuffs never do
+_reg = [_region(i, n) for i, n in enumerate(NW)]   # the cuffs touch the robe at rest: never average those
+_kd = _kdt.KDTree(len(P))
+for i in range(len(P)): _kd.insert(P[i], i)
+_kd.balance()
+_sig = 0.025
+_sig_pit = 0.05   # wider round the armpits, to spread the stretch of a raised arm over more of the cloth
+_new = []
+for i, n in enumerate(NW):
+    if not _ok[i]: _new.append(n); continue
+    acc = {}; tot = 0.0
+    sg = _sig_pit if (P[i, 2] > 0.84 and P[i, 2] < 1.12 and abs(P[i, 0]) > 0.2) else (0.045 if _reg[i] == 'T' else _sig)
+    for co_, j, d in _kd.find_range(P[i], 3 * sg):
+        if not _ok[j] or _reg[j] != _reg[i]: continue
+        w = math.exp(-d * d / (2 * sg * sg)); tot += w
+        for g, x in NW[j].items(): acc[g] = acc.get(g, 0.0) + w * x
+    _new.append({g: x / tot for g, x in acc.items() if x / tot > 0.01} if tot > 0 else n)
+NW = _new
+print('CLOTH SMOOTH: smoothed', sum(_ok), 'vertices')
 # Shoulder seam (checked, left as is): 5 edges where a sleeve top meets the collar flange stretch 1.4-2x at rest pose
 # and up to 4x in the run. Blending the seam across Neck/UpperArm/Chest only took the worst from 4.1x to 3.6x and made
 # the collar follow a raised arm, so the weights stay hard there.
@@ -199,6 +277,68 @@ def key(action_name, frames, pose_fn, loop):
     return act
 S = math.sin; C = math.cos; TAU = 2 * math.pi
 
+# ---------- arms (0.6.2) ----------
+# Every arm pose goes through one of two solvers so the joints behave like joints: the upper arm only swings (its
+# twist is chosen, never accidental), the elbow is a one-way hinge bending 0..140 degrees forward, the mitt follows
+# the forearm. arm_fk takes the game's own vocabulary (swing forward, abduction out to the side, elbow flex),
+# arm_ik puts the wrist on a target with the elbow pointing along a pole (hands on hips).
+ELBOW_MAX = 140.0
+FWD_DIR = Vector((0, -1, 0))
+def _arm_rest(side):
+    b = rig.data.bones
+    up, lo, ha = b[f'UpperArm.{side}'], b[f'LowerArm.{side}'], b[f'Hand.{side}']
+    u0 = (up.tail_local - up.head_local).normalized()
+    l0 = (lo.tail_local - lo.head_local).normalized()
+    h0 = (ha.tail_local - ha.head_local).normalized()
+    return up, lo, ha, u0, l0, h0
+def _to_local(name, R):
+    """Armature-space rotation (about the bone's head, from rest) -> the bone's local quaternion."""
+    B = rig.data.bones[name].matrix_local.to_3x3()
+    return (B.inverted() @ R.to_matrix() @ B).to_quaternion()
+def _arm_chain(side, R_up, flex, wrist=0.0, loc=(0, 0, 0)):
+    up, lo, ha, u0, l0, h0 = _arm_rest(side)
+    flex = max(0.0, min(ELBOW_MAX, flex))
+    u = R_up @ u0
+    hinge = (R_up @ u0.cross(FWD_DIR)).normalized()
+    straight = l0.rotation_difference(u0)                 # forearm in line with the upper arm (rest-relative)
+    R_lo_w = Quaternion(hinge, math.radians(flex)) @ R_up @ straight
+    lw = (R_lo_w @ l0).normalized()
+    R_ha_w = Quaternion(lw.cross(hinge).normalized(), math.radians(wrist)) @ R_lo_w @ h0.rotation_difference(l0)
+    return {f'UpperArm.{side}': (_to_local(up.name, R_up), loc),
+            f'LowerArm.{side}': (_to_local(lo.name, R_up.inverted() @ R_lo_w), (0, 0, 0)),
+            f'Hand.{side}': (_to_local(ha.name, R_lo_w.inverted() @ R_ha_w), (0, 0, 0))}
+def arm_dir(side, fwd, abd):
+    """Upper-arm direction from swing forward (deg, + = forward) and abduction (deg out to its own side)."""
+    sx = 1 if side == 'L' else -1
+    a, f = math.radians(abd), math.radians(fwd)
+    return Vector((sx * math.sin(a), -math.sin(f) * math.cos(a), -math.cos(f) * math.cos(a))).normalized()
+def arm_fk(side, fwd, abd, flex, wrist=0.0, twist=0.0, loc=(0, 0, 0), direction=None):
+    up, lo, ha, u0, l0, h0 = _arm_rest(side)
+    u = direction if direction is not None else arm_dir(side, fwd, abd)
+    R_up = Quaternion(u, math.radians(twist)) @ u0.rotation_difference(u)
+    return _arm_chain(side, R_up, flex, wrist, loc)
+def arm_ik(side, wrist_target, pole, wrist=0.0):
+    """Two-bone IK in armature space (chest at rest): wrist on wrist_target, elbow bent towards pole."""
+    up, lo, ha, u0, l0, h0 = _arm_rest(side)
+    S0 = up.head_local
+    L1, L2 = (up.tail_local - up.head_local).length, (lo.tail_local - lo.head_local).length
+    T = Vector(wrist_target) - S0
+    d = min(T.length, L1 + L2 - 1e-4)
+    Tn = T.normalized()
+    cos_a = (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)
+    a = math.acos(max(-1, min(1, cos_a)))
+    pn = (Vector(pole) - Tn * Vector(pole).dot(Tn)).normalized()
+    u = (Tn * math.cos(a) + pn * math.sin(a)).normalized()
+    E = S0 + u * L1
+    l = (Vector(wrist_target) - E).normalized()
+    swing = u0.rotation_difference(u)
+    h_have = (swing @ u0.cross(FWD_DIR)).normalized()
+    h_want = u.cross(l).normalized()                       # the hinge that bends u into l positively
+    tw = math.atan2(h_have.cross(h_want).dot(u), h_have.dot(h_want))
+    R_up = Quaternion(u, tw) @ swing
+    flex = math.degrees(math.acos(max(-1, min(1, u.dot(l)))))
+    return _arm_chain(side, R_up, flex, wrist)
+
 def curve(keys, u):
     """Periodic Catmull-Rom spline through (phase, value) keys, phase in [0, 1): eased, no corners, loops cleanly."""
     u %= 1.0
@@ -215,6 +355,7 @@ def curve(keys, u):
 # millimetres up and down). One slow breath: the chest rises and the shoulders lift, the weight settles onto the left
 # leg (hip shifts out, the right knee softens) and back, and the heavy glass follows the body a few frames late.
 IDLE_FRAMES = 90
+IDLE_ARM = {'fwd': 10.0, 'abd': 49.0, 'flex': 62.0}
 def idle(t):
     br = S(TAU * t)                                  # breath: in on the first half
     br_late = S(TAU * (t - 0.06))                    # the glass and arms follow ~5 frames later
@@ -233,10 +374,12 @@ def idle(t):
         'Shin.R': ((5 * max(0.0, shift), 0, 0), (0, 0, 0)),                        # the unloaded knee softens
         'Foot.R': ((-2 * max(0.0, shift), 0, 0), (0, 0, 0)),
     }
+    # arms like the game's idles (Eugenie: out ~60 deg, elbows ~100 deg; the robe-wearers swing 4-10 deg): held away
+    # from the robe with soft elbows, rising a little with the breath; the forearms follow ~5 frames late
     for s_, sg in (('L', 1), ('R', -1)):
-        p[f'UpperArm.{s_}'] = ((2 * S(TAU * t - 0.5), sg * (22 + 2.5 * br_late), 0), (0, 0, 0.005 * br))   # shoulders lift with the breath
-        p[f'LowerArm.{s_}'] = ((-12 - 2 * br_late, 0, 0), (0, 0, 0))
-        p[f'Hand.{s_}'] = ((0, 0, sg * 4 * S(TAU * (t - 0.12))), (0, 0, 0))
+        lean = shift * sg                                  # the arm on the loaded side settles a touch closer
+        p.update(arm_fk(s_, fwd=IDLE_ARM['fwd'] + 3 * br_late, abd=IDLE_ARM['abd'] + 2.5 * br - 1.5 * lean,
+                        flex=IDLE_ARM['flex'] + 6 * S(TAU * (t - 0.12)), wrist=8 + 4 * S(TAU * (t - 0.16)), loc=(0, 0, 0.005 * br)))
     return p
 
 # ---------- gameplay Run: 16 frames (0.533 s), feet down at 12.5 % and 62.5 % like Eugenie's Move (footstep events).
@@ -246,6 +389,7 @@ def idle(t):
 # counter-twists; arms swing against the legs with bent elbows, a frame behind the shoulders, the mitts a frame behind
 # that. The heavy glass lags the bob by 2-3 frames, settles into the collar on landing and sways late with the hips.
 CONTACT = (0.125, 0.625)  # left foot, right foot
+RUN_ARM = {'fwd': 12.0, 'arc': 64.0, 'abd': 47.0, 'flex': 55.0, 'fold': 30.0}
 RUN_FRAMES = 16
 F = 1.0 / RUN_FRAMES                                  # one frame in cycle phase
 # keys in the leg's own phase u (0 = its heel strike, foot forward; 0.5 = the other foot's strike)
@@ -282,12 +426,18 @@ def run(t):
         p[f'Thigh.{s2}'] = ((curve(THIGH, u), 0, 0), (0, 0, 0))
         p[f'Shin.{s2}'] = ((curve(SHIN, u), 0, 0), (0, 0, 0))
         p[f'Foot.{s2}'] = ((curve(FOOT, u), 0, 0), (0, 0, 0))
-        # arm opposite to this side's leg: back when the leg is forward; 1 frame behind the shoulders, hand 1 more
+        # arms against the legs (forward with the opposite leg), the upper arm 1 frame behind the shoulders, the
+        # forearm 2 more (it folds on the forward swing and opens on the way back), the mitt 1 more. Ranges from the
+        # game's runs (upper-arm arc: Knelly 34, the coat wizard 38-49, Eugenie 95 deg; elbows 55-75 deg), held out
+        # wide enough to swing clear of the robe
         ua = u - F
-        swing = C(TAU * ua)
-        p[f'UpperArm.{s2}'] = ((34 * swing, sg * 28, sg * -6 * swing), (0, 0, 0))
-        p[f'LowerArm.{s2}'] = ((-48 - 22 * max(0.0, -C(TAU * (ua - F))), 0, 0), (0, 0, 0))   # elbow folds on the forward swing
-        p[f'Hand.{s2}'] = ((14 * C(TAU * (ua - 2 * F)), 0, sg * 6), (0, 0, 0))
+        # +1 = arm furthest forward, at the moment the OPPOSITE knee is driven furthest forward (u = 0.35 for this
+        # side's leg, its opposite at ~0.85), one frame late: in phase with the opposite leg like Eugenie's Move
+        swing = C(TAU * (ua - 0.35))
+        fold = 0.5 + 0.5 * C(TAU * (ua - 0.35 - 2 * F))   # elbow folds most just after the forward peak
+        p.update(arm_fk(s2, fwd=RUN_ARM['fwd'] + RUN_ARM['arc'] / 2 * swing,
+                        abd=RUN_ARM['abd'] + 8 * max(0.0, swing) + 4 * max(0.0, -swing),
+                        flex=RUN_ARM['flex'] + RUN_ARM['fold'] * fold, wrist=10 + 12 * C(TAU * (ua - 3 * F))))
     return p
 
 TWIRL_LIFT = 0.07   # the glass rises only this much, so its foot stays hidden in the collar
@@ -324,8 +474,8 @@ def flip(t):
     p = flip_pose(idle(0), f)
     crouch, lift, spin, wobble, land, hop = turn_glass(f)
     for s_, sg in (('L', 1), ('R', -1)):
-        p[f'UpperArm.{s_}'] = ((0, sg * (22 - 14 * hop + 8 * crouch), 0), (0, 0, 0))   # arms flick out a little
-        p[f'LowerArm.{s_}'] = ((-12 - 8 * hop, 0, 0), (0, 0, 0))
+        p.update(arm_fk(s_, fwd=IDLE_ARM['fwd'] + 8 * crouch, abd=IDLE_ARM['abd'] + 22 * hop,
+                        flex=IDLE_ARM['flex'] - 25 * hop + 15 * crouch + 10 * land))   # arms flick out on the hop
         p[f'Thigh.{s_}'] = ((-14 * hop - 8 * crouch - 5 * land, 0, 0), (0, 0, 0))
         p[f'Shin.{s_}'] = ((26 * hop + 16 * crouch + 10 * land, 0, 0), (0, 0, 0))
         p[f'Foot.{s_}'] = ((-10 * hop - 8 * crouch - 5 * land, 0, 0), (0, 0, 0))
@@ -354,43 +504,53 @@ def tick_to(hour, u):
     return 30 * hour + 6 * math.exp(-(u - 1) * 0.9) * C((u - 1) * 1.9)
 
 def disp(a):
-    """Dial angle -> arm angle on screen: 12 and 6 are pulled 10 degrees out to each side, clear of glass and coat."""
-    return 10 + a * 160 / 180 if a <= 180 else 190 + (a - 180) * 160 / 180
+    """Dial angle -> arm angle on screen: 12 is pulled 10 degrees out to each side (clear of the glass) and 6 is
+    30 degrees out (a straight arm hanging lower would go into the robe)."""
+    return 10 + a * 140 / 180 if a <= 180 else 210 + (a - 180) * 140 / 180
 
+def dispL(a): return 10 + a * 140 / 180          # left arm: always its own side (an overshoot past 6 stays there)
+def dispR(a): return 210 + (a - 180) * 140 / 180   # right arm
+SIX_R = 210.0   # 6 o'clock for the right arm: out on its own side
 def ramp(f, f0, f1): return smooth((f - f0) / (f1 - f0))
 
 def arm_states(f):
     """(left, right): each (hip weight 0..1, arm angle on screen in degrees)."""
     T = TICK
     # left: ticks 12 -> 6, to the hip, back out at 6, winds up its side to 12
-    if f < T: L = (0.0, disp(0))
-    elif f < 6 * T + 4: L = (0.0, disp(tick_to(min(6, f // T), f - min(6, f // T) * T)))
-    elif f < 10 * T: L = (ramp(f, 6 * T + 4, 6 * T + 16), disp(180))
-    elif f < 10 * T + 7: L = (1 - ramp(f, 10 * T, 10 * T + 7), disp(180))
-    else: L = (0.0, disp(180) + (disp(0) - disp(180)) * ramp(f, 10 * T + 7, 11 * T + 8))
+    if f < T: L = (0.0, dispL(0))
+    elif f < 6 * T + 4: L = (0.0, dispL(tick_to(min(6, f // T), f - min(6, f // T) * T)))
+    elif f < 10 * T: L = (ramp(f, 6 * T + 4, 6 * T + 16), dispL(180))
+    elif f < 10 * T + 7: L = (1 - ramp(f, 10 * T, 10 * T + 7), dispL(180))
+    else: L = (0.0, dispL(180) + (dispL(0) - dispL(180)) * ramp(f, 10 * T + 7, 11 * T + 8))
     # right: arrives at 12, sweeps down its side to the hip, comes out to hang at 6, ticks 6 -> 12
-    if f < 6: R = (0.0, disp(tick_to(12, f)))
-    elif f < 20: R = (0.0, disp(360) + (disp(180) - disp(360)) * ramp(f, 6, 20))
-    elif f < 4 * T: R = (ramp(f, 20, 27), disp(180))
-    elif f < 7 * T: R = (1 - ramp(f, 4 * T, 4 * T + 7), disp(180))
+    if f < 6: R = (0.0, dispR(tick_to(12, f)))
+    elif f < 20: R = (0.0, dispR(360) + (SIX_R - dispR(360)) * ramp(f, 6, 20))
+    elif f < 4 * T: R = (ramp(f, 20, 27), SIX_R)
+    elif f < 7 * T: R = (1 - ramp(f, 4 * T, 4 * T + 7), SIX_R)
     else:
         k = f // T
-        R = (0.0, disp(tick_to(k, f - k * T)))
+        R = (0.0, dispR(tick_to(k, f - k * T)))
     return L, R
 
-HIP = {'L': {'UpperArm.L': (18, 48, -18), 'LowerArm.L': (0, -20, 75), 'Hand.L': (0, 0, 25)},
-       'R': {'UpperArm.R': (18, -48, 18), 'LowerArm.R': (0, 20, -75), 'Hand.R': (0, 0, -25)}}
+# mitt on the OUTSIDE of the hip, knuckles down; elbow out and a little back (hands-on-hips, like Eugenie's idle)
+HIP_WRIST = (0.40, 0.02, 0.84)     # left side; mirrored for the right
+HIP_POLE = (1.0, 0.45, 0.15)
+def hip_pose(side):
+    sx = 1 if side == 'L' else -1
+    w = Vector((sx * HIP_WRIST[0], HIP_WRIST[1], HIP_WRIST[2]))
+    pole = Vector((sx * HIP_POLE[0], HIP_POLE[1], HIP_POLE[2]))
+    return arm_ik(side, w, pole, wrist=-35)
 
 def arm_pose(side, w_hip, a):
     """The arm as a straight clock hand at screen angle a, slerped towards the mitt-on-hip pose by w_hip."""
     up, lo, ha = f'UpperArm.{side}', f'LowerArm.{side}', f'Hand.{side}'
-    clock = {up: ((0, a - ARM_REST[side], 0), shoulder_out(a, side)),
-             lo: (STRAIGHT[side][0], (0, 0, 0)), ha: (STRAIGHT[side][1], (0, 0, 0))}
+    ar = math.radians(a)
+    clock = arm_fk(side, 0, 0, 0, direction=Vector((math.sin(ar), 0, math.cos(ar))), loc=shoulder_out(a, side))
+    hip = hip_pose(side)
     out = {}
     for n in (up, lo, ha):
-        rc, lc = clock[n]
-        q = qlocal(n, rc).slerp(qlocal(n, HIP[side][n]), w_hip)
-        out[n] = (q, tuple(x * (1 - w_hip) for x in lc))
+        (qc, lc), (qh, lh) = clock[n], hip[n]
+        out[n] = (qc.slerp(qh, w_hip), tuple(x * (1 - w_hip) for x in lc))
     return out
 
 def menu_idle(t):
