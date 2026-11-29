@@ -1,5 +1,6 @@
 namespace SpellBrigadeHourglassMage.Game;
 
+using System;
 using System.Collections.Generic;
 using SpellBrigadeHourglassMage.Core;
 using UnityEngine;
@@ -15,7 +16,9 @@ internal interface IGrainVisual
 }
 
 /// <summary>
-/// The Last Grain clock dial (0.5.0) drawn the way the game draws its magic circles: the game's MagicGlow shader with
+/// The Last Grain clock dial. Two ways to get its parts: from the mod's VFX bundle (0.6.0: prefab authored in Unity
+/// with real particle systems; see <see cref="VfxBundle"/>), or built in code (0.5.0). Either way it is drawn the way
+/// the game draws its magic circles: the game's MagicGlow shader with
 /// white brush masks, tinted with HDR violet and gold and animated by the shader's own noise. Ground glow and rim use
 /// the game's soft circle textures; ticks, numerals, hands and gear are the mod's masks (tools/make_dial_masks.py).
 /// </summary>
@@ -41,8 +44,91 @@ internal sealed class DialVisual : IGrainVisual
     private readonly ParticleSystem _sparkles;
     private bool _playing;
 
+    // bundle-only particle systems (null on the code path): sand orbiting backwards, unfold burst, tick flash, outro
+    private readonly ParticleSystem? _orbit, _burst, _tick, _suck;
+    private readonly float _sparkleRate, _orbitRate, _suckRate;
+    private readonly bool _fromBundle;
+    private bool _burstDone, _tickDone, _suckOn;
+
     public bool Alive => _root != null;
 
+    /// <summary>The dial from the bundle prefab.</summary>
+    public DialVisual(GameObject prefab)
+    {
+        _fromBundle = true;
+        _root = VfxBundle.Spawn(prefab, null, n => n switch
+        {
+            "Ground" => GameVfx.Texture("ps_circle_innerfade_light"), // the game's own soft circles when it has them
+            "Rim" => GameVfx.Texture("MagicCircleEdge"),
+            _ => null,
+        });
+        _root.name = "HourglassMage_LastGrainDial";
+        Part Find(string n) => new() { T = Child(_root.transform, n), M = Child(_root.transform, n).GetComponent<MeshRenderer>().sharedMaterial };
+        _ground = Find("Ground");
+        _rim = Find("Rim");
+        _ticks = Find("Ticks");
+        for (int i = 0; i < 12; i++) _numerals[i] = Find($"Num{i}");
+        Transform Pivot(string n, out Material? m)
+        {
+            var pv = Child(_root.transform, n + "Pivot");
+            m = pv.GetChild(0).GetComponent<MeshRenderer>().sharedMaterial;
+            return pv;
+        }
+
+        for (int k = 1; k <= 3; k++)
+        {
+            var mp = Pivot($"MinuteSmear{k}", out var mm);
+            _smears.Add((mp, mm, k * 8f, true, k));
+            var hp = Pivot($"HourSmear{k}", out var hm);
+            _smears.Add((hp, hm, k * 6f, false, k));
+        }
+
+        _hour = Pivot("Hour", out _hourMat);
+        _minute = Pivot("Minute", out _minuteMat);
+        _gear = Find("Gear");
+        var fx = Child(_root.transform, "FX");
+        _sparkles = Child(fx, "RimSparkles").GetComponent<ParticleSystem>();
+        _orbit = Child(fx, "SandOrbit").GetComponent<ParticleSystem>();
+        _burst = Child(fx, "UnfoldBurst").GetComponent<ParticleSystem>();
+        _tick = Child(fx, "TickFlash").GetComponent<ParticleSystem>();
+        _suck = Child(fx, "OutroSuck").GetComponent<ParticleSystem>();
+        // for a constant rate the multiplier IS the rate, so keep the authored rates to scale from
+        _sparkleRate = _sparkles.emission.rateOverTimeMultiplier;
+        _orbitRate = _orbit.emission.rateOverTimeMultiplier;
+        _suckRate = _suck.emission.rateOverTimeMultiplier;
+        StopAll();
+        _root.SetActive(false);
+    }
+
+    private static Transform Child(Transform root, string name)
+    {
+        var t = root.Find(name);
+        if (t == null) throw new InvalidOperationException($"bundle dial has no part '{name}'");
+        return t;
+    }
+
+    private void StopAll()
+    {
+        foreach (var ps in new[] { _sparkles, _orbit, _burst, _tick, _suck })
+            if (ps != null) ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        _burstDone = _tickDone = _suckOn = false;
+    }
+
+    private static void Radius(ParticleSystem? ps, float r)
+    {
+        if (ps == null) return;
+        var sh = ps.shape;
+        sh.radius = Mathf.Max(0.01f, r);
+    }
+
+    private static void Rate(ParticleSystem? ps, float rate)
+    {
+        if (ps == null) return;
+        var em = ps.emission;
+        em.rateOverTimeMultiplier = rate;
+    }
+
+    /// <summary>The dial built in code (0.5.0).</summary>
     public DialVisual()
     {
         _root = new GameObject("HourglassMage_LastGrainDial");
@@ -97,6 +183,7 @@ internal sealed class DialVisual : IGrainVisual
         if (!_playing)
         {
             _sparkles.Play();
+            _orbit?.Play();
             _playing = true;
         }
 
@@ -145,6 +232,23 @@ internal sealed class DialVisual : IGrainVisual
         Place(_gear, 0.13f, r * 0.15f, -now * 90f);
         GameVfx.SetGlow(_gear.M, GoldTint, GoldGlow, hands);
 
+        if (_fromBundle)
+        {
+            // the bundle's particles are authored in metres for a 6 m dial: follow the live radius, scale the rates
+            Radius(_sparkles, 0.97f * r);
+            Radius(_orbit, 0.85f * r);
+            Radius(_burst, 0.15f * r);
+            Radius(_tick, r);
+            Radius(_suck, r);
+            Rate(_sparkles, _sparkleRate * fade * radius / 6f);
+            Rate(_orbit, _orbitRate * fade * Mathf.Pow(1f - outro, 3f) * radius / 6f);
+            Rate(_suck, outro < 0.95f ? _suckRate * radius / 6f : 0f);
+            if (!_burstDone) { _burst?.Play(); _burstDone = true; }
+            if (!_tickDone && elapsed > DialTiming.Unfold) { _tick?.Play(); _tickDone = true; }
+            if (!_suckOn && outro > 0f) { _suck?.Play(); _suckOn = true; }
+            return;
+        }
+
         var sh = _sparkles.shape;
         sh.radius = r * 0.95f;
         _sparkles.transform.localPosition = new Vector3(0, 0.15f, 0);
@@ -164,7 +268,8 @@ internal sealed class DialVisual : IGrainVisual
         if (_root == null) return;
         if (_playing)
         {
-            _sparkles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (_fromBundle) StopAll();
+            else _sparkles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             _playing = false;
         }
 

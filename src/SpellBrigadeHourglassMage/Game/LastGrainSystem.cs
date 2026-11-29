@@ -312,6 +312,26 @@ internal static class LastGrainSystem
         }
 
         ModLog.StepOnce("markfx", "LastGrain: first slowed-enemy effect");
+        if (VfxBundle.Ready && VfxBundle.Slowed != null)
+        {
+            try
+            {
+                var b = VfxBundle.Spawn(VfxBundle.Slowed, FxHolder());
+                var ps = b.GetComponent<ParticleSystem>();
+                if (ps != null)
+                {
+                    ModLog.InfoOnce("slowfx-bundle", "Slowed-enemy effect: VFX bundle path.");
+                    return ps;
+                }
+
+                UObject.Destroy(b);
+            }
+            catch (Exception ex)
+            {
+                ModLog.ErrorThrottled("slowfx-bundle", ex, Time.realtimeSinceStartup);
+            }
+        }
+
         // violet grains around the enemy's body with a few gold ones, slowly sinking like sand in an hourglass
         var made = Fx.Sand(FxHolder(), "HourglassMage_SlowedSand", 0.6f, 22f, 0.05f, 0.28f, Fx.Violet, ParticleSystemShapeType.Sphere, 1.1f);
         var gold = Fx.Sand(made.transform, "Gold", 0.5f, 10f, 0.15f, 0.2f, Fx.Gold, ParticleSystemShapeType.Sphere, 0.9f);
@@ -323,9 +343,26 @@ internal static class LastGrainSystem
         return made;
     }
 
-    /// <summary>The game-shader dial when the game's MagicGlow shader is in memory, else the 0.4.1 painted dial.</summary>
+    /// <summary>
+    /// Fallback chain: the dial from the mod's VFX bundle (0.6.0), else the game-shader dial built in code (0.5.0),
+    /// else the painted dial (0.4.1).
+    /// </summary>
     private static IGrainVisual NewVisual()
     {
+        if (ModConfig.DialStyle.Value == DialStyleMode.Game && VfxBundle.Ready)
+        {
+            try
+            {
+                var v = new DialVisual(VfxBundle.Dial!);
+                ModLog.InfoOnce("dial-path-bundle", $"Last Grain dial: VFX bundle path (game shader swapped in: {GameVfx.Available}).");
+                return v;
+            }
+            catch (Exception ex)
+            {
+                ModLog.Error($"Bundle dial failed ({ex.Message}); using the game-shader dial.");
+            }
+        }
+
         if (ModConfig.DialStyle.Value == DialStyleMode.Game && GameVfx.Available)
         {
             try

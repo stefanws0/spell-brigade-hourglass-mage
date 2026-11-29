@@ -18,6 +18,7 @@ public class HourglassRunner : MonoBehaviour
         var real = Time.realtimeSinceStartup;
         Run("network", () => NetworkSetup.TryRegister("first frames"), real);
         Run("localization", () => LocalizationEntries.Tick(real), real);
+        Run("vfxbundle", VfxBundle.Tick, real);
         var now = Time.time;
         Run("lastgrain", () => LastGrainSystem.Tick(now), real);
         Run("hud", () => HudMarker.Tick(now), real);

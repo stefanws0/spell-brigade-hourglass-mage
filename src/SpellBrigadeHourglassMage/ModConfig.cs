@@ -45,6 +45,7 @@ internal static class ModConfig
     public static ConfigEntry<bool> DebugHotkey = null!;
     public static ConfigEntry<RigMode> Rig = null!;
     public static ConfigEntry<DialStyleMode> DialStyle = null!;
+    public static ConfigEntry<bool> UseVfxBundle = null!;
     public static ConfigEntry<bool> HeadSpring = null!;
     public static ConfigEntry<float> HeadStiffness = null!, HeadDamping = null!, HeadGain = null!, HeadMaxTilt = null!;
 
@@ -79,6 +80,8 @@ internal static class ModConfig
         DialStyle = cfg.Bind("Visual", "DialStyle", DialStyleMode.Game,
             "Game: the clock dial is drawn with the game's own magic-circle shader (found in memory at runtime) and brush masks. " +
             "Painted: the 0.4.x painted dial. Game falls back to Painted by itself if the game's shader isn't found.");
+        UseVfxBundle = cfg.Bind("Visual", "UseVfxBundle", true,
+            "Game style only: use the mod's Unity-made effects (HourglassVfx.bundle: particle sand, sparkles, bursts). Off = the 0.5.0 dial built in code.");
         Rig = cfg.Bind("Model", "Rig", RigMode.Own,
             "Own: the Hourglass Mage's own skeleton with its own Idle, Run and Flip animations. Eugenie: the 0.2.0 fallback, " +
             "the hourglass mesh on Eugenie's skeleton with her animations (use it if the own rig misbehaves). Restart the game after changing.");

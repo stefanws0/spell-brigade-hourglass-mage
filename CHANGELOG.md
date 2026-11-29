@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0
+
+- The Last Grain dial and the slowed-enemy effect come from the mod's own Unity AssetBundle (assets/HourglassVfx.bundle,
+  built from unity/HourglassVfx with Unity 6000.0.74f1 / URP 17.0.4, the game's versions). Its prefabs carry real
+  particle systems with curves, gradients, flipbooks and prewarm: gold twinkles riding the rim, glowing sand orbiting
+  backwards inside the dial, a burst of grains as it unfolds, a ring of glints when it locks in, the sand sucked back
+  into the centre in the last second; on slowed enemies, sand drifting down, frozen grains hovering and a tiny clock
+  face at their feet.
+- The bundle's materials use a stand-in for the game's "Shader Graphs/MagicGlow" with the same name and properties;
+  at runtime each one is rebuilt from the game's own MagicGlow material (with its noise textures), so it looks like
+  the game's magic circles. The bundle is loaded with LoadFromFileAsync / LoadAssetAsync (the synchronous calls are
+  stripped from this game build).
+- Fallback chain: bundle dial, else the 0.5.0 game-shader dial built in code, else the 0.4.1 painted dial. The log
+  says which ("Last Grain dial: VFX bundle path ..."). New setting Visual.UseVfxBundle (on).
+- Everything in the bundle is the mod's own art (tools/make_vfx_textures.py); the preview in
+  docs/concepts/last-grain/bundle_preview.gif is rendered by Unity from the game's camera angle.
+
 ## 0.5.5
 
 - Run: upright. The torso stays within 1-2 degrees of its idle stance (like Eugenie's Move, whose upper body does not
