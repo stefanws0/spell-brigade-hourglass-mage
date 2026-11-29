@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.15
+
+- Rebases Last Grain brass (0.7.12) and the Borrowed Time pocket watch (0.7.13) onto 0.7.14, so one build has the
+  brass dial, the pocket watch and cog, and Stefan's icons, sticker and emotes.
+- Borrowed Time's own icons (one per element) are now on its spell panel at character select, through
+  Game/SpellIcons. In a run the HUD and store still show the host spell's (Orb's) icons: Borrowed Time is the Orb
+  for Horatio, and swapping the Orb's own icons would change them for every character too.
+
 ## 0.7.14
 
 - Stefan's own icons (made in ChatGPT, sources in art/chatgpt_icons, framed like the vanilla sprites by

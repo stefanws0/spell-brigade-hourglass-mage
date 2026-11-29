@@ -78,14 +78,15 @@ internal static class SpellUi
         d.hideFlags = HideFlags.DontUnloadUnusedAsset;
         d.TitleEntry = SpellTexts.TitleKey;
         d.DescriptionEntry = SpellTexts.DescriptionKey;
-        var icon = TextureFiles.Sprite(IconFile);
-        if (icon != null && host.Configuration != null)
+        // Borrowed Time's own icons (one per element, Game/SpellIcons) on the COPY's configuration only; the host
+        // spell's own configuration keeps its icons
+        var icons = host.Configuration != null ? SpellIcons.Container(host.Configuration.IconContainer) : null;
+        if (icons != null)
         {
             var cfg = UnityEngine.Object.Instantiate(host.Configuration);
             cfg.name = "HourglassMage_BorrowedTimeConfig";
             cfg.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            var icons = new SpellIconContainer { DefaultIcon = icon };
-            cfg.IconContainer = icons;
+            cfg.IconContainer = SpellIcons.Container(cfg.IconContainer);
             d.Configuration = cfg;
         }
 
