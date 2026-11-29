@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased (animation redo, in review: not deployed)
+
+- Fix: the glass and collar had about 35 % of every vertex weighted to the pelvis, so any turn of the glass sheared it
+  and left the bottom cap behind (the "detaching" flip). The glass is now rigid on its own bone, pivoting at its centre.
+- Flip / select reaction: crouch, the glass lifts 5 cm off the collar, turns a full circle in the screen plane about
+  its own centre and drops back with a bounce while the body hops (a full turn: the gold cap with the face sits on the
+  bottom bulb, so a half turn would end upside down).
+- Menu idle: a ticking clock. The left arm is the clock hand: it ticks clockwise from 12 to 5 with a 2-frame snap,
+  overshoot and settle, the body bobs and the glass jiggles on every tick, then it winds up and rewinds to 12.
+  (The left arm, not the right: on screen its sweep goes outward and never crosses the glass.)
+- Run: a real run cycle (contact, down, passing, up, flight) with hips that shift, turn and roll, a counter-twisting
+  chest, arms and mitts trailing a frame, the carrying foot locked to the ground and a glass that trails the bob and
+  sways late with the hips. Idle: a slow 3 s breath, weight settling onto one leg and back, the glass following late.
+- Runtime: the glass leans and wobbles with Horatio's real movement (starting, stopping, turning) on a damped spring
+  about the top of the collar (Core/HeadSpring.cs, unit-tested). Settings: Model.HeadSpring, HeadSpringStiffness,
+  HeadSpringDamping, HeadSpringGain, HeadSpringMaxTilt.
+- Review material: docs/concepts/anim/ (GIFs, every-frame contact sheets, 128 px strips, arc plots).
+
 ## 0.5.3
 
 - The wizard has a name: **Horatio**, *Keeper of the Last Grain* (picked by Stefan). The character-select name,

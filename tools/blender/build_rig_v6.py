@@ -7,9 +7,14 @@
 # Joint positions come from the v5 model, whose arms were already fitted to the old (Eugenie) arm chain, plus measured
 # points of the hourglass (waist, collar) and the coat (belt, hem). Weights are the v5 weights moved onto the new bones,
 # the hourglass split into collar (Neck) and glass (Head), and the lower coat handed to two flap bones.
-# Clips are keyed procedurally in the game's chunky, bouncy style at 30 fps:
-#   Idle 30 frames (1.0 s, loop), Run 16 frames (0.533 s, loop; feet down at 12.5 % and 62.5 % like Eugenie's Move,
-#   where the game's footstep events are), Flip 21 frames (0.7 s, one shot: the glass turns a full circle on its waist).
+# Clips are keyed procedurally at 30 fps, then reviewed frame by frame (tools/blender/render_review.py + tools/anim_review.py):
+#   Idle 90 frames (3 s, loop): one slow breath, weight onto one leg and back, the glass following late.
+#   Run 16 frames (0.533 s, loop; feet down at 12.5 % and 62.5 % like Eugenie's Move, where the footstep events are):
+#     contact / down / passing / up with a flight phase, hips that shift, turn and roll, a counter-twisting chest,
+#     arms and mitts a frame behind, the carrying foot locked to the ground (ground_lock) and a glass that trails.
+#   Flip 24 frames (one shot): crouch, the glass lifts and turns a full circle in the screen plane about its own centre.
+#   MenuIdle 94 frames (loop): the left arm is a clock hand ticking 12 -> 5, then rewinds. Select 27 frames: the flip
+#   from the clock pose. The glass is rigid (100 % Head) and pivots at its own centre.
 import bpy, sys, math, numpy as np
 from mathutils import Vector, Quaternion, Matrix
 
@@ -56,6 +61,9 @@ for z in np.linspace(1.62, 1.82, 21):
     r = np.percentile(np.hypot(s[:, 0] - hx, s[:, 1] - hy), 50)
     if r < best: best, waist = r, float(z)
 COLLAR_TOP = 1.22
+# the glass turns about its own centre: the middle of everything above the collar
+HEAD_Z0, HEAD_Z1 = COLLAR_TOP, float(P[:, 2].max())
+GLASS_C = (HEAD_Z0 + HEAD_Z1) / 2
 pel = ob['Pelvis'][0]
 PE = P[dom == 'Pelvis']
 BELT, HEM = float(pel.z) + 0.02, float(PE[:, 2].min())
@@ -77,7 +85,7 @@ bone('Pelvis', pel, (cx, pel.y, ob['Back'][1].z * 0 + 0.80), 'Root')
 bone('Spine', ob['Back'][0], ob['Back'][1], 'Pelvis')
 bone('Chest', ob['Chest'][0], (ob['Chest'][1].x, ob['Chest'][1].y, 1.12), 'Spine')
 bone('Neck', (hx, hy, 1.12), (hx, hy, COLLAR_TOP), 'Chest')
-bone('Head', (hx, hy, waist), (hx, hy, waist + 0.3), 'Neck')
+bone('Head', (hx, hy, GLASS_C), (hx, hy, GLASS_C + 0.3), 'Neck')
 for s in ('L', 'R'):
     bone(f'UpperArm.{s}', ob[f'ArmUpper.{s}'][0], ob[f'ArmUpper.{s}'][1], 'Chest')
     bone(f'LowerArm.{s}', ob[f'ArmLower.{s}'][0], ob[f'ArmLower.{s}'][1], f'UpperArm.{s}', True)
@@ -106,6 +114,10 @@ for i, w in enumerate(W):
         else: t = MAP.get(g, 'Chest' if g.startswith('Cape') or g.startswith('Feather') else None)
         if t is None: continue
         n[t] = n.get(t, 0) + x
+    if 'Head' in w:
+        # The hourglass and collar came in with ~35 % of every vertex on the root (now Pelvis): any turn of the glass
+        # sheared it and left the bottom cap behind. Rigid: glass 100 % Head, collar 100 % Neck.
+        n = {'Neck' if P[i, 2] < COLLAR_TOP else 'Head': 1.0}
     wp = n.get('Pelvis', 0)
     if wp > 0 and P[i, 2] < BELT:
         f = 0.9 * smooth((BELT - P[i, 2]) / max(0.05, BELT - HEM)) * wp
@@ -165,114 +177,271 @@ def key(action_name, frames, pose_fn, loop):
     return act
 S = math.sin; C = math.cos; TAU = 2 * math.pi
 
+def curve(keys, u):
+    """Periodic Catmull-Rom spline through (phase, value) keys, phase in [0, 1): eased, no corners, loops cleanly."""
+    u %= 1.0
+    ks = sorted(keys); n = len(ks)
+    i = max(j for j in range(n) if ks[j][0] <= u) if u >= ks[0][0] else n - 1
+    p1, p2 = ks[i], ks[(i + 1) % n]
+    p0, p3 = ks[(i - 1) % n], ks[(i + 2) % n]
+    span = (p2[0] - p1[0]) % 1.0 or 1.0
+    x = ((u - p1[0]) % 1.0) / span
+    v0, v1, v2, v3 = p0[1], p1[1], p2[1], p3[1]
+    return 0.5 * ((2 * v1) + (-v0 + v2) * x + (2 * v0 - 5 * v1 + 4 * v2 - v3) * x * x + (-v0 + 3 * v1 - 3 * v2 + v3) * x ** 3)
+
+# ---------- gameplay Idle: 3 s, calm like the game's idles (Eugenie's moves her pelvis 2.5 cm side to side and a few
+# millimetres up and down). One slow breath: the chest rises and the shoulders lift, the weight settles onto the left
+# leg (hip shifts out, the right knee softens) and back, and the heavy glass follows the body a few frames late.
+IDLE_FRAMES = 90
 def idle(t):
-    b = S(TAU * t)
+    br = S(TAU * t)                                  # breath: in on the first half
+    br_late = S(TAU * (t - 0.06))                    # the glass and arms follow ~5 frames later
+    shift = S(TAU * t + 0.6)                         # weight to the left (+) and back
+    shift_late = S(TAU * (t - 0.08) + 0.6)
     p = {
-        'Pelvis': ((0, 0, 0), (0, 0, -0.012 + 0.012 * b)),
-        'Spine': ((1.5 * b, 0, 0), (0, 0, 0)),
-        'Chest': ((2.5 * b, 0, 1.5 * S(TAU * t + 1)), (0, 0, 0)),
-        'Neck': ((-2 * b, 4 * S(TAU * t + 0.6), 0), (0, 0, 0)),
-        'Head': ((0, 2.5 * S(TAU * t + 1.2), 0), (0, 0, 0)),
-        'FlapFront': ((-2 * b, 0, 0), (0, 0, 0)), 'FlapBack': ((3 * b, 0, 0), (0, 0, 0)),
+        'Pelvis': ((0, 1.6 * shift, 0), (0.018 * shift, 0, -0.006 + 0.004 * br)),   # hip out over the left leg, drops on the right
+        'Spine': ((-1.0 * br, -1.2 * shift, 0), (0, 0, 0)),                        # rib cage lifts (leans back a touch) on the in-breath
+        'Chest': ((-1.5 * br, -0.8 * shift_late, 1.2 * S(TAU * t + 2)), (0, 0, 0.006 * br)),
+        'Neck': ((0.8 * br_late, 0.6 * shift_late, 0), (0, 0, 0)),
+        # the glass: delayed bob (sinks into the collar a hair when the chest drops) and a damped sway
+        'Head': ((1.5 * br_late, 3.0 * shift_late, 0), (0, 0, 0.009 * br_late)),
+        'FlapFront': ((-1.2 * br_late, 0, -1.5 * shift_late), (0, 0, 0)),
+        'FlapBack': ((1.8 * br_late, 0, -2 * shift_late), (0, 0, 0)),
+        'Thigh.L': ((0, -1.6 * shift, 0), (0, 0, 0)), 'Thigh.R': ((-3 * max(0.0, shift), -1.6 * shift, 0), (0, 0, 0)),
+        'Shin.R': ((5 * max(0.0, shift), 0, 0), (0, 0, 0)),                        # the unloaded knee softens
+        'Foot.R': ((-2 * max(0.0, shift), 0, 0), (0, 0, 0)),
     }
-    for s, sg in (('L', 1), ('R', -1)):
-        p[f'UpperArm.{s}'] = ((4 * S(TAU * t + 0.4), sg * (22 + 3 * b), 0), (0, 0, 0))   # mitts hang close to the body
-        p[f'LowerArm.{s}'] = ((-12 - 3 * b, 0, 0), (0, 0, 0))
-        p[f'Hand.{s}'] = ((0, 0, sg * 6 * S(TAU * t + 0.8)), (0, 0, 0))
+    for s_, sg in (('L', 1), ('R', -1)):
+        p[f'UpperArm.{s_}'] = ((2 * S(TAU * t - 0.5), sg * (22 + 2.5 * br_late), 0), (0, 0, 0.005 * br))   # shoulders lift with the breath
+        p[f'LowerArm.{s_}'] = ((-12 - 2 * br_late, 0, 0), (0, 0, 0))
+        p[f'Hand.{s_}'] = ((0, 0, sg * 4 * S(TAU * (t - 0.12))), (0, 0, 0))
     return p
 
-CONTACT = (0.125, 0.625)  # left foot, right foot (same phases as the game's Move clip footstep events)
+# ---------- gameplay Run: 16 frames (0.533 s), feet down at 12.5 % and 62.5 % like Eugenie's Move (footstep events).
+# A real run, exaggerated like the game's (Eugenie's pelvis bobs 24 cm, knees come up to the hip, chest twists +-19):
+# per step contact -> down (lowest, knee absorbs) -> passing -> up (push-off, flight) -> next contact. The pelvis bobs
+# twice per cycle, shifts over the planted foot, turns towards the forward leg and drops on the swing side; the chest
+# counter-twists; arms swing against the legs with bent elbows, a frame behind the shoulders, the mitts a frame behind
+# that. The heavy glass lags the bob by 2-3 frames, settles into the collar on landing and sways late with the hips.
+CONTACT = (0.125, 0.625)  # left foot, right foot
+RUN_FRAMES = 16
+F = 1.0 / RUN_FRAMES                                  # one frame in cycle phase
+# keys in the leg's own phase u (0 = its heel strike, foot forward; 0.5 = the other foot's strike)
+THIGH = [(0.0, -32), (0.08, -22), (0.22, 5), (0.36, 34), (0.5, 22), (0.62, -20), (0.78, -58), (0.9, -48)]
+SHIN = [(0.0, 12), (0.08, 38), (0.22, 22), (0.36, 14), (0.5, 70), (0.62, 105), (0.78, 70), (0.9, 25)]
+FOOT = [(0.0, -14), (0.08, 0), (0.22, 6), (0.36, 30), (0.5, 26), (0.66, 0), (0.85, -10)]
+def step_phase(t): return ((t - CONTACT[0]) * 2) % 1.0   # 0 at every contact, both feet
+def pelvis_z(t):
+    s_ = step_phase(t)
+    return 0.065 * C(TAU * (s_ - 0.62))               # lowest ~1 frame after contact (down), highest in the flight
+
 def run(t):
-    hop = S(TAU * (t - CONTACT[0])) ** 2          # 0 at each foot contact, 1 mid-air
-    stride = C(TAU * (t - CONTACT[0]))            # +1 when the left foot is forward
-    flut = S(2 * TAU * t)
+    s_ = step_phase(t)
+    uL = (t - CONTACT[0]) % 1.0
+    side = C(TAU * (uL - 0.08))                       # +1 while the left foot carries the weight
+    twist = C(TAU * uL)                               # +1 when the left leg is forward
+    push = max(0.0, S(TAU * (s_ - 0.2)))              # push-off / flight
+    lag = pelvis_z(t - 2.5 * F) - pelvis_z(t)         # the glass trails the bob by 2-3 frames
     p = {
-        'Pelvis': ((0, 0, -7 * stride), (0, 0, -0.05 + 0.10 * hop)),
-        'Spine': ((13 - 3 * hop, 0, 0), (0, 0, 0)),          # lean forward into the run
-        'Chest': ((3, 3 * stride, 9 * stride), (0, 0, 0)),
-        'Neck': ((2 * hop, 0, -3 * stride), (0, 0, 0)),             # no counter-tilt: the glass stays in line with the body
-        'Head': ((2 * S(2 * TAU * (t - 0.2)), 2 * S(TAU * (t - 0.2)), 0), (0, 0, 0)),   # a tiny lag, otherwise upright
-        'FlapFront': ((-12 - 8 * hop, 0, 4 * stride), (0, 0, 0)),
-        'FlapBack': ((28 + 12 * flut, 0, -5 * stride), (0, 0, 0)),
+        'Pelvis': ((0, -5 * C(TAU * (uL - 0.08 - F)), -9 * twist), (0.022 * side, 0, -0.03 + pelvis_z(t))),
+        # forward lean (more at push-off); the spine straightens out the pelvis roll a frame late and the upper body
+        # then sways over the planted foot 2 frames after the hips
+        'Spine': ((11 + 3 * push, 5 * C(TAU * (uL - 0.08 - F)) + 3 * C(TAU * (uL - 0.08 - 2 * F)), 5 * C(TAU * (uL - F))), (0, 0, 0)),
+        'Chest': ((2 + 2 * push, 1.5 * C(TAU * (uL - 0.08 - 3 * F)), 8 * C(TAU * (uL - 2 * F))), (0, 0, 0)),   # counter-twist
+        'Neck': ((-4 * push, -2 * C(TAU * (uL - 3 * F)), -6 * C(TAU * (uL - 3 * F))), (0, 0, 0)),     # head keeps facing ahead
+        'Head': ((3 * S(TAU * (s_ - 0.35)), 3.5 * C(TAU * (uL - 0.08 - 3 * F)), 0),
+                 (0, 0, 0)),   # its late bob is keyed by ground_lock from the real pelvis motion
+        'FlapFront': ((-10 - 10 * C(TAU * (s_ - 0.5 - 2 * F)), 0, 5 * C(TAU * (uL - 2 * F))), (0, 0, 0)),
+        'FlapBack': ((26 + 12 * C(TAU * (s_ - 0.55 - 2 * F)), 0, -6 * C(TAU * (uL - 2 * F))), (0, 0, 0)),
     }
-    for s, sg, ph in (('L', 1, CONTACT[0]), ('R', -1, CONTACT[1])):
-        c = C(TAU * (t - ph)); sw = S(TAU * (t - ph))
-        p[f'Thigh.{s}'] = ((-38 * c, 0, 0), (0, 0, 0))                           # forward at its contact
-        p[f'Shin.{s}'] = ((10 + 55 * max(0.0, sw), 0, 0), (0, 0, 0))            # knee folds on the way back
-        p[f'Foot.{s}'] = ((-15 * c, 0, 0), (0, 0, 0))
-        p[f'UpperArm.{s}'] = ((34 * c, sg * 30, 0), (0, 0, 0))                   # arms pump against the legs, tucked in
-        p[f'LowerArm.{s}'] = ((-35 - 15 * max(0.0, -c), 0, 0), (0, 0, 0))
-        p[f'Hand.{s}'] = ((10 * c, 0, 0), (0, 0, 0))
+    for s2, sg, ph in (('L', 1, CONTACT[0]), ('R', -1, CONTACT[1])):
+        u = (t - ph) % 1.0
+        p[f'Thigh.{s2}'] = ((curve(THIGH, u), 0, 0), (0, 0, 0))
+        p[f'Shin.{s2}'] = ((curve(SHIN, u), 0, 0), (0, 0, 0))
+        p[f'Foot.{s2}'] = ((curve(FOOT, u), 0, 0), (0, 0, 0))
+        # arm opposite to this side's leg: back when the leg is forward; 1 frame behind the shoulders, hand 1 more
+        ua = u - F
+        swing = C(TAU * ua)
+        p[f'UpperArm.{s2}'] = ((34 * swing, sg * 28, sg * -6 * swing), (0, 0, 0))
+        p[f'LowerArm.{s2}'] = ((-48 - 22 * max(0.0, -C(TAU * (ua - F))), 0, 0), (0, 0, 0))   # elbow folds on the forward swing
+        p[f'Hand.{s2}'] = ((14 * C(TAU * (ua - 2 * F)), 0, sg * 6), (0, 0, 0))
     return p
 
-def flip(t):
-    base = idle(0)
-    ease = lambda x: x * x * (3 - 2 * x)
-    a = min(1, t / 0.18); spin = ease(min(1, max(0, (t - 0.18) / 0.6))); s2 = max(0, (t - 0.78) / 0.22)
-    crouch = math.sin(math.pi * a) * (1 - spin) if t < 0.18 else 0
-    settle = math.sin(s2 * math.pi * 2) * (1 - s2) if t > 0.78 else 0
-    lift = math.sin(math.pi * min(1, t / 0.85))
+def turn_glass(f, start=0):
+    """The glass turned over like a real hourglass, by frame (30 fps): crouch, the glass lifts 5 cm off the collar,
+    turns a full circle in the screen plane about its own centre (ease-out, 12 frames; a full turn because the gold cap
+    and face sit on the bottom bulb, so a half turn would end upside down), drops back with a bounce, the body hops.
+    Returns (crouch, lift, angle, bounce, hop) for frame f; the whole move lasts 23 frames from start."""
+    f = f - start
+    crouch = S(math.pi * f / 5) if 0 <= f < 5 else 0
+    lift = smooth((f - 3) / 3) * (1 - smooth((f - 16) / 2))
+    x = min(1, max(0, (f - 5) / 12))
+    angle = 360 * (1 - (1 - x) ** 2)                      # 12 frames, ease-out: at most ~57 degrees per frame
+    bounce = (S(math.pi * (f - 18) / 3) if 18 <= f < 21 else 0) - (0.4 * S(math.pi * (f - 21) / 2) if 21 <= f < 23 else 0)
+    hop = S(math.pi * (f - 5) / 10) if 5 <= f <= 15 else 0
+    return crouch, lift, angle, bounce, hop
+
+def flip_pose(base, f, start=0):
+    crouch, lift, angle, bounce, hop = turn_glass(f, start)
     p = dict(base)
-    p['Pelvis'] = ((0, 0, 0), (0, 0, -0.05 * crouch + 0.06 * lift * (1 - s2)))
-    p['Neck'] = ((-10 * crouch + 6 * settle, 0, 0), (0, 0, 0))
-    p['Head'] = ((-360 * spin, 0, 8 * settle), (0, 0, 0.05 * lift * (1 - s2)))  # the full turn
-    p['Chest'] = ((-8 * lift, 0, 0), (0, 0, 0))
-    for s, sg in (('L', 1), ('R', -1)):
-        p[f'UpperArm.{s}'] = ((0, sg * (12 - 55 * lift), 0), (0, 0, 0))            # arms fly up
-        p[f'LowerArm.{s}'] = ((-20 * lift, 0, 0), (0, 0, 0))
+    p['Pelvis'] = (base.get('Pelvis', ((0, 0, 0), (0, 0, 0)))[0], (0, 0, -0.07 * crouch + 0.08 * hop - 0.02 * bounce))
+    p['Spine'] = ((5 * crouch - 3 * hop, 0, 0), (0, 0, 0))
+    p['Neck'] = ((0, 0, 0), (0, 0, 0))
+    # screen-plane turn about the glass's own centre (armature Y = depth), lifted straight up the collar axis
+    p['Head'] = ((0, angle, 0), (0, 0, 0.05 * lift - 0.012 * bounce))
+    for s_, sg in (('L', 1), ('R', -1)):
+        p[f'UpperArm.{s_}'] = ((0, sg * (22 - 25 * hop + 10 * crouch), 0), (0, 0, 0))
+        p[f'LowerArm.{s_}'] = ((-12 - 10 * hop, 0, 0), (0, 0, 0))
+        p[f'Hand.{s_}'] = ((0, 0, 0), (0, 0, 0))
+        p[f'Thigh.{s_}'] = ((-20 * hop - 10 * crouch, 0, 0), (0, 0, 0))
+        p[f'Shin.{s_}'] = ((35 * hop + 20 * crouch, 0, 0), (0, 0, 0))
+        p[f'Foot.{s_}'] = ((-12 * hop - 10 * crouch, 0, 0), (0, 0, 0))
     return p
+
+FLIP_FRAMES = 24
+def flip(t):
+    return flip_pose(idle(0), t * (FLIP_FRAMES - 1))
 
 # ---------- select screen ----------
+# Ticking clock: the right mitt rests on the hip; the LEFT arm (on the viewer's right, so its sweep goes outward and
+# never crosses the glass) is a stiff clock hand pivoting at the shoulder in the frontal plane. It ticks clockwise as
+# seen from the front, 30 degrees per tick every 14 frames (0.47 s), from 12 o'clock to 5; each tick snaps in 2 frames
+# with an overshoot and settles, the body bobs and the glass jiggles with it. Then the arm winds up a little and
+# whooshes back counter-clockwise to 12 (time rewinding) and the loop starts again.
+TICK = 14
+HOURS = 5                          # 12 -> 5 o'clock
+REWIND = 10
+MENU_FRAMES = TICK * (HOURS + 1) + REWIND
+ARM_REST_ANGLE = 0.0               # clock angle of the left arm at rest (measured below)
+def shoulder_out(a):
+    """The shoulder pops out (and up) as the arm rises, so the hand at 12 o'clock clears the glass."""
+    k = max(0.0, C(math.radians(a)))
+    return (0.05 + 0.11 * k, 0, 0.02 + 0.05 * k)
+
+def clock_angle(f):
+    """Clock angle of the arm (0 = 12 o'clock, clockwise as seen from the front) and the tick impulse, by frame."""
+    f = f % MENU_FRAMES
+    ticking = TICK * (HOURS + 1)
+    if f < ticking:
+        k, u = divmod(f, TICK)                     # k = hour shown (0 = 12), u frames since the tick
+        a = 30 * k
+        if k > 0:
+            if u == 0: a = 30 * (k - 1) + 30 * 0.55                                   # 2-frame snap
+            elif u == 1: a = 30 * k + 30 * 0.2                                        # overshoot
+            else: a += 30 * 0.2 * math.exp(-(u - 1) * 0.9) * C((u - 1) * 1.9)         # settle
+        impulse = math.exp(-u * 0.55) if k > 0 else 0
+        return a, impulse
+    r = (f - ticking) / REWIND                      # rewind: wind up, whoosh back, tiny overshoot past 12
+    top = 30 * HOURS
+    if r < 0.25: return top + 8 * S(math.pi * r / 0.25 * 0.5), 0
+    x = (r - 0.25) / 0.75
+    return (top + 8) * (1 - smooth(x)) - 6 * S(math.pi * x) * x, 0
+
 def menu_idle(t):
-    """Signature pose for the character-select screen: left mitt on the hip, right mitt raised to the glass and
-    tapping it twice per loop, the glass tilted towards the tapping hand, a little weight shift."""
-    b = S(TAU * t)
-    tap = max(0.0, S(TAU * 2 * t)) ** 3          # two taps per loop
+    f = round(t * MENU_FRAMES)
+    a, imp = clock_angle(f)
+    a = 10 + a * 140 / 150          # 12 o'clock tilted 10 degrees out so the mitt clears the glass on screen
     p = {
-        'Pelvis': ((0, 0, 4 * b), (0.01 * b, 0, -0.01 + 0.008 * S(TAU * 2 * t))),
-        'Spine': ((-3, 2 * b, 0), (0, 0, 0)),
-        'Chest': ((-2, -3, 4 + 2 * b), (0, 0, 0)),
-        'Neck': ((-4, -9 + 2 * b, 6), (0, 0, 0)),
-        'Head': ((0, -3 * tap, 0), (0, 0, 0)),
-        # left mitt on the hip: arm down and back, elbow out, hand turned in
-        'UpperArm.L': ((18, 48, -18), (0, 0, 0)),
-        'LowerArm.L': ((0, -20, 75), (0, 0, 0)),
-        'Hand.L': ((0, 0, 25), (0, 0, 0)),
-        # right mitt up at the glass
-        'UpperArm.R': ((-35, 20, 25), (0, 0, 0)),
-        'LowerArm.R': ((-70 + 8 * tap, 0, 0), (0, 0, 0)),
-        'Hand.R': ((-20 + 30 * tap, 0, 0), (0, 0, 0)),
-        'Thigh.L': ((0, -4, 0), (0, 0, 0)), 'Thigh.R': ((0, 6, 0), (0, 0, 0)),
-        'FlapFront': ((-2 * b, 0, 0), (0, 0, 0)), 'FlapBack': ((3 * b, 0, 0), (0, 0, 0)),
+        'Pelvis': ((0, 0, 0), (0, 0, -0.012 * imp)),
+        'Spine': ((0, -2 - 3 * max(0.0, C(math.radians(a))), 0), (0, 0, 0)),   # leans away from the raised arm
+        'Chest': ((0, -2 - 1.5 * imp, 0), (0, 0, 0)),
+        'Neck': ((0, 0, 0), (0, 0, 0)),
+        'Head': ((0, -3 * imp * C((f % TICK) * 1.6), 0), (0, 0, 0)),   # the glass jiggles on each tick
+        # right mitt on the hip: arm out and back, forearm folded in, hand turned in
+        'UpperArm.R': ((18, -48, 18), (0, 0, 0)),
+        'LowerArm.R': ((0, 20, -75), (0, 0, 0)),
+        'Hand.R': ((0, 0, -25), (0, 0, 0)),
+        # left arm = the clock hand: one rigid rotation in the frontal plane (armature Y), straight elbow and wrist
+        'UpperArm.L': ((0, a - ARM_REST_ANGLE, 0), shoulder_out(a)),
+        'LowerArm.L': ((0, 0, 0), (0, 0, 0)),
+        'Hand.L': ((0, 0, 0), (0, 0, 0)),
+        'Thigh.L': ((0, 3, 0), (0, 0, 0)), 'Thigh.R': ((0, -5, 0), (0, 0, 0)),
+        'FlapFront': ((-2 * imp, 0, 0), (0, 0, 0)), 'FlapBack': ((2 * imp, 0, 0), (0, 0, 0)),
     }
     return p
 
+SELECT_FRAMES = 27
 def select(t):
-    """Picked in character select: crouch, hop, the glass turns a full circle at the top of the hop, land, settle."""
-    base = menu_idle(0)
-    ease = lambda x: x * x * (3 - 2 * x)
-    crouch = S(math.pi * min(1, t / 0.2)) if t < 0.2 else 0
-    air = S(math.pi * min(1, max(0, (t - 0.18) / 0.5)))
-    spin = ease(min(1, max(0, (t - 0.22) / 0.45)))
-    land = S(math.pi * min(1, max(0, (t - 0.68) / 0.2))) if t > 0.68 else 0
-    p = {k: v for k, v in base.items()}
-    p['Pelvis'] = ((0, 0, 0), (0, 0, -0.06 * crouch + 0.28 * air - 0.04 * land))
-    p['Spine'] = ((6 * crouch - 6 * air, 0, 0), (0, 0, 0))
-    p['Neck'] = ((0, 0, 0), (0, 0, 0))
-    p['Head'] = ((-360 * spin, 0, 0), (0, 0, 0.06 * air))
-    for s_, sg in (('L', 1), ('R', -1)):
-        p[f'UpperArm.{s_}'] = ((0, sg * (20 - 70 * air), 0), (0, 0, 0))   # arms fly up in the hop
-        p[f'LowerArm.{s_}'] = ((-15 * air, 0, 0), (0, 0, 0))
-        p[f'Hand.{s_}'] = ((0, 0, 0), (0, 0, 0))
-        p[f'Thigh.{s_}'] = ((-25 * air, 0, 0), (0, 0, 0))
-        p[f'Shin.{s_}'] = ((45 * air, 0, 0), (0, 0, 0))
+    """Picked in character select: the glass is turned over (the same turn as the gameplay Flip), from the clock pose."""
+    f = t * (SELECT_FRAMES - 1)
+    rest = menu_idle(0)
+    p = flip_pose(rest, f, start=1)
+    for n in ('UpperArm.R', 'LowerArm.R', 'Hand.R', 'LowerArm.L', 'Hand.L'): p[n] = rest[n]
+    # the clock arm sweeps down to 4 o'clock in the crouch (out of the turning glass's way), holds, and rewinds to 12
+    down = smooth(f / 5) * (1 - smooth((f - 19) / 6))
+    a = 10 + 110 * down - 6 * S(math.pi * min(1, max(0, (f - 19) / 6))) * smooth((f - 22) / 3)
+    p['UpperArm.L'] = ((0, a - ARM_REST_ANGLE, 0), shoulder_out(a))
     return p
 
-key('MenuIdle', 40, menu_idle, True)
-key('Select', 24, select, False)
-key('Idle', 30, idle, True)
-key('Run', 16, run, True)
-key('Flip', 21, flip, False)
+# the left arm's clock angle at rest (shoulder -> hand, frontal plane, 0 = up, clockwise from the front = toward +X)
+_sh = rig.data.bones['UpperArm.L'].head_local; _hd = rig.data.bones['Hand.L'].tail_local
+ARM_REST_ANGLE = math.degrees(math.atan2(_hd.x - _sh.x, _hd.z - _sh.z))
+print('ARM rest clock angle', round(ARM_REST_ANGLE, 1))
+
+
+def ground_lock(action_name):
+    """Keeps the carrying foot on the ground: for every frame where a foot is in its stance phase (contact to toe-off),
+    moves the pelvis so that foot's lowest point (ankle or toe) sits at its rest height. Flight frames keep the
+    designed bob, shifted by the average of the neighbouring corrections. Prints the corrections."""
+    act = bpy.data.actions[action_name]
+    rig.animation_data.action = act
+    if hasattr(rig.animation_data, 'action_slot') and act.slots: rig.animation_data.action_slot = act.slots[0]
+    n = int(act['frames'])
+    rest = {s_: min(rig.data.bones[f'Foot.{s_}'].head_local.z, rig.data.bones[f'Foot.{s_}'].tail_local.z) for s_ in ('L', 'R')}
+    fix = {}
+    for f in range(n):
+        bpy.context.scene.frame_set(f)
+        t = f / n
+        for s_, ph in (('L', CONTACT[0]), ('R', CONTACT[1])):
+            u = (t - ph) % 1.0
+            if u < 0.23:   # heel strike to mid-stance: the toe-off and the flight keep the designed bob
+                pb = rig.pose.bones[f'Foot.{s_}']
+                low = min((rig.matrix_world @ pb.head).z, (rig.matrix_world @ pb.tail).z)
+                fix[f] = rest[s_] - low
+    known = sorted(fix)
+    for f in range(n):
+        if f not in fix:
+            prev = max([k for k in known if k < f] or [known[-1] - n]); nxt = min([k for k in known if k > f] or [known[0] + n])
+            a_, b_ = fix[prev % n], fix[nxt % n]; x = (f - prev) / (nxt - prev)
+            fix[f] = a_ + (b_ - a_) * x
+    pb = rig.pose.bones['Pelvis']
+    base = []
+    for f in range(n):
+        bpy.context.scene.frame_set(f); base.append(pb.location.copy())
+    for f in range(n + 1):
+        pb.location = base[f % n] + vlocal('Pelvis', (0, 0, fix[f % n])); pb.keyframe_insert('location', frame=f)
+    print('GROUNDLOCK', action_name, [round(fix[f], 3) for f in range(n)])
+    # The heavy glass trails the body's real bob by 2.5 frames: it sinks into the collar as the body lands and
+    # floats up late after the push-off. The collar (Neck) trails 1.5 frames by a smaller share, so the two add up.
+    Z = []
+    for f in range(n):
+        bpy.context.scene.frame_set(f); Z.append((rig.matrix_world @ pb.head).z)
+    keys = [(f / n, Z[f]) for f in range(n)]
+    hb = rig.pose.bones['Head']
+    hbase = []
+    for f in range(n):
+        bpy.context.scene.frame_set(f); hbase.append(hb.location.copy())
+    offs = []
+    for f in range(n + 1):
+        late = curve(keys, ((f % n) - 2.5) / n)
+        off = 0.32 * (late - Z[f % n])          # linear (no clamp to saturate into a pop): at most ~3 cm here
+        offs.append(round(off, 3))
+        hb.location = hbase[f % n] + vlocal('Head', (0, 0, off)); hb.keyframe_insert('location', frame=f)
+    nb = rig.pose.bones['Neck']
+    nbase = []
+    for f in range(n):
+        bpy.context.scene.frame_set(f); nbase.append(nb.location.copy())
+    for f in range(n + 1):
+        off = 0.15 * (curve(keys, ((f % n) - 1.5) / n) - Z[f % n])
+        nb.location = nbase[f % n] + vlocal('Neck', (0, 0, off)); nb.keyframe_insert('location', frame=f)
+    print('GLASSLAG', action_name, offs[:n])
+
+key('MenuIdle', MENU_FRAMES, menu_idle, True)
+key('Select', SELECT_FRAMES, select, False)
+key('Idle', IDLE_FRAMES, idle, True)
+key('Run', RUN_FRAMES, run, True)
+ground_lock('Run')
+key('Flip', FLIP_FRAMES, flip, False)
 def lean_report():
     rig.animation_data.action = bpy.data.actions['Run']
     if hasattr(rig.animation_data, 'action_slot') and bpy.data.actions['Run'].slots: rig.animation_data.action_slot = bpy.data.actions['Run'].slots[0]

@@ -156,15 +156,15 @@ public class HgaTests
     {
         var h = Shipped();
         Assert.Equal(20, h.BoneCount);
-        Assert.Equal(30, h.Clips["Idle"].Frames);
+        Assert.Equal(90, h.Clips["Idle"].Frames); // one slow breath, 3 s
         Assert.True(h.Clips["Idle"].Loop);
         Assert.Equal(0.5333f, h.Clips["Run"].Length, 3); // the game's Move clip is 0.534 s
         Assert.True(h.Clips["Run"].Loop);
         Assert.False(h.Clips["Flip"].Loop);
         Assert.True(h.Clips["MenuIdle"].Loop); // select-screen pose (0.5.1)
-        Assert.Equal(40, h.Clips["MenuIdle"].Frames);
+        Assert.Equal(94, h.Clips["MenuIdle"].Frames); // 6 ticks of 14 frames + the rewind
         Assert.False(h.Clips["Select"].Loop);
-        Assert.Equal(24, h.Clips["Select"].Frames);
+        Assert.Equal(27, h.Clips["Select"].Frames);
         foreach (var n in new[] { "Root", "Pelvis", "Head", "Neck", "Hand.L", "Foot.R", "FlapFront", "FlapBack" }) Assert.True(h.IndexOf(n) >= 0, n);
     }
 
@@ -241,9 +241,9 @@ public class HgaTests
         var c = h.Clips["Flip"];
         int head = h.IndexOf("Head");
         var first = c.Poses[head].Rot;
-        var mid = c.Poses[c.Frames / 2 * h.BoneCount + head].Rot;
         var last = c.Poses[(c.Frames - 1) * h.BoneCount + head].Rot;
-        Assert.True(Q.AngleDeg(first, mid) > 90f);
+        float most = Enumerable.Range(0, c.Frames).Max(f => Q.AngleDeg(first, c.Poses[f * h.BoneCount + head].Rot));
+        Assert.True(most > 150f); // it goes (about) upside down on the way round
         Assert.True(Q.AngleDeg(first, last) < 15f);
     }
 

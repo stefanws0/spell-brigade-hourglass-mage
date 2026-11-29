@@ -24,6 +24,12 @@ public class HourglassAnimator : MonoBehaviour
     private HgaClip? _idle, _run, _flip, _select, _shot;
     private BonePose[]? _a, _b;
     private readonly ClipMixer _mixer = new();
+    private readonly HeadSpring _spring = new();
+    private int _head = -1, _neck = -1;
+    private float _collarFraction;
+    private Transform? _model;
+    private Vector3 _lastPos, _vel, _acc;
+    private bool _hasLast;
     private bool _broken, _hasMoving, _hasSpeed, _menu;
 
     public HourglassAnimator(IntPtr ptr) : base(ptr)
@@ -94,6 +100,17 @@ public class HourglassAnimator : MonoBehaviour
             }
 
             _bones = bones;
+            _model = model;
+            _head = _anim.IndexOf("Head");
+            _neck = _anim.IndexOf("Neck");
+            if (_head >= 0 && _neck >= 0)
+            {
+                // the glass leans about the top of the collar (10 cm above the Neck joint), so its foot stays seated
+                var hp = _anim.Bones[_head].Rest.Pos;
+                float len = MathF.Sqrt(hp.X * hp.X + hp.Y * hp.Y + hp.Z * hp.Z);
+                _collarFraction = len > 0.001f ? Math.Clamp(0.10f / len, 0f, 1f) : 0f;
+            }
+
             ModLog.InfoOnce(_menu ? "anim-ok-menu" : "anim-ok",
                 $"HourglassAnimator running ({bones.Length} bones, IsMoving {_hasMoving}, SpeedMultiplier {_hasSpeed}, idle clip {_idle?.Name}{(_menu ? ", menu model" : "")}).");
             return true;
@@ -104,6 +121,67 @@ public class HourglassAnimator : MonoBehaviour
             ModLog.Error($"HourglassAnimator init failed: {ex}");
             return false;
         }
+    }
+
+    /// <summary>
+    /// The glass's secondary motion from the character's real movement: world velocity and acceleration of the model,
+    /// smoothed, turned into his own frame and fed to <see cref="HeadSpring"/>; the lean is applied about the top of
+    /// the collar on top of the clip's pose.
+    /// </summary>
+    private void ApplyHeadSpring(float dt)
+    {
+        if (_head < 0 || _neck < 0 || _model == null || !(dt > 0f)) return;
+        if (!ModConfig.HeadSpring.Value)
+        {
+            _hasLast = false;
+            return;
+        }
+
+        var pos = _model.position;
+        if (!_hasLast)
+        {
+            _lastPos = pos;
+            _vel = _acc = Vector3.zero;
+            _spring.Reset();
+            _hasLast = true;
+            return;
+        }
+
+        var v = (pos - _lastPos) / dt;
+        _lastPos = pos;
+        if (v.sqrMagnitude > 400f) // teleport / respawn: start over
+        {
+            _vel = Vector3.zero;
+            _acc = Vector3.zero;
+            _spring.Reset();
+            return;
+        }
+
+        v.y = 0f;
+        float k = 1f - MathF.Exp(-dt / 0.04f); // smoothing: physics steps and network jitter
+        var vSmooth = Vector3.Lerp(_vel, v, k);
+        var a = (vSmooth - _vel) / dt;
+        _vel = vSmooth;
+        _acc = Vector3.Lerp(_acc, a, 1f - MathF.Exp(-dt / 0.05f));
+
+        var fwd = _model.forward; fwd.y = 0f;
+        if (fwd.sqrMagnitude < 1e-4f) return;
+        fwd.Normalize();
+        var right = new Vector3(fwd.z, 0f, -fwd.x);
+        _spring.Stiffness = ModConfig.HeadStiffness.Value;
+        _spring.Damping = ModConfig.HeadDamping.Value;
+        _spring.Gain = ModConfig.HeadGain.Value;
+        _spring.MaxTilt = Math.Clamp(ModConfig.HeadMaxTilt.Value, 0f, 20f);
+        _spring.Step(dt, Vector3.Dot(_acc, fwd), Vector3.Dot(_acc, right));
+        if (Math.Abs(_spring.TiltForward) < 0.01f && Math.Abs(_spring.TiltRight) < 0.01f) return;
+
+        var head = _bones![_head];
+        var neck = _bones[_neck];
+        var pivot = Vector3.Lerp(neck.position, head.position, _collarFraction);
+        // forward lean turns the top towards +fwd about the right axis; a lean to the right about -fwd
+        var q = Quaternion.AngleAxis(_spring.TiltForward, right) * Quaternion.AngleAxis(-_spring.TiltRight, fwd);
+        head.position = pivot + q * (head.position - pivot);
+        head.rotation = q * head.rotation;
     }
 
     private static bool IsMenuModel(Transform? t)
@@ -164,6 +242,8 @@ public class HourglassAnimator : MonoBehaviour
                 bones[i].localPosition = new Vector3(p.Pos.X, p.Pos.Y, p.Pos.Z);
                 bones[i].localRotation = new Quaternion(p.Rot.X, p.Rot.Y, p.Rot.Z, p.Rot.W);
             }
+
+            if (!_menu) ApplyHeadSpring(Time.deltaTime);
         }
         catch (Exception ex)
         {

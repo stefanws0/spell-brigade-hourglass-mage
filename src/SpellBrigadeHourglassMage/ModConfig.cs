@@ -45,6 +45,8 @@ internal static class ModConfig
     public static ConfigEntry<bool> DebugHotkey = null!;
     public static ConfigEntry<RigMode> Rig = null!;
     public static ConfigEntry<DialStyleMode> DialStyle = null!;
+    public static ConfigEntry<bool> HeadSpring = null!;
+    public static ConfigEntry<float> HeadStiffness = null!, HeadDamping = null!, HeadGain = null!, HeadMaxTilt = null!;
 
     public static void Init(ConfigFile cfg)
     {
@@ -80,6 +82,12 @@ internal static class ModConfig
         Rig = cfg.Bind("Model", "Rig", RigMode.Own,
             "Own: the Hourglass Mage's own skeleton with its own Idle, Run and Flip animations. Eugenie: the 0.2.0 fallback, " +
             "the hourglass mesh on Eugenie's skeleton with her animations (use it if the own rig misbehaves). Restart the game after changing.");
+        HeadSpring = cfg.Bind("Model", "HeadSpring", true,
+            "The heavy glass leans and wobbles with Horatio's real movement (starting, stopping, turning) and settles.");
+        HeadStiffness = cfg.Bind("Model", "HeadSpringStiffness", 90f, "Spring constant: higher = quicker, snappier wobble.");
+        HeadDamping = cfg.Bind("Model", "HeadSpringDamping", 9f, "Damping: higher settles sooner; 19 = no overshoot at all.");
+        HeadGain = cfg.Bind("Model", "HeadSpringGain", 0.35f, "Degrees of lean per m/s² of acceleration.");
+        HeadMaxTilt = cfg.Bind("Model", "HeadSpringMaxTilt", 10f, "Largest lean in degrees (the glass stays seated in its collar).");
         DebugHotkey = cfg.Bind("Debug", "Hotkey", false,
             "For testing: Ctrl+G opens the bubble on your own Hourglass Mage right away (it still needs to be off cooldown).");
     }
