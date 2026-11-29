@@ -14,11 +14,17 @@ public enum RigMode
 
 public enum DialStyleMode
 {
-    /// <summary>Drawn with the game's own magic-circle shader (MagicGlow) and white brush masks.</summary>
+    /// <summary>Drawn with the game's own magic-circle shader (MagicGlow) and white brush masks (0.5-0.7.11; same as Classic).</summary>
     Game,
 
     /// <summary>The 0.4.x painted dial with the mod's own simple shader.</summary>
     Painted,
+
+    /// <summary>0.8.0 (look "D"): a painted brass frame, chunky markers and one long hand over a sepia interior.</summary>
+    BrassSepia,
+
+    /// <summary>The glowing game-shader dial of 0.5-0.7.11 (the old "Game" value).</summary>
+    Classic,
 }
 
 public enum VertexColorMode
@@ -51,6 +57,12 @@ internal static class ModConfig
     public static ConfigEntry<bool> DebugHotkey = null!;
     public static ConfigEntry<RigMode> Rig = null!;
     public static ConfigEntry<DialStyleMode> DialStyle = null!;
+
+    /// <summary>True when this start moved the old default DialStyle (Game) to BrassSepia.</summary>
+    public static bool DialStyleMigrated;
+    public static ConfigEntry<float> SepiaStrength = null!;
+    public static ConfigEntry<bool> FeelShake = null!, FeelSounds = null!, FeelHaptics = null!, FeelSnapshot = null!;
+    public static ConfigEntry<string> SoundActivation = null!, SoundTick = null!, SoundFinalTick = null!, SoundEnd = null!, SoundSnapshot = null!;
     public static ConfigEntry<bool> UseVfxBundle = null!;
     public static ConfigEntry<DialPaletteName> DialPalette = null!;
     public static ConfigEntry<bool> HeadSpring = null!;
@@ -95,10 +107,28 @@ internal static class ModConfig
             "Vertex colours given to the model. The game's wizard shader uses the mesh's vertex colour as an effect mask; " +
             "if the model looks wrong in game (too dark, glowing, flat), try White or Black.");
         SlowedEnemyEffect = cfg.Bind("Visual", "SlowedEnemyEffect", true,
-            "Violet and gold sand around every enemy the bubble is slowing (visual only, shown on every player's screen).");
-        DialStyle = cfg.Bind("Visual", "DialStyle", DialStyleMode.Game,
-            "Game: the clock dial is drawn with the game's own magic-circle shader (found in memory at runtime) and brush masks. " +
-            "Painted: the 0.4.x painted dial. Game falls back to Painted by itself if the game's shader isn't found.");
+            "Sand around every enemy the bubble is slowing (visual only, shown on every player's screen).");
+        DialStyle = cfg.Bind("Visual", "DialStyle", DialStyleMode.BrassSepia,
+            "BrassSepia (0.8.0): a painted brass clock frame with chunky markers and one long hand over an old-photo sepia interior. " +
+            "Classic: the glowing game-shader dial of 0.5-0.7.11 (Game is the same). Painted: the 0.4.x painted dial.");
+        // 0.8.0: Stefan picked look D. A config still on the old default (Game) moves to it; Classic or Painted stay.
+        if (DialStyle.Value == DialStyleMode.Game)
+        {
+            DialStyle.Value = DialStyleMode.BrassSepia;
+            DialStyleMigrated = true;
+        }
+        SepiaStrength = cfg.Bind("Visual", "SepiaStrength", 0.7f,
+            new ConfigDescription("BrassSepia: how strongly the ground inside the dial turns old-photo sepia (0 = not at all).", new AcceptableValueRange<float>(0f, 1f)));
+        FeelShake = cfg.Bind("Feel", "ScreenShake", true, "A small screen shake when your Last Grain opens and closes (never for other players' bubbles).");
+        FeelSounds = cfg.Bind("Feel", "Sounds", true, "Game sounds for Last Grain: activation, a tick every second, the end (other players' at half volume).");
+        FeelHaptics = cfg.Bind("Feel", "Haptics", true, "A short controller rumble when your Last Grain opens.");
+        FeelSnapshot = cfg.Bind("Feel", "Snapshot", false, "Also run the game's 'dark sludge' audio snapshot (muffled sound) while your bubble is open.");
+        SoundActivation = cfg.Bind("Feel", "ActivationSound", "bell spawn",
+            "FMOD event for the activation: a full event path (event:/...) or words that must all appear in the path (picked from the game's banks; logged).");
+        SoundTick = cfg.Bind("Feel", "TickSound", "timertick", "FMOD event for each tick (words or a full path; the final-seconds variant is skipped).");
+        SoundFinalTick = cfg.Bind("Feel", "FinalTickSound", "timertick finalseconds", "FMOD event for the ticks in the last 3 seconds.");
+        SoundEnd = cfg.Bind("Feel", "EndSound", "bell detonate", "FMOD event for the end of the bubble.");
+        SoundSnapshot = cfg.Bind("Feel", "SnapshotSound", "snapshot darksludge", "FMOD snapshot used when Feel.Snapshot is on.");
         DialPalette = cfg.Bind("Visual", "DialPalette", DialPaletteName.SunlitGold,
             "Colours of the clock dial (game style): SunlitGold (A), AmberSand (B), FrozenTime (C), Minimal (D, rim and hands only), " +
             "SandVortex (E, mostly sand), Classic (the 0.5-0.6.2 violet look). Previews: docs/concepts/last-grain/options_v2.");
@@ -115,7 +145,7 @@ internal static class ModConfig
         HeadMaxTilt = cfg.Bind("Model", "HeadSpringMaxTilt", 4f, "Largest lean in degrees, at most 4 (the hourglass rocks on its base; more would lift the rim off the body).");
         DebugHotkey = cfg.Bind("Debug", "Hotkey", false,
             "For testing: Ctrl+G opens the bubble on your own Hourglass Mage right away (cooldown and health ignored) and saves two screenshots " +
-            "into BepInEx/HourglassCaptures (0.6 s and 3 s in); Ctrl+F12 saves a screenshot any time (menu, select screen, run).");
+            "into BepInEx/HourglassCaptures (0.1, 0.4, 0.6, 2, 3, 5.5 and 6.1 s in); Ctrl+F12 saves a screenshot any time (menu, select screen, run).");
     }
 
     public static LastGrainSettings Settings() => new()

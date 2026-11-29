@@ -9,12 +9,14 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// Debug screenshots, so the model can be checked in the real game instead of only in Blender renders (0.7.1/0.7.2
 /// looked clean in Blender and broke in game). With Debug.Hotkey on: Ctrl+F12 saves a screenshot (select screen,
-/// menu, run), and Ctrl+G (Last Grain) also saves two, 0.6 s and 3 s into the bubble. Files go to
+/// menu, run), and Ctrl+G (Last Grain) also saves seven, 0.1, 0.4, 0.6, 2, 3, 5.5 and 6.1 s into the bubble. Files go to
 /// BepInEx\HourglassCaptures\. Each capture logs the skinning quality the game draws Horatio with.
 /// </summary>
 public static class DebugCapture
 {
-    private static float _shotAt1 = -1f, _shotAt2 = -1f;
+    // seconds after Ctrl+G (Last Grain) to shoot: the brass dial's review moments (0.8.0) plus the old 0.6 / 3 s
+    private static readonly float[] GrainTimes = { 0.1f, 0.4f, 0.6f, 2f, 3f, 5.5f, 6.1f };
+    private static readonly float[] Due = new float[GrainTimes.Length];
 
     public static void Tick(float real)
     {
@@ -23,10 +25,15 @@ public static class DebugCapture
         if (k != null && (k.leftCtrlKey.isPressed || k.rightCtrlKey.isPressed))
         {
             if (k.f12Key.wasPressedThisFrame) Shoot("manual");
-            if (k.gKey.wasPressedThisFrame) { _shotAt1 = real + 0.6f; _shotAt2 = real + 3f; }
+            if (k.gKey.wasPressedThisFrame)
+                for (int i = 0; i < GrainTimes.Length; i++) Due[i] = real + GrainTimes[i];
         }
-        if (_shotAt1 > 0f && real >= _shotAt1) { _shotAt1 = -1f; Shoot("lastgrain_0.6s"); }
-        if (_shotAt2 > 0f && real >= _shotAt2) { _shotAt2 = -1f; Shoot("lastgrain_3s"); }
+        for (int i = 0; i < GrainTimes.Length; i++)
+            if (Due[i] > 0f && real >= Due[i])
+            {
+                Due[i] = -1f;
+                Shoot($"lastgrain_{GrainTimes[i]:0.0#}s");
+            }
     }
 
     private static void Shoot(string tag)
