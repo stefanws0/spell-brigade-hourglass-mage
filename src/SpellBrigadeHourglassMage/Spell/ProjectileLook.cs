@@ -35,6 +35,8 @@ internal static class ProjectileLook
         public float Spin;
         public float Born;
         public TrailRenderer? Trail;
+        public Material? FieldMat, SwirlMat, SmearMat, TrailMat;
+        public int Element = -1;
     }
 
     private static readonly Dictionary<IntPtr, Look> Looks = new();
@@ -66,7 +68,7 @@ internal static class ProjectileLook
         }
     }
 
-    private static void Postfix(ProjectileSpell __instance, ProjectileController __result)
+    private static void Postfix(ProjectileSpell __instance, ProjectileController __result, ElementType element)
     {
         if (__result == null || __instance == null) return;
         try
@@ -81,6 +83,7 @@ internal static class ProjectileLook
             {
                 look.Born = Time.time; // launch squash
                 look.Trail?.Clear();
+                Colour(look, element);
             }
 
             if (ours) Hide(look);
@@ -126,9 +129,11 @@ internal static class ProjectileLook
         var field = MeshBuild.New("HourglassMage_CogField");
         MeshBuild.Swirl(field, Solids.Swirl(0f, hole, 1f, 0f, 32, 3));
         var fm = Field.Create("CogField", 3001);
+        look.FieldMat = fm;
         Field.Set(fm, (1f, 0.82f, 0.30f), 1.5f, 1f);
         MeshBuild.Part(holder.transform, "Field", field, fm, Vector3.zero);
         var fo = Field.Overlay("CogFieldSwirl", 3002);
+        look.SwirlMat = fo;
         if (fo != null)
         {
             Field.Set(fo, (1f, 0.82f, 0.30f), 1.5f, Field.OverlayFade);
@@ -137,9 +142,10 @@ internal static class ProjectileLook
         var smear = MeshBuild.New("HourglassMage_CogSmear");
         MeshBuild.Swirl(smear, Solids.Swirl(0.9f, 1.25f, 1f, 0f, 48, 2));
         var sm = SpellMaterials.Energy("CogSmear", SpellMaterials.RimSwirlName, 3003, out _);
-        SpellMaterials.SetEnergy(sm, new Color(2.4f, 1.7f, 0.3f, 1f), new Color(1f, 0.8f, 0.3f, 1f), 1f, 0.4f);
+        look.SmearMat = sm;
+        SpellMaterials.SetEnergy(sm, new Color(2.4f, 1.7f, 0.3f, 1f), new Color(1f, 0.8f, 0.3f, 1f), 1f, WatchMath.SmearFade(SpellConfig.BoltSpin.Value));
         MeshBuild.Part(holder.transform, "Smear", smear, sm, Vector3.zero);
-        look.Trail = SandTrail(projectile.transform);
+        look.Trail = SandTrail(projectile.transform, out look.TrailMat);
         look.Gear = holder.transform;
         Looks[key] = look;
         if (_logged++ < 3)
@@ -211,7 +217,7 @@ internal static class ProjectileLook
 
             if (!look.Ours || !look.Projectile.activeInHierarchy) continue;
             Hide(look);
-            look.Spin = (look.Spin + WatchMath.CogSpin * dt) % 360f;
+            look.Spin = (look.Spin + SpellConfig.BoltSpin.Value * dt) % 360f;
             look.Gear.rotation = Quaternion.Euler(0f, look.Spin, 0f) * Quaternion.Euler(90f, 0f, 0f);
             float lossy = Mathf.Max(0.0001f, look.Projectile.transform.lossyScale.x);
             look.Gear.localScale = Vector3.one * (SpellConfig.BoltSize.Value / 2f / lossy * WatchMath.Squash(Time.time - look.Born));
@@ -242,8 +248,9 @@ internal static class ProjectileLook
     }
 
     /// <summary>A thin sand-coloured trail, 0.25 s long (the game's Trail6 texture when it's in memory).</summary>
-    private static TrailRenderer? SandTrail(Transform projectile)
+    private static TrailRenderer? SandTrail(Transform projectile, out Material? mat)
     {
+        mat = null;
         try
         {
             var go = new GameObject("HourglassMage_SandTrail");
@@ -253,8 +260,9 @@ internal static class ProjectileLook
             tr.widthMultiplier = 0.12f;
             tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             tr.receiveShadows = false;
-            _trailMat ??= Fx.TexturedMaterial("HourglassMage_SandTrail", SpellMaterials.GameTexture("Trail6"), new Color(0.88f, 0.70f, 0.42f, 0.7f), 3000);
-            if (_trailMat != null) tr.sharedMaterial = _trailMat;
+            // one per bolt: its colour follows the cast's element (sand for none)
+            mat = Fx.TexturedMaterial("HourglassMage_SandTrail", SpellMaterials.GameTexture("Trail6"), new Color(0.88f, 0.70f, 0.42f, 0.7f), 3000);
+            if (mat != null) tr.sharedMaterial = mat;
             return tr;
         }
         catch (Exception ex)
@@ -264,7 +272,28 @@ internal static class ProjectileLook
         }
     }
 
-    private static Material? _trailMat;
+    /// <summary>The cast's element on the cog's magic: field, swirl, smear, trail (the painted body stays gold).</summary>
+    private static void Colour(Look look, ElementType element)
+    {
+        if (look.Element == (int)element) return;
+        look.Element = (int)element;
+        var c = ElementColorsGame.For(element);
+        if (c.IsGold)
+        {
+            Field.Set(look.FieldMat, (1f, 0.82f, 0.30f), 1.5f, 1f);
+            Field.Set(look.SwirlMat, (1f, 0.82f, 0.30f), 1.5f, Field.OverlayFade);
+            SpellMaterials.SetEnergy(look.SmearMat, new Color(2.4f, 1.7f, 0.3f, 1f), new Color(1f, 0.8f, 0.3f, 1f), 1f, WatchMath.SmearFade(SpellConfig.BoltSpin.Value));
+            Fx.SetColor(look.TrailMat, new Color(0.88f, 0.70f, 0.42f, 0.7f));
+            return;
+        }
+
+        var b = c.Base;
+        Field.Set(look.FieldMat, (b.R, b.G, b.B), 1.5f, 1f);
+        Field.SetSwirl(look.SwirlMat, c.Swirl1, c.Swirl2, 1.5f, Field.OverlayFade);
+        SpellMaterials.SetEnergy(look.SmearMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2.Normalized()), 1f, WatchMath.SmearFade(SpellConfig.BoltSpin.Value));
+        var t = c.Trail.Normalized();
+        Fx.SetColor(look.TrailMat, new Color(t.R, t.G, t.B, 0.7f));
+    }
 
     private static Mesh GearMesh()
     {

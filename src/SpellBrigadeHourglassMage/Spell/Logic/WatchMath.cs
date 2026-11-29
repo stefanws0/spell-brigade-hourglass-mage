@@ -11,7 +11,8 @@ public static class WatchMath
     public const float WobbleDegrees = 2f;
     public const float WobbleHz = 12f;
     public const float FieldSpin = 220f;      // degrees per second the field's swirl turns
-    public const float CogSpin = 1400f;       // degrees per second
+    /// <summary>The vanilla Sawblade's blade spin: its "Rotation" clip turns SawBlade/Blades 360° in 0.8333 s (432°/s).</summary>
+    public const float CogSpin = 432f;       // degrees per second (the BoltSpin setting's default)
     public const float SquashTime = 0.08f;
     public const float GearFlight = 0.7f;
     public const float RingTime = 0.25f;
@@ -55,6 +56,23 @@ public static class WatchMath
         return Lerp(orange, red, (fill - 0.5f) / 0.5f * 0.5f);
     }
 
+    /// <summary>
+    /// The bank warning when the field has an element's colour (gold > orange > red would clash with Fire): brightness
+    /// 1.0 at the pin, 1.4 at 50 %, 1.6 just below lethal; once lethal a fast pulse (8 Hz) and a white-hot core
+    /// (<paramref name="fill"/> = bank / current health). Returns the brightness and how far to mix towards white.
+    /// </summary>
+    public static (float Bright, float White) ElementBank(float fill, float now)
+    {
+        fill = Clamp01(fill);
+        if (fill >= 1f)
+        {
+            float pulse = 0.5f + 0.5f * MathF.Sin(now * 8f * 2f * MathF.PI);
+            return (1.5f + 0.4f * pulse, 0.35f + 0.25f * pulse);
+        }
+
+        return (1f + 0.8f * MathF.Min(fill, 0.5f) + 0.4f * MathF.Max(0f, fill - 0.5f), 0f);
+    }
+
     /// <summary>Degrees of the pie's soft edge along the hand (fading out towards the hand).</summary>
     public const float SoftEdge = 10f;
 
@@ -66,6 +84,12 @@ public static class WatchMath
 
     private static (float, float, float) Lerp((float r, float g, float b) a, (float r, float g, float b) b, float t) =>
         (a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t);
+
+    /// <summary>
+    /// The cog's rotational smear strength for its spin: 0.4 at a fast 1400°/s, scaled down with the spin (0.12 at the
+    /// vanilla 432°/s) and never below 0.05, so a slow cog doesn't wear a blur it wouldn't have.
+    /// </summary>
+    public static float SmearFade(float spin) => MathF.Max(0.05f, MathF.Min(0.4f, 0.4f * MathF.Abs(spin) / 1400f));
 
     /// <summary>The cog's launch squash: 1.2 → 1.0 over 80 ms.</summary>
     public static float Squash(float age) => 1f + 0.2f * (1f - Clamp01(age / SquashTime));

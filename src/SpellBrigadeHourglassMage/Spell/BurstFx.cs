@@ -25,13 +25,14 @@ internal static class BurstFx
         public Vector3 Pos;
         public float Radius, Start;
         public bool Strong;
+        public Color RingTint, RingGlow, FlashTint, FlashGlow;
         public bool Busy;
     }
 
     private static readonly List<Burst> Pool = new();
     private static GameObject? _holder;
 
-    public static void Play(Vector3 pos, float radius, bool strong)
+    public static void Play(Vector3 pos, float radius, bool strong, ElementColors? look = null)
     {
         if (SpellConfig.Intensity.Value <= 0f) return;
         try
@@ -51,10 +52,24 @@ internal static class BurstFx
             b.Radius = Mathf.Max(0.8f, radius);
             b.Start = Time.time;
             b.Strong = strong;
+            look ??= ElementLook.Gold;
+            if (look.IsGold)
+                (b.RingTint, b.RingGlow, b.FlashTint, b.FlashGlow) = (RingTint, RingGlow, FlashTint, FlashGlow);
+            else
+            {
+                var n = look.Base;
+                b.RingTint = ElementColorsGame.ToColor(n);
+                b.RingGlow = ElementColorsGame.ToColor(look.Core1.Normalized(3.5f));
+                b.FlashTint = ElementColorsGame.ToColor(n.Lerp(new Rgb(1f, 1f, 1f), 0.4f));
+                b.FlashGlow = ElementColorsGame.ToColor(look.Core1.Normalized(3f));
+            }
+
+            var spark = look.IsGold ? new Color(1.5f, 1.15f, 0.4f, 1f) : ElementColorsGame.ToColor(look.Spark.Normalized(1.5f));
             b.Root.transform.position = pos + Vector3.up * 0.12f;
             b.Root.SetActive(true);
             var main = b.Sand.main;
             main.startSpeed = new ParticleSystem.MinMaxCurve(strong ? 3.2f : 1.6f);
+            main.startColor = new ParticleSystem.MinMaxGradient(spark);
             b.Sand.transform.localPosition = new Vector3(0f, 0.6f, 0f);
             if (!b.Sand.isPlaying) b.Sand.Play();
             b.Sand.Emit(strong ? 18 : 8);
@@ -100,13 +115,13 @@ internal static class BurstFx
         float flashA = (1f - flashT) * k;
         if (GameVfx.Available)
         {
-            GameVfx.SetGlow(b.RingMat, RingTint, RingGlow, ringA);
-            GameVfx.SetGlow(b.FlashMat, FlashTint, FlashGlow, flashA * 0.8f);
+            GameVfx.SetGlow(b.RingMat, b.RingTint, b.RingGlow, ringA);
+            GameVfx.SetGlow(b.FlashMat, b.FlashTint, b.FlashGlow, flashA * 0.8f);
         }
         else
         {
-            Fx.SetColor(b.RingMat, new Color(1f, 0.78f, 0.25f, ringA));
-            Fx.SetColor(b.FlashMat, new Color(1f, 0.85f, 0.45f, flashA * 0.6f));
+            Fx.SetColor(b.RingMat, new Color(b.RingTint.r, b.RingTint.g, b.RingTint.b, ringA));
+            Fx.SetColor(b.FlashMat, new Color(b.FlashTint.r, b.FlashTint.g, b.FlashTint.b, flashA * 0.6f));
         }
     }
 

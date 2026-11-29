@@ -43,6 +43,19 @@ internal static class Field
     /// <summary>The overlay's strength against the face.</summary>
     public const float OverlayFade = 0.5f;
 
+    /// <summary>The swirl (an energy material) in explicit HDR colours, like a vanilla Sawblade_Swirl_* (_Color1/_Color2).</summary>
+    public static void SetSwirl(Material? m, Rgb c1, Rgb c2, float bright, float fade)
+    {
+        if (m == null) return;
+        if (m.HasProperty("_Emission_Color"))
+        {
+            Set(m, (c1.Normalized().R, c1.Normalized().G, c1.Normalized().B), bright, fade);
+            return;
+        }
+
+        SpellMaterials.SetEnergy(m, new Color(c1.R, c1.G, c1.B, 1f), new Color(c2.R, c2.G, c2.B, 1f), bright, fade);
+    }
+
     /// <summary>Colour and brightness (1 = normal) of a field made by <see cref="Create"/>.</summary>
     public static void Set(Material? m, (float R, float G, float B) c, float bright, float fade)
     {

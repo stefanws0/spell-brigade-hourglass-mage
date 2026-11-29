@@ -98,7 +98,7 @@ internal static class DamageHook
                     $"Borrowed Time: first bolt hit seen (client {spell.OwnerClientId}, {amount:0.#} damage, {lost:0.#} health lost)."));
             }
 
-            ClockSystem.OnBoltHit(__instance, spell.OwnerClientId, Time.time);
+            ClockSystem.OnBoltHit(__instance, spell.OwnerClientId, Time.time, spell.Element);
         }
         catch (Exception ex)
         {

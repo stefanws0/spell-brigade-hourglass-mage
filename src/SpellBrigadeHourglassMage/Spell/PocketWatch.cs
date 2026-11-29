@@ -45,6 +45,7 @@ internal sealed class PocketWatch
     private readonly float _born;
     private float _hitAt = -10f, _nextTick;
     private (float R, float G, float B) _color = (1f, 0.82f, 0.3f);
+    private readonly ElementColors _look;
     private bool _lethal;
 
     // burst state
@@ -55,8 +56,9 @@ internal sealed class PocketWatch
     private bool _split;
     private bool _gone;
 
-    private PocketWatch()
+    private PocketWatch(ElementColors look)
     {
+        _look = look;
         _born = Time.time;
         _root = new GameObject("HourglassMage_PocketWatch");
         _billboard = Child(_root.transform, "Billboard");
@@ -115,7 +117,8 @@ internal sealed class PocketWatch
         // gold spark puff when it appears (and at the burst)
         try
         {
-            _sparks = Fx.Sand(_root.transform, "Sparks", 0.2f, 0f, 0.6f, 0.06f, new Color(1f, 0.86f, 0.4f, 1f), ParticleSystemShapeType.Sphere, 0.4f, speed: 1.6f);
+            var sc = look.IsGold ? new Color(1f, 0.86f, 0.4f, 1f) : ElementColorsGame.ToColor(look.Spark.Normalized(1.3f));
+            _sparks = Fx.Sand(_root.transform, "Sparks", 0.2f, 0f, 0.6f, 0.06f, sc, ParticleSystemShapeType.Sphere, 0.4f, speed: 1.6f);
             _sparks.Play();
             _sparks.Emit(10);
         }
@@ -127,11 +130,12 @@ internal sealed class PocketWatch
         SpellSound.Pin(_root.transform.position);
     }
 
-    public static PocketWatch? Create()
+    /// <param name="look">the cast's element colours (<see cref="ElementColorsGame"/>); the case stays gold whatever it is</param>
+    public static PocketWatch? Create(ElementColors look)
     {
         try
         {
-            return new PocketWatch();
+            return new PocketWatch(look);
         }
         catch (Exception ex)
         {
@@ -158,10 +162,25 @@ internal sealed class PocketWatch
         // the time left as a pie behind the hand, its swirl turning; the last 10° before the hand fade out
         float left = 1f - progress, edge = Mathf.Min(WatchMath.SoftEdge / 360f, left), step = edge / 3f;
         MeshBuild.Swirl(_fieldMesh, Solids.Swirl(0f, _faceR, left - edge, progress + edge, 48, 4, now * WatchMath.FieldSpin / 360f));
-        _color = WatchMath.FieldColor(fill);
-        float bright = 1f + 0.15f * Mathf.Clamp01(fill) + WatchMath.HitFlash(now - _hitAt), k = SpellConfig.Intensity.Value;
-        Field.Set(_field, _color, bright, k);
-        Field.Set(_overlay, _color, bright, k * Field.OverlayFade);
+        float bright, k = SpellConfig.Intensity.Value;
+        if (_look.IsGold)
+        {
+            // no element: the warning is the colour, gold > orange > red
+            _color = WatchMath.FieldColor(fill);
+            bright = 1f + 0.15f * Mathf.Clamp01(fill) + WatchMath.HitFlash(now - _hitAt);
+            Field.Set(_field, _color, bright, k);
+            Field.Set(_overlay, _color, bright, k * Field.OverlayFade);
+        }
+        else
+        {
+            // an element: its own colour; the warning is brightness, then a fast pulse and a white-hot core at lethal
+            var (b, white) = WatchMath.ElementBank(fill, now);
+            var c = _look.Base.Lerp(new Rgb(1f, 1f, 1f), white);
+            _color = (c.R, c.G, c.B);
+            bright = b + WatchMath.HitFlash(now - _hitAt);
+            Field.Set(_field, _color, bright, k);
+            Field.SetSwirl(_overlay, _look.Swirl1, _look.Swirl2, bright, k * Field.OverlayFade);
+        }
         for (int i = 0; i < 3; i++)
         {
             if (step <= 0.0005f)
@@ -174,7 +193,8 @@ internal sealed class PocketWatch
             Fx.SetColor(_edge[i], new Color(_color.R, _color.G, _color.B, 0.25f * (i + 1) * k));
         }
 
-        SpellMaterials.SetColor(_halo, new Color(_color.R * 0.4f * k, _color.G * 0.4f * k, _color.B * 0.4f * k, 0.4f * k));
+        var h = _look.IsGold ? new Rgb(_color.R, _color.G, _color.B) : _look.Halo.Normalized();
+        SpellMaterials.SetColor(_halo, new Color(h.R * 0.4f * k, h.G * 0.4f * k, h.B * 0.4f * k, 0.4f * k));
 
         if (now >= _nextTick && age > WatchMath.PopTime)
         {

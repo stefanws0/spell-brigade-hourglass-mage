@@ -19,6 +19,7 @@ internal static class ClockSystem
         public EnemyHealthContainer Health = null!;
         public Enemy? Enemy;
         public PocketWatch? Visual;
+        public ElementColors Look = ElementLook.Gold;
     }
 
     private static readonly ClockBook<Refs> Book = new();
@@ -81,21 +82,21 @@ internal static class ClockSystem
         foreach (var c in Book.All)
         {
             var hc = c.Payload.Health;
-            c.Payload.Visual ??= PocketWatch.Create();
+            c.Payload.Visual ??= PocketWatch.Create(c.Payload.Look);
             c.Payload.Visual?.Show(TopOf(c.Payload), BorrowedTimeMath.Progress(now, c.Start, c.Duration),
                 BorrowedTimeMath.Fill(c.Bank, hc.CurrentHealth), now);
         }
     }
 
     /// <summary>From the damage hook: a Borrowed Time bolt of <paramref name="owner"/> hit <paramref name="hc"/>.</summary>
-    public static void OnBoltHit(EnemyHealthContainer hc, ulong owner, float now)
+    public static void OnBoltHit(EnemyHealthContainer hc, ulong owner, float now, ElementType element = ElementType.None)
     {
         var key = Key(hc);
         if (Book.Has(key, owner) || !Alive(hc)) return;
         var identity = Horatios.Get(owner);
         var (lifeNow, lifeBase) = Horatios.Stat(identity, StatType.LifeTime);
         float duration = BorrowedTimeMath.ScaleByStat(_s.ClockDuration, lifeNow, lifeBase);
-        var refs = new Refs { Health = hc, Enemy = FindEnemy(hc) };
+        var refs = new Refs { Health = hc, Enemy = FindEnemy(hc), Look = ElementColorsGame.For(element) };
         var c = Book.TryPin(key, owner, now, duration, hc.MaxHealth, _s.BankCapMultiplier, refs);
         if (c == null) return;
         // the bolt's hit: flash on the enemy, the cog shrinking into it, the click (the watch pops in on the next frame)
@@ -136,7 +137,7 @@ internal static class ClockSystem
         // the watch cracks, the field flashes; one ring and gold sparks; a flash on the enemy, the ding, a 50 ms
         // hit-stop on that enemy only, and a very small shake for big bursts of your own
         refs.Visual?.Burst();
-        BurstFx.Play(center, radius, c.Bank > 0f);
+        BurstFx.Play(center, radius, c.Bank > 0f, refs.Look);
         ImpactFx.BurstFlash(center + Vector3.up * 0.6f);
         ImpactFx.HitStop(refs.Enemy);
         SpellSound.Burst(center);

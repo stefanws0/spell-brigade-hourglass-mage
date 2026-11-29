@@ -45,6 +45,7 @@ internal static class SpellConfig
     public static ConfigEntry<bool> ShowClocks = null!;
     public static ConfigEntry<float> ClockSize = null!;
     public static ConfigEntry<float> BoltSize = null!;
+    public static ConfigEntry<float> BoltSpin = null!;
     public static ConfigEntry<float> WatchSize = null!;
     public static ConfigEntry<FrameMaterialMode> FrameMaterial = null!;
     public static ConfigEntry<FieldStyleMode> FieldStyle = null!;
@@ -86,6 +87,9 @@ internal static class SpellConfig
             new ConfigDescription("Diameter of the clock above the enemy in metres.", new AcceptableValueRange<float>(0.2f, 4f)));
         BoltSize = cfg.Bind(V, "BoltSize", 0.6f,
             new ConfigDescription("Diameter of the spinning cogwheel bolt in metres.", new AcceptableValueRange<float>(0.2f, 2f)));
+        BoltSpin = cfg.Bind(V, "BoltSpin", WatchMath.CogSpin,
+            new ConfigDescription("How fast the cogwheel bolt spins, in degrees per second (432 = the vanilla Sawblade's blades).",
+                new AcceptableValueRange<float>(0f, 3000f)));
         WatchSize = cfg.Bind(V, "WatchSize", 0.55f,
             new ConfigDescription("Diameter of the pocket watch above a clocked enemy, in metres (about half an enemy's width).", new AcceptableValueRange<float>(0.2f, 2f)));
         FrameMaterial = cfg.Bind(V, "FrameMaterial", FrameMaterialMode.Meshy,

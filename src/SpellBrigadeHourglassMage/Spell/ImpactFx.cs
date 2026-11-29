@@ -101,7 +101,7 @@ internal static class ImpactFx
                 if (cogOn)
                 {
                     s.Cog.position = s.Pos;
-                    s.Cog.rotation = Quaternion.Euler(0f, now * WatchMath.CogSpin, 0f) * Quaternion.Euler(90f, 0f, 0f);
+                    s.Cog.rotation = Quaternion.Euler(0f, now * SpellConfig.BoltSpin.Value, 0f) * Quaternion.Euler(90f, 0f, 0f);
                     s.Cog.localScale = Vector3.one * (SpellConfig.BoltSize.Value / 2f * (1f - uc * uc));
                 }
             }
