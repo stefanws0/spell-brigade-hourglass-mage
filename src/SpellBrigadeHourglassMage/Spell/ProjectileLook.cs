@@ -10,11 +10,11 @@ using UnityEngine;
 using UnityEngine.VFX;
 
 /// <summary>
-/// Borrowed Time's bolt is a spinning yellow cogwheel. A postfix on
+/// Borrowed Time's bolt is a spinning see-through yellow cogwheel. A postfix on
 /// <c>ProjectileSpell.GetProjectileInstance(Vector3, ElementType)</c> (where the host spell takes a projectile from
 /// its pool) marks every projectile a Horatio fires: all of the Orb's own visuals on it (mesh renderers, particle
-/// renderers, VFX graphs) are hidden, and a procedural cogwheel (<see cref="Shapes.Gear"/>, flat yellow with a dark
-/// outline, no textures or bundles) is shown in their place. The game's trail renderers stay. Because the projectile's
+/// renderers, VFX graphs) are hidden, and a procedural cogwheel (<see cref="Shapes.Gear"/>, drawn with the game's own
+/// see-through yellow spell materials, no bundles) is shown in their place. The game's trail renderers stay. Because the projectile's
 /// own setup can switch its visuals back on after we got it, <see cref="Tick"/> hides them again every frame while the
 /// bolt is ours. A pooled projectile that later goes to another player's Orb gets its visuals back.
 /// 0.7.0 drew the gear with the Orb's glow material at 1.2 m, which just looked like the Orb again.
@@ -36,7 +36,7 @@ internal static class ProjectileLook
 
     private static readonly Dictionary<IntPtr, Look> Looks = new();
     private static Mesh? _gearMesh;
-    private static Material? _body, _outline;
+    private static Material? _body, _outline, _halo;
     private static int _logged;
 
     public static void Install(Harmony harmony)
@@ -101,13 +101,14 @@ internal static class ProjectileLook
             ModLog.WarnOnce("bt-vfx", $"Borrowed Time: couldn't look for VFX graphs on the bolt ({ex.Message}).");
         }
 
-        // the gear: a holder we turn flat and spin, with a dark outline copy just under the yellow body
+        // the gear: a holder we turn flat and spin: the Orb halo, a bright edge copy just under the body, the body
         var holder = new GameObject(GearName);
         holder.transform.SetParent(projectile.transform, false);
         float size = SpellConfig.BoltSize.Value;
         float lossy = Mathf.Max(0.0001f, projectile.transform.lossyScale.x);
         holder.transform.localScale = Vector3.one * (size / 2f / lossy);
-        Part(holder.transform, "Outline", Outline(), 1.14f, 0.12f);
+        Halo(holder.transform);
+        Part(holder.transform, "Edge", Edge(), 1.1f, 0.12f);
         Part(holder.transform, "Body", Body(), 1f, 0f);
         look.Gear = holder.transform;
         Looks[key] = look;
@@ -185,9 +186,21 @@ internal static class ProjectileLook
                 Looks.Remove(k);
     }
 
-    private static Material? Body() => _body ??= Fx.TexturedMaterial("HourglassMage_BT_GearBody", null, OverheadClock.Yellow, 3001);
+    // The game's own spell materials (SpellMaterials): a see-through yellow MagicGlow body (Bell armour), a brighter
+    // glowing edge just outside it, and the Orb's own additive yellow halo under it all.
+    private static Material? Body() => _body ??= SpellMaterials.Glow("BT_GearBody", new Color(1f, 0.88f, 0.25f, 0.55f), new Color(1.6f, 1.2f, 0.15f), 3002);
 
-    private static Material? Outline() => _outline ??= Fx.TexturedMaterial("HourglassMage_BT_GearOutline", null, new Color(0.17f, 0.11f, 0.06f, 1f), 3000);
+    private static Material? Edge() => _outline ??= SpellMaterials.Glow("BT_GearEdge", new Color(1f, 0.96f, 0.7f, 0.9f), new Color(2.4f, 2.1f, 0.9f), 3001);
+
+    private static Material? HaloMat() => _halo ??= SpellMaterials.Halo("BT_GearHalo", new Color(1f, 0.91f, 0.17f, 0.4f), 3000);
+
+    /// <summary>The Orb's soft additive glow as a flat disc under the gear, 1.9x its size.</summary>
+    private static void Halo(Transform holder)
+    {
+        var go = Fx.Primitive(PrimitiveType.Quad, "Halo", holder, HaloMat());
+        go.transform.localScale = new Vector3(3.8f, 3.8f, 1f); // the holder's unit is the gear radius
+        go.transform.localPosition = new Vector3(0f, 0f, 0.2f);
+    }
 
     private static Mesh GearMesh()
     {
