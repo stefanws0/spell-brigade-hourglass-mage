@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.17
+
+- Fix (Stefan on 0.7.16: Ctrl+G lagged, a square around the circle, the rest foggy): Last Grain's sepia layers are real
+  disc meshes now, so nothing outside the circle is tinted (the game build lacks the shader variant that kept a quad's
+  corners clear). Debug screenshots are off unless Debug.CaptureOnHotkey is on, and then one per Ctrl+G (2 s) or
+  Ctrl+B (1.5 s), at most 1920 wide, written off the main thread.
+
 ## 0.7.16
 
 - Borrowed Time's own icons in a run too: the HUD spell slot, the store and upgrade cards and the stat panels show
