@@ -82,7 +82,8 @@ internal static class CharacterSetup
             if (portrait != null) res.MainMenuPortrait = portrait;
             if (locked != null) res.MainMenuLockedPortrait = locked;
             var icon = TextureFiles.Sprite("TraitIcon.png");
-            if (icon != null) res.miniIcon = icon; // the icon next to TRAITS
+            if (icon != null) res.miniIcon = icon; // the icon next to TRAITS, and the title icon
+            SetEmotes(res);
             res.IsComingSoon = false;
             res.Disabled = false;
             res.IsIncludedInDemo = true;
@@ -105,6 +106,31 @@ internal static class CharacterSetup
         {
             _building = false;
         }
+    }
+
+    /// <summary>
+    /// Horatio's own emotes in two of the eight slots (Stefan's ChatGPT stickers): slot 1 (the laugh) and slot 7 (the
+    /// delighted one). The other slots keep the donor's (Eugenie's) until there is art for them. A fresh container, so
+    /// the donor's emotes are never touched.
+    /// </summary>
+    private static void SetEmotes(CharacterResource res)
+    {
+        var own = new (int slot, string file)[] { (1, "EmoteHappy.png"), (7, "EmoteExcited.png") };
+        var src = res.EmoteContainer?.emotes;
+        if (src == null) return;
+        var list = new Il2CppList.List<EmoteData>();
+        int replaced = 0;
+        for (int i = 0; i < src.Count; i++)
+        {
+            var e = src[i];
+            if (e == null) continue;
+            var icon = e.Icon;
+            foreach (var (slot, file) in own)
+                if ((int)e.Emote == slot && TextureFiles.Sprite(file) is { } s) { icon = s; replaced++; }
+            list.Add(new EmoteData { Emote = e.Emote, Icon = icon });
+        }
+        res.EmoteContainer = new EmoteContainer { emotes = list };
+        ModLog.Info($"Emotes: {replaced} of {list.Count} are Horatio's own.");
     }
 
     private static GameObject BuildPrefab(GameObject donor)

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.14
+
+- Stefan's own icons (made in ChatGPT, sources in art/chatgpt_icons, framed like the vanilla sprites by
+  tools/make_chatgpt_icons.py):
+  - Horatio's head sticker (miniIcon, next to TRAITS and as the title icon): the neutral hourglass face, 173x243 like
+    the vanilla stickers;
+  - two of his eight emotes: the laugh (slot 1) and the delighted one (slot 7); the other six stay Eugenie's for now;
+  - Borrowed Time's spell icon in the game's disc-and-ring style, one per element (Default, Fire, Ice, Lightning,
+    Acid, Dark; ring colours matched to the vanilla element icons). The select screen shows the new default icon; the
+    in-run HUD and store icons still come from the host spell until the Borrowed Time code uses Game/SpellIcons.
+  (0.7.12 and 0.7.13 are the Borrowed Time thread's.)
+
 ## 0.7.11
 
 - Shoulders, the middle ground (Stefan on 0.7.9: "the arms are detached and he has holes in the armpits"): back to
