@@ -21,6 +21,13 @@ internal static class SpellMaterials
     public const string GlowName = "bell_armor_default";
     public const string HaloName = "orb_default_glow";
 
+    /// <summary>The Sawblade's own painted gold-and-steel material ("Shader Graphs/PlantSpell", opaque, lit, texture
+    /// SawBlade_default_b + emission map SawBlade_em). The cog bolt uses it with <see cref="Shapes.GearUv"/>.</summary>
+    public const string SawbladeName = "SawBlade_mesh_Default";
+
+    /// <summary>Bell's radial progress ring texture (white ring, soft edges), the game's own "timer" ring.</summary>
+    public const string ProgressRingTexture = "ProgressCircle";
+
     private static readonly Dictionary<string, Material?> Found = new();
     private static float _nextSearch;
     private static int _logged;
@@ -60,6 +67,41 @@ internal static class SpellMaterials
         SetColor(m, tint);
         Log(name, HaloName);
         return m;
+    }
+
+    /// <summary>A clone of the Sawblade's painted material, or a plain gold fallback when it isn't in memory.</summary>
+    public static Material? Sawblade(string name, int queue)
+    {
+        var src = Find(SawbladeName);
+        if (src == null) return Fx.TexturedMaterial("HourglassMage_" + name, null, new Color(0.95f, 0.68f, 0.16f, 1f), queue);
+        var m = new Material(src) { name = "HourglassMage_" + name };
+        m.hideFlags = HideFlags.HideAndDontSave;
+        Log(name, SawbladeName);
+        return m;
+    }
+
+    private static readonly Dictionary<string, Texture2D?> Textures = new();
+
+    /// <summary>A game texture found in memory by name (looked up again every few seconds until found).</summary>
+    public static Texture2D? GameTexture(string name)
+    {
+        if (Textures.TryGetValue(name, out var t) && t != null && !t.WasCollected) return t;
+        if (Textures.ContainsKey(name) && Time.realtimeSinceStartup < _nextSearch) return null;
+        _nextSearch = Time.realtimeSinceStartup + 5f;
+        Texture2D? hit = null;
+        foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<Texture2D>()))
+        {
+            var tex = o.TryCast<Texture2D>();
+            if (tex != null && tex.name == name)
+            {
+                hit = tex;
+                break;
+            }
+        }
+
+        Textures[name] = hit;
+        if (hit == null) ModLog.InfoOnce("bt-tex-" + name, $"Borrowed Time: game texture '{name}' not in memory yet; using a plain ring.");
+        return hit;
     }
 
     /// <summary>Tint, HDR glow and fade for a MagicGlow clone (alpha from _Color.a and _alpha, glow from the emission colours).</summary>
@@ -105,6 +147,6 @@ internal static class SpellMaterials
 
     private static void Log(string what, string from)
     {
-        if (_logged++ < 6) ModLog.Info($"Borrowed Time: {what} drawn with the game's '{from}' ({(from == GlowName ? "MagicGlow" : from == HaloName ? "UniversalUnlit additive" : "fallback")}).");
+        if (_logged++ < 6) ModLog.Info($"Borrowed Time: {what} drawn with the game's '{from}' ({(from == GlowName ? "MagicGlow" : from == HaloName ? "UniversalUnlit additive" : from == SawbladeName ? "PlantSpell, painted" : "fallback")}).");
     }
 }

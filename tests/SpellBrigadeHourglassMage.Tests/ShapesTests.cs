@@ -90,4 +90,17 @@ public class ShapesTests
         Assert.Equal(1, BorrowedTimeMath.BankBand(0.61f));
         Assert.Equal(2, BorrowedTimeMath.BankBand(1f));
     }
+
+    [Fact]
+    public void GearUvsStayOnTheGoldBar()
+    {
+        var (pos, _, _) = Shapes.Gear(8, 0.72f, 1f, 0.3f, 0.3f);
+        var uv = Shapes.GearUv(pos);
+        Assert.Equal(pos.Length / 3 * 2, uv.Length);
+        for (int i = 0; i < uv.Length; i += 2)
+        {
+            Assert.InRange(uv[i], 0.12f, 0.4201f);
+            Assert.InRange(uv[i + 1], 0.853f, 0.9401f);
+        }
+    }
 }

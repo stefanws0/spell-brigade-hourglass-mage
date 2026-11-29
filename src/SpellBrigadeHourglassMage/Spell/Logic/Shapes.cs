@@ -175,4 +175,30 @@ public static class Shapes
         AddTri(xy, tris, a, b, c);
         AddTri(xy, tris, a, c, d);
     }
+
+    /// <summary>
+    /// UVs for <see cref="Gear"/> positions onto the Sawblade's painted texture (SawBlade_default_b): the gold bar in
+    /// its top strip (u 0.12..0.42 of its 0.02..0.57, v 0.853..0.94). Across the bar = the radius (hole to tooth tip), so the bar's bevel
+    /// shades the gear from the hole outwards; along the bar = the angle, mirrored (0 → 0.5 → 0 round the circle) so there
+    /// is no seam. Side walls take the bar's middle.
+    /// </summary>
+    public static float[] GearUv(float[] pos, float hole = 0.3f, float tip = 1f, float halfThickness = 0.15f)
+    {
+        int n = pos.Length / 3;
+        var uv = new float[n * 2];
+        for (int i = 0; i < n; i++)
+        {
+            float x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+            float r = (float)Math.Sqrt(x * x + y * y);
+            double a = Math.Atan2(x, y) / (2 * Math.PI);
+            if (a < 0) a += 1;
+            float along = (float)(1 - Math.Abs(2 * a - 1));
+            bool face = Math.Abs(z) > halfThickness * 0.9f;
+            float across = face ? Math.Clamp((r - hole) / (tip - hole), 0f, 1f) : 0.5f;
+            uv[i * 2] = 0.12f + along * 0.3f;
+            uv[i * 2 + 1] = 0.853f + across * 0.087f;
+        }
+
+        return uv;
+    }
 }

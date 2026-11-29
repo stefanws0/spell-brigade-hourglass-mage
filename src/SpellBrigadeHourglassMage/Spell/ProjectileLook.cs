@@ -10,11 +10,11 @@ using UnityEngine;
 using UnityEngine.VFX;
 
 /// <summary>
-/// Borrowed Time's bolt is a spinning see-through yellow cogwheel. A postfix on
+/// Borrowed Time's bolt is a spinning painted gold cogwheel. A postfix on
 /// <c>ProjectileSpell.GetProjectileInstance(Vector3, ElementType)</c> (where the host spell takes a projectile from
 /// its pool) marks every projectile a Horatio fires: all of the Orb's own visuals on it (mesh renderers, particle
-/// renderers, VFX graphs) are hidden, and a procedural cogwheel (<see cref="Shapes.Gear"/>, drawn with the game's own
-/// see-through yellow spell materials, no bundles) is shown in their place. The game's trail renderers stay. Because the projectile's
+/// renderers, VFX graphs) are hidden, and a procedural cogwheel (<see cref="Shapes.Gear"/>) painted with the Sawblade's own
+/// gold material (solid and lit like every vanilla projectile core; UVs from <see cref="Shapes.GearUv"/>) is shown in their place. The game's trail renderers stay. Because the projectile's
 /// own setup can switch its visuals back on after we got it, <see cref="Tick"/> hides them again every frame while the
 /// bolt is ours. A pooled projectile that later goes to another player's Orb gets its visuals back.
 /// 0.7.0 drew the gear with the Orb's glow material at 1.2 m, which just looked like the Orb again.
@@ -28,6 +28,7 @@ internal static class ProjectileLook
     {
         public GameObject Projectile = null!;
         public Transform Gear = null!;
+        public MeshRenderer? Body;
         public readonly List<Renderer> Renderers = new();
         public readonly List<Behaviour> Effects = new();
         public bool Ours;
@@ -36,7 +37,9 @@ internal static class ProjectileLook
 
     private static readonly Dictionary<IntPtr, Look> Looks = new();
     private static Mesh? _gearMesh;
-    private static Material? _body, _outline, _halo;
+    private static Material? _body;
+    private static bool _bodyIsGame;
+    private static float _nextBodyTry;
     private static int _logged;
 
     public static void Install(Harmony harmony)
@@ -101,15 +104,13 @@ internal static class ProjectileLook
             ModLog.WarnOnce("bt-vfx", $"Borrowed Time: couldn't look for VFX graphs on the bolt ({ex.Message}).");
         }
 
-        // the gear: a holder we turn flat and spin: the Orb halo, a bright edge copy just under the body, the body
+        // the gear: a holder we turn flat and spin, with the painted gear in it
         var holder = new GameObject(GearName);
         holder.transform.SetParent(projectile.transform, false);
         float size = SpellConfig.BoltSize.Value;
         float lossy = Mathf.Max(0.0001f, projectile.transform.lossyScale.x);
         holder.transform.localScale = Vector3.one * (size / 2f / lossy);
-        Halo(holder.transform);
-        Part(holder.transform, "Edge", Edge(), 1.1f, 0.12f);
-        Part(holder.transform, "Body", Body(), 1f, 0f);
+        look.Body = Part(holder.transform, "Body", Body(), 1f, 0f);
         look.Gear = holder.transform;
         Looks[key] = look;
         if (_logged++ < 3)
@@ -123,21 +124,25 @@ internal static class ProjectileLook
         return look;
     }
 
-    private static void Part(Transform holder, string name, Material? mat, float scale, float z)
+    private static MeshRenderer Part(Transform holder, string name, Material? mat, float scale, float z)
     {
         var go = new GameObject(name);
         go.transform.SetParent(holder, false);
         go.transform.localScale = new Vector3(scale, scale, 1f);
-        go.transform.localPosition = new Vector3(0f, 0f, z); // +Z of the flat holder points down: the outline sits under the body
+        go.transform.localPosition = new Vector3(0f, 0f, z);
         go.AddComponent<MeshFilter>().sharedMesh = GearMesh();
         var mr = go.AddComponent<MeshRenderer>();
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         mr.receiveShadows = false;
         if (mat != null) mr.sharedMaterial = mat;
+        return mr;
     }
 
     private static void Hide(Look look)
     {
+        // the painted material may only have loaded after this bolt was made
+        var body = Body();
+        if (look.Body != null && body != null && look.Body.sharedMaterial != body) look.Body.sharedMaterial = body;
         foreach (var r in look.Renderers)
             if (r != null && r.enabled)
                 r.enabled = false;
@@ -186,26 +191,30 @@ internal static class ProjectileLook
                 Looks.Remove(k);
     }
 
-    // The game's own spell materials (SpellMaterials): a see-through yellow MagicGlow body (Bell armour), a brighter
-    // glowing edge just outside it, and the Orb's own additive yellow halo under it all.
-    private static Material? Body() => _body ??= SpellMaterials.Glow("BT_GearBody", new Color(1f, 0.88f, 0.25f, 0.55f), new Color(1.6f, 1.2f, 0.15f), 3002);
-
-    private static Material? Edge() => _outline ??= SpellMaterials.Glow("BT_GearEdge", new Color(1f, 0.96f, 0.7f, 0.9f), new Color(2.4f, 2.1f, 0.9f), 3001);
-
-    private static Material? HaloMat() => _halo ??= SpellMaterials.Halo("BT_GearHalo", new Color(1f, 0.91f, 0.17f, 0.4f), 3000);
-
-    /// <summary>The Orb's soft additive glow as a flat disc under the gear, 1.9x its size.</summary>
-    private static void Halo(Transform holder)
+    // The Sawblade's own painted gold material (opaque, lit, PlantSpell), like every vanilla projectile core. Until the
+    // game has it in memory a plain gold stands in; the first bolt after it loads switches to the real one.
+    private static Material? Body()
     {
-        var go = Fx.Primitive(PrimitiveType.Quad, "Halo", holder, HaloMat());
-        go.transform.localScale = new Vector3(3.8f, 3.8f, 1f); // the holder's unit is the gear radius
-        go.transform.localPosition = new Vector3(0f, 0f, 0.2f);
+        if (_body != null && (_bodyIsGame || Time.realtimeSinceStartup < _nextBodyTry)) return _body;
+        _nextBodyTry = Time.realtimeSinceStartup + 5f;
+        var m = SpellMaterials.Sawblade("BT_GearBody", 2000);
+        bool game = m != null && m.shader != null && m.shader.name.Contains("PlantSpell");
+        if (_body == null || game)
+        {
+            if (_body != null && _body != m) UnityEngine.Object.Destroy(_body);
+            _body = m;
+            _bodyIsGame = game;
+        }
+        else if (m != null) UnityEngine.Object.Destroy(m); // another fallback copy: not needed
+
+        return _body;
     }
 
     private static Mesh GearMesh()
     {
         if (_gearMesh != null) return _gearMesh;
         var (pos, nor, tris) = Shapes.Gear(8, 0.72f, 1f, 0.3f, 0.3f);
+        var uvs = Shapes.GearUv(pos, 0.3f, 1f, 0.15f);
         int n = pos.Length / 3;
         var v = new Il2CppStructArray<Vector3>(n);
         var nn = new Il2CppStructArray<Vector3>(n);
@@ -214,7 +223,7 @@ internal static class ProjectileLook
         {
             v[i] = new Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
             nn[i] = new Vector3(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]);
-            uv[i] = new Vector2(0.5f + pos[i * 3] * 0.5f, 0.5f + pos[i * 3 + 1] * 0.5f);
+            uv[i] = new Vector2(uvs[i * 2], uvs[i * 2 + 1]);
         }
 
         var m = new Mesh { name = "HourglassMage_Gear" };
