@@ -29,6 +29,7 @@ internal static class ModConfig
     public static ConfigEntry<float> SlowFactor = null!;
     public static ConfigEntry<bool> SlowProjectiles = null!;
     public static ConfigEntry<float> BubbleIntensity = null!;
+    public static ConfigEntry<float> FaceOpacity = null!;
     public static ConfigEntry<bool> ShowHudMarker = null!;
     public static ConfigEntry<VertexColorMode> VertexColors = null!;
     public static ConfigEntry<bool> SlowedEnemyEffect = null!;
@@ -51,8 +52,11 @@ internal static class ModConfig
         SlowProjectiles = cfg.Bind("LastGrain", "SlowProjectiles", true,
             "Also slow enemy projectiles inside the bubble (by the same factor).");
         BubbleIntensity = cfg.Bind("Visual", "BubbleIntensity", 1f,
-            new ConfigDescription("How strongly the bubble (dome, ground ring, falling sand) is drawn: 0 = invisible, 1 = normal, 2 = twice as bright.",
+            new ConfigDescription("How strongly the clock dial is drawn overall (face, numerals, hands, rim, sparkles): 0 = invisible, 1 = normal.",
                 new AcceptableValueRange<float>(0f, 2f)));
+        FaceOpacity = cfg.Bind("Visual", "FaceOpacity", 0.7f,
+            new ConfigDescription("Opacity of the clock's violet face on the ground. Lower it if it hides ground hazards; the numerals, hands and rim stay visible.",
+                new AcceptableValueRange<float>(0f, 1f)));
         ShowHudMarker = cfg.Bind("Visual", "ShowHudMarker", true,
             "Show the Last Grain marker on your health bar (like Spud's Frenzy marker) when you play the Hourglass Mage.");
         VertexColors = cfg.Bind("Visual", "VertexColors", VertexColorMode.None,

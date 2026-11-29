@@ -280,8 +280,12 @@ def d6(c):  # Time Echo
             ghost.data.materials.clear(); ghost.data.materials.append(emissive(f'Ghost{k}{j}', VIOLET, 3, 0.45 - 0.09 * j))
             ghost.location = src.location + back * 0.55 * j
 
+if os.environ.get('CONCEPTS_BASE_ONLY'):
+    DESIGNS_RUN = False
+else:
+    DESIGNS_RUN = True
 DESIGNS = [('1_clock_dial', d1), ('2_sand_vortex', d2), ('3_glass_bubble', d3), ('4_giant_hourglass', d4), ('5_clockwork_ring', d5), ('6_time_echo', d6)]
-for name, fn in DESIGNS:
+for name, fn in (DESIGNS if DESIGNS_RUN else []):
     c = bpy.data.collections.new(name); sc.collection.children.link(c)
     fn(c)
     sc.render.filepath = os.path.join(OUT, f'{name}_raw.png'); bpy.ops.render.render(write_still=True)

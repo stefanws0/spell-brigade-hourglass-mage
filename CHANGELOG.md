@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- Last Grain looks like a clock dial (design 1 of the concepts in docs/concepts/last-grain): a painted violet face
+  with gold ticks, gold Roman numerals that appear one by one clockwise as it unfolds, an hour and a minute hand
+  sweeping backwards at different speeds with a fading violet smear, a gold gear on the pivot and a softly pulsing
+  rim with the odd gold sparkle. It unfolds over 0.4 s with a tick pulse; in the last second the hands race and the
+  face fades and shrinks. Replaces the ring, sigil and dome. Textures: tools/make_clock_textures.py.
+- Slowed enemies also get golden sand grains frozen in the air above them.
+- New setting Visual.FaceOpacity (0.7) for the dial's face; Visual.BubbleIntensity now scales the whole dial.
+
 ## 0.3.1
 
 - Select screen: the portrait, locked portrait, in-run portrait and TRAITS icon now come from Stefan's painted

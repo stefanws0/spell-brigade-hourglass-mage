@@ -20,7 +20,7 @@ internal static class LastGrainSystem
     {
         public readonly LastGrainState State;
         public GameplayPlayer? Player;
-        public BubbleVisual? Bubble;
+        public ClockVisual? Bubble;
         public readonly Il2CppSystem.Object Token = new();
         public readonly Membership<IntPtr> Slowed = new();
         public readonly Dictionary<IntPtr, NetworkBehaviourWithSlowDown> Refs = new();
@@ -143,7 +143,7 @@ internal static class LastGrainSystem
         if (t.Bubble == null || !t.Bubble.Alive)
         {
             ModLog.Step("LastGrain: creating bubble visual");
-            t.Bubble = new BubbleVisual();
+            t.Bubble = new ClockVisual();
         }
 
         t.Bubble.Show(pos, _settings.Radius, now - t.State.StateStart, t.State.ActiveRemaining(now), now);
@@ -302,6 +302,10 @@ internal static class LastGrainSystem
         var made = Fx.Sand(FxHolder(), "HourglassMage_SlowedSand", 0.6f, 20f, 0.05f, 0.12f, Fx.Violet, ParticleSystemShapeType.Sphere, 1.1f);
         var gold = Fx.Sand(made.transform, "Gold", 0.5f, 8f, 0.15f, 0.08f, Fx.Gold, ParticleSystemShapeType.Sphere, 0.9f);
         gold.transform.localRotation = Quaternion.identity;
+        // grains frozen in the air above the enemy, as if time stopped mid-fall
+        var frozen = Fx.Sand(made.transform, "Frozen", 0.55f, 14f, 0f, 0.075f, Fx.Gold, ParticleSystemShapeType.Sphere, 1.6f, speed: 0.01f);
+        frozen.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+        frozen.transform.localRotation = Quaternion.identity;
         return made;
     }
 

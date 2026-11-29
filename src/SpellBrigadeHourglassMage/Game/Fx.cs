@@ -86,7 +86,7 @@ internal static class Fx
 
     /// <summary>A looping particle system of drifting sand grains.</summary>
     public static ParticleSystem Sand(Transform parent, string name, float radius, float rate, float gravity, float size,
-        Color color, ParticleSystemShapeType shape, float lifetime = 1.2f)
+        Color color, ParticleSystemShapeType shape, float lifetime = 1.2f, float speed = 0.25f)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -101,7 +101,7 @@ internal static class Fx
         main.duration = 1f;
         // the game build only keeps the constant forms of MinMaxCurve/MinMaxGradient
         main.startLifetime = new ParticleSystem.MinMaxCurve(lifetime);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(speed);
         main.startSize = new ParticleSystem.MinMaxCurve(size);
         main.startColor = new ParticleSystem.MinMaxGradient(color);
         main.gravityModifier = gravity;

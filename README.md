@@ -10,11 +10,12 @@ A mod for The Spell Brigade that adds a new playable wizard: the **Hourglass Mag
   the hourglass head when Last Grain opens.
 - It plays like Eugenie: her stats, emotes, starting spell (21) and prestige spell (16). It has its own portraits and
   TRAITS icon, rendered from the model.
-- Perk **Last Grain** (shown under TRAITS): when a hit drops you below 30 % health, a bubble of slowed time opens
-  around you for 4 seconds: a glowing clock ring on the ground with a turning hourglass sigil, a soft violet dome and
-  falling golden sand. Enemies inside move, shoot and fire projectiles at 30 % speed, and get violet sand around them.
-  Then it recharges for 45 seconds; after that it waits for the next hit (staying low doesn't reopen it). A marker on
-  your health bar shows the threshold and fills while it recharges, like Spud's Frenzy marker.
+- Perk **Last Grain** (shown under TRAITS): when a hit drops you below 30 % health, time stops ticking around you for
+  4 seconds: a painted violet clock dial unfolds on the ground, its gold numerals appear one by one, and two gold
+  hands sweep backwards trailing a violet smear (they race in the last second as it fades). Enemies inside move,
+  shoot and fire projectiles 70 % slower, swirl with violet sand and have golden grains frozen in the air above them.
+  Then it recharges for 45 seconds; after that it waits for the next hit. A marker on your health bar shows the
+  threshold and fills while it recharges, like Spud's Frenzy marker.
 - Players are never slowed, and the game's speed (`Time.timeScale`) isn't touched.
 
 Not on Thunderstore yet.
@@ -45,7 +46,8 @@ In `BepInEx/config/com.stefanws0.spellbrigadehourglassmage.cfg`, created on firs
 | LastGrain | `Radius` | 6 | bubble radius in metres |
 | LastGrain | `SlowFactor` | 0.7 | 0.7 = enemies at 30 % speed (the game's own slow-down, like quicksand; see below) |
 | LastGrain | `SlowProjectiles` | true | also slow enemy projectiles in the bubble |
-| Visual | `BubbleIntensity` | 1 | how strongly the bubble is drawn (0 = invisible, 2 = twice as bright) |
+| Visual | `BubbleIntensity` | 1 | how strongly the clock dial is drawn overall (0 = invisible) |
+| Visual | `FaceOpacity` | 0.7 | opacity of the dial's violet face; lower it if it hides ground hazards |
 | Visual | `SlowedEnemyEffect` | true | violet sand around every enemy being slowed |
 | Visual | `ShowHudMarker` | true | the Last Grain marker on your health bar |
 | Visual | `VertexColors` | None | try `White` or `Black` if the model looks too dark, flat or glowing (the wizard shader uses vertex colour as an effect mask) |
@@ -102,7 +104,8 @@ If the game crashes, the last `STEP` line shows what the mod was doing; the prev
   - The `.blend` has the arms fitted to Eugenie's arm bones (`tools/blender/fit_arms.py`). The original sleeves were
     about 1.8 times as long as her upper arm and swung wide in her run animation.
   - Portraits and the TRAITS icon come from Stefan's painted `art/portrait_source_chatgpt.png`
-    (`tools/make_portraits_from_art.py`); the bubble textures are drawn by `tools/make_bubble_textures.py`.
+    (`tools/make_portraits_from_art.py`); the clock-dial textures are painted by `tools/make_clock_textures.py`;
+    `tools/blender/render_clock_preview.py` + `tools/finish_clock_preview.py` render the preview in `docs/concepts/last-grain/`.
   - `assets/HourglassMage.hgm` is a small binary mesh exported from the rigged `.blend` by
     `tools/blender/export_hgm.py`. `assets/HourglassMage.png` is its 2048² colour map.
   - At runtime the mesh is built onto Eugenie's 58-bone skeleton: bones are matched by name and her bind poses are

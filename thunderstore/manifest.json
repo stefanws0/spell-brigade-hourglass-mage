@@ -1,6 +1,6 @@
 {
   "name": "Hourglass_Mage",
-  "version_number": "0.3.1",
+  "version_number": "0.4.0",
   "website_url": "https://github.com/stefanws0/spell-brigade-hourglass-mage",
   "description": "A new playable wizard, the Hourglass Mage. Its Last Grain bubble slows enemies and their projectiles to 30% when a hit leaves you low.",
   "dependencies": [
