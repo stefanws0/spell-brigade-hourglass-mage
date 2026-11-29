@@ -1,0 +1,173 @@
+namespace SpellBrigadeHourglassMage.Spell;
+
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UObject = UnityEngine.Object;
+
+/// <summary>
+/// The cog bolt's trail, taken from the game instead of drawn by the mod (Stefan: the 0.7.x sand ribbon looked cheap).
+/// The host Orb has no trail of its own (its "r"/"trail" child is a static MagicTrail mesh on the core, hidden with it),
+/// so the trail is the vanilla SAWBLADE's, for the cast's element: <c>SpellConfiguration.PrefabContainer.GetPrefab(element)</c>
+/// of the Sawblade spell, and from it only the "Trail" TrailRenderer (MagicTrail, 0.65 s) and the "Ps_SparksLoop"
+/// stretched sparks, copied under the bolt as the game set them up. Only the trail's width is changed, to 0.85x the cog.
+/// Elements the Sawblade has no variant for (Earth, Air) use its Default trail with the colour of the element.
+/// Copies are made once per bolt and element and switched, never rebuilt.
+/// </summary>
+internal static class BoltTrail
+{
+    private const string Prefix = "HourglassMage_BoltTrail_";
+    private static readonly Dictionary<int, (GameObject? Trail, GameObject? Sparks)> Templates = new();
+    private static int _logged;
+
+    /// <summary>Shows the trail for <paramref name="element"/> under <paramref name="bolt"/> (made on first use).</summary>
+    public static void Show(Transform bolt, ElementType element, ElementColors colours, Dictionary<int, GameObject> made)
+    {
+        int key = (int)element;
+        foreach (var kv in made)
+            if (kv.Value != null && kv.Key != key && kv.Value.activeSelf)
+                kv.Value.SetActive(false);
+
+        if (!made.TryGetValue(key, out var holder) || holder == null)
+        {
+            holder = Make(bolt, element, colours);
+            made[key] = holder;
+        }
+
+        if (!holder.activeSelf) holder.SetActive(true);
+        foreach (var tr in holder.GetComponentsInChildren<TrailRenderer>(true))
+            tr.Clear(); // a pooled bolt: no streak from where it was last
+    }
+
+    public static void Hide(Dictionary<int, GameObject> made)
+    {
+        foreach (var kv in made)
+            if (kv.Value != null && kv.Value.activeSelf)
+                kv.Value.SetActive(false);
+    }
+
+    private static GameObject Make(Transform bolt, ElementType element, ElementColors colours)
+    {
+        var holder = new GameObject(Prefix + (int)element);
+        holder.transform.SetParent(bolt, false);
+        var (trail, sparks) = Template(element);
+        bool tint = !ElementLook.Split((int)element).HasValue && (int)element != 0 && !colours.IsGold; // Earth, Air, ...
+        try
+        {
+            if (trail != null)
+            {
+                var t = UObject.Instantiate(trail, holder.transform, false);
+                t.name = "Trail";
+                t.transform.localPosition = Vector3.zero;
+                Strip(t);
+                foreach (var tr in t.GetComponentsInChildren<TrailRenderer>(true))
+                {
+                    tr.widthMultiplier = 0.85f * SpellConfig.BoltSize.Value;
+                    if (tint) Tint(tr, colours.Trail);
+                }
+            }
+
+            if (sparks != null)
+            {
+                var s = UObject.Instantiate(sparks, holder.transform, false);
+                s.name = "Sparks";
+                s.transform.localPosition = Vector3.zero;
+                Strip(s);
+                if (tint)
+                    foreach (var pr in s.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                        Tint(pr, colours.Spark);
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("bt-trail", ex, Time.unscaledTime, 30f);
+        }
+
+        if (_logged++ < 10)
+            ModLog.Info($"Borrowed Time: bolt trail for {element}: {(trail != null ? "Sawblade '" + trail.transform.root.name + "' Trail" : "no trail")}, " +
+                        $"{(sparks != null ? "Ps_SparksLoop" : "no sparks")}{(tint ? ", tinted " + colours.Name : "")}.");
+        return holder;
+    }
+
+    /// <summary>The Sawblade variant's Trail and Ps_SparksLoop for an element (its Default for elements it hasn't got).</summary>
+    private static (GameObject? Trail, GameObject? Sparks) Template(ElementType element)
+    {
+        int key = (int)element;
+        if (Templates.TryGetValue(key, out var hit)) return hit;
+        (GameObject?, GameObject?) res = (null, null);
+        try
+        {
+            var cfg = CharacterInfoDisplay.GetSpellData(SpellType.Sawblade)?.Configuration;
+            var box = cfg != null ? cfg.PrefabContainer : null;
+            if (box != null)
+            {
+                bool vanilla = key == 0 || ElementLook.Split(key).HasValue;
+                GameObject? prefab = null;
+                try
+                {
+                    prefab = box.GetPrefab(vanilla ? element : ElementType.None);
+                }
+                catch (Exception)
+                {
+                    // an element the container doesn't know
+                }
+
+                prefab ??= box.DefaultPrefab;
+                if (prefab != null) res = (Find(prefab.transform, "Trail"), Find(prefab.transform, "Ps_SparksLoop"));
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("bt-trail-src", $"Borrowed Time: the Sawblade's trail isn't reachable ({ex.Message}); the cog flies without one.");
+        }
+
+        Templates[key] = res;
+        return res;
+    }
+
+    private static GameObject? Find(Transform t, string name)
+    {
+        if (t.name == name) return t.gameObject;
+        for (int i = 0; i < t.childCount; i++)
+        {
+            var f = Find(t.GetChild(i), name);
+            if (f != null) return f;
+        }
+
+        return null;
+    }
+
+    /// <summary>Removes the copied scripts (the Sawblade's own trail/spell helpers expect their projectile).</summary>
+    private static void Strip(GameObject go)
+    {
+        foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true))
+            if (mb != null)
+                UObject.Destroy(mb);
+    }
+
+    private static void Tint(Renderer r, Rgb c)
+    {
+        var src = r.sharedMaterial;
+        if (src == null) return;
+        var m = new Material(src) { name = src.name + "_HourglassMage" };
+        m.hideFlags = HideFlags.HideAndDontSave;
+        var n = c.Normalized();
+        foreach (var p in new[] { "_Color", "_color", "_BaseColor" })
+            if (m.HasProperty(p))
+            {
+                var o = m.GetColor(p);
+                float k = Mathf.Max(o.r, Mathf.Max(o.g, o.b));
+                m.SetColor(p, new Color(n.R * k, n.G * k, n.B * k, o.a));
+            }
+
+        foreach (var p in new[] { "_EmissionColor", "_EmmisionColor" })
+            if (m.HasProperty(p))
+            {
+                var o = m.GetColor(p);
+                float k = Mathf.Max(o.r, Mathf.Max(o.g, o.b));
+                m.SetColor(p, new Color(n.R * k, n.G * k, n.B * k, o.a));
+            }
+
+        r.sharedMaterial = m;
+    }
+}

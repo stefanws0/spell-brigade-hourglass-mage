@@ -50,6 +50,12 @@ public class BorrowedTimeRunner : MonoBehaviour
         Run("bt-gears", () => ProjectileLook.Tick(Time.deltaTime), real);
     }
 
+    public void LateUpdate()
+    {
+        var real = Time.realtimeSinceStartup;
+        Run("bt-watches", () => ClockSystem.LateTick(Time.time), real);
+    }
+
     private static void Run(string key, Action a, float real)
     {
         try

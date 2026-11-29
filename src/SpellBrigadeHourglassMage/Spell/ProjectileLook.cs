@@ -34,8 +34,8 @@ internal static class ProjectileLook
         public bool Ours;
         public float Spin;
         public float Born;
-        public TrailRenderer? Trail;
-        public Material? FieldMat, SwirlMat, SmearMat, TrailMat;
+        public readonly Dictionary<int, GameObject> Trails = new(); // the vanilla Sawblade trail per element (BoltTrail)
+        public Material? FieldMat, SwirlMat, SmearMat;
         public int Element = -1;
     }
 
@@ -82,8 +82,8 @@ internal static class ProjectileLook
             if (ours)
             {
                 look.Born = Time.time; // launch squash
-                look.Trail?.Clear();
                 Colour(look, element);
+                BoltTrail.Show(look.Projectile.transform, element, ElementColorsGame.For(element), look.Trails);
             }
 
             if (ours) Hide(look);
@@ -145,7 +145,6 @@ internal static class ProjectileLook
         look.SmearMat = sm;
         SpellMaterials.SetEnergy(sm, new Color(2.4f, 1.7f, 0.3f, 1f), new Color(1f, 0.8f, 0.3f, 1f), 1f, WatchMath.SmearFade(SpellConfig.BoltSpin.Value));
         MeshBuild.Part(holder.transform, "Smear", smear, sm, Vector3.zero);
-        look.Trail = SandTrail(projectile.transform, out look.TrailMat);
         look.Gear = holder.transform;
         Looks[key] = look;
         if (_logged++ < 3)
@@ -196,6 +195,7 @@ internal static class ProjectileLook
             if (e != null)
                 e.enabled = true;
         look.Gear.gameObject.SetActive(false);
+        BoltTrail.Hide(look.Trails);
     }
 
     /// <summary>
@@ -247,32 +247,7 @@ internal static class ProjectileLook
         return _body;
     }
 
-    /// <summary>A thin sand-coloured trail, 0.25 s long (the game's Trail6 texture when it's in memory).</summary>
-    private static TrailRenderer? SandTrail(Transform projectile, out Material? mat)
-    {
-        mat = null;
-        try
-        {
-            var go = new GameObject("HourglassMage_SandTrail");
-            go.transform.SetParent(projectile, false);
-            var tr = go.AddComponent<TrailRenderer>();
-            tr.time = 0.25f;
-            tr.widthMultiplier = 0.12f;
-            tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            tr.receiveShadows = false;
-            // one per bolt: its colour follows the cast's element (sand for none)
-            mat = Fx.TexturedMaterial("HourglassMage_SandTrail", SpellMaterials.GameTexture("Trail6"), new Color(0.88f, 0.70f, 0.42f, 0.7f), 3000);
-            if (mat != null) tr.sharedMaterial = mat;
-            return tr;
-        }
-        catch (Exception ex)
-        {
-            ModLog.WarnOnce("bt-trail", $"Borrowed Time: no sand trail on the bolt ({ex.Message}).");
-            return null;
-        }
-    }
-
-    /// <summary>The cast's element on the cog's magic: field, swirl, smear, trail (the painted body stays gold).</summary>
+    /// <summary>The cast's element on the cog's magic: field, swirl, smear (the painted body stays gold; the trail is BoltTrail's).</summary>
     private static void Colour(Look look, ElementType element)
     {
         if (look.Element == (int)element) return;
@@ -283,7 +258,6 @@ internal static class ProjectileLook
             Field.Set(look.FieldMat, (1f, 0.82f, 0.30f), 1.5f, 1f);
             Field.Set(look.SwirlMat, (1f, 0.82f, 0.30f), 1.5f, Field.OverlayFade);
             SpellMaterials.SetEnergy(look.SmearMat, new Color(2.4f, 1.7f, 0.3f, 1f), new Color(1f, 0.8f, 0.3f, 1f), 1f, WatchMath.SmearFade(SpellConfig.BoltSpin.Value));
-            Fx.SetColor(look.TrailMat, new Color(0.88f, 0.70f, 0.42f, 0.7f));
             return;
         }
 
@@ -291,8 +265,6 @@ internal static class ProjectileLook
         Field.Set(look.FieldMat, (b.R, b.G, b.B), 1.5f, 1f);
         Field.SetSwirl(look.SwirlMat, c.Swirl1, c.Swirl2, 1.5f, Field.OverlayFade);
         SpellMaterials.SetEnergy(look.SmearMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2.Normalized()), 1f, WatchMath.SmearFade(SpellConfig.BoltSpin.Value));
-        var t = c.Trail.Normalized();
-        Fx.SetColor(look.TrailMat, new Color(t.R, t.G, t.B, 0.7f));
     }
 
     private static Mesh GearMesh()

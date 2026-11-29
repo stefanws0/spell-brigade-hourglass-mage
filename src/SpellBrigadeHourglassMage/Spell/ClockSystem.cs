@@ -20,6 +20,7 @@ internal static class ClockSystem
         public Enemy? Enemy;
         public PocketWatch? Visual;
         public ElementColors Look = ElementLook.Gold;
+        public List<Renderer>? Body; // the enemy's visible meshes under visualsRoot, found once
     }
 
     private static readonly ClockBook<Refs> Book = new();
@@ -78,10 +79,20 @@ internal static class ClockSystem
             }
         }
 
-        if (!SpellConfig.ShowClocks.Value) return;
+    }
+
+    /// <summary>
+    /// Late in the frame (BorrowedTimeRunner.LateUpdate): places the watches over the enemies' visible models, after
+    /// the enemies' own Update and animation moved them (Air's lift moves visualsRoot in LateUpdate too; reading the
+    /// renderer bounds here follows it, at worst a frame behind).
+    /// </summary>
+    public static void LateTick(float now)
+    {
+        if (!IsHost || !SpellConfig.ShowClocks.Value) return;
         foreach (var c in Book.All)
         {
             var hc = c.Payload.Health;
+            if (hc == null) continue;
             c.Payload.Visual ??= PocketWatch.Create(c.Payload.Look);
             c.Payload.Visual?.Show(TopOf(c.Payload), BorrowedTimeMath.Progress(now, c.Start, c.Duration),
                 BorrowedTimeMath.Fill(c.Bank, hc.CurrentHealth), now);
@@ -204,6 +215,27 @@ internal static class ClockSystem
 
     private static Vector3 TopOf(Refs r)
     {
+        // the top of the visible model (mesh and skinned renderers under visualsRoot), centred on it
+        var body = Body(r);
+        if (body != null)
+        {
+            bool any = false;
+            Bounds b = default;
+            foreach (var rd in body)
+            {
+                if (rd == null || !rd.enabled || !rd.gameObject.activeInHierarchy) continue;
+                var rb = rd.bounds;
+                if (!any)
+                {
+                    b = rb;
+                    any = true;
+                }
+                else b.Encapsulate(rb);
+            }
+
+            if (any) return new Vector3(b.center.x, b.max.y + SpellConfig.WatchGap.Value, b.center.z);
+        }
+
         var t = r.Enemy != null ? r.Enemy.transform : r.Health.transform;
         var pos = t.position;
         float top = pos.y + 1.8f;
@@ -219,7 +251,31 @@ internal static class ClockSystem
             }
         }
 
-        return new Vector3(pos.x, top + SpellConfig.ClockHeight.Value, pos.z);
+        return new Vector3(pos.x, top + SpellConfig.WatchGap.Value, pos.z);
+    }
+
+    /// <summary>The enemy's mesh and skinned renderers under its visualsRoot (no particles or effects), found once.</summary>
+    private static List<Renderer>? Body(Refs r)
+    {
+        if (r.Body != null) return r.Body.Count > 0 ? r.Body : null;
+        r.Body = new List<Renderer>();
+        try
+        {
+            var root = r.Enemy != null ? (r.Enemy.visualsRoot != null ? r.Enemy.visualsRoot : r.Enemy.transform) : null;
+            if (root == null) return null;
+            foreach (var rd in root.GetComponentsInChildren<Renderer>(false))
+            {
+                if (rd == null) continue;
+                if (rd.TryCast<MeshRenderer>() == null && rd.TryCast<SkinnedMeshRenderer>() == null) continue;
+                r.Body.Add(rd);
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("bt-body", $"Borrowed Time: couldn't read an enemy's model bounds ({ex.Message}); using its collider.");
+        }
+
+        return r.Body.Count > 0 ? r.Body : null;
     }
 
     private static Enemy? FindEnemy(EnemyHealthContainer hc)

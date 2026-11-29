@@ -52,6 +52,7 @@ internal static class SpellConfig
     public static ConfigEntry<bool> Sounds = null!;
     public static ConfigEntry<string> SoundPin = null!, SoundHit = null!, SoundTick = null!, SoundBurst = null!;
     public static ConfigEntry<float> ClockHeight = null!;
+    public static ConfigEntry<float> WatchGap = null!;
     public static ConfigEntry<float> Intensity = null!;
 
     public static void Init(ConfigFile cfg)
@@ -104,7 +105,10 @@ internal static class SpellConfig
         SoundTick = cfg.Bind(S, "TickSound", "timertick", "FMOD event for a watch's ticking (faster once the burst will kill).");
         SoundBurst = cfg.Bind(S, "BurstSound", "bell detonate", "FMOD event for the burst (the 'ding').");
         ClockHeight = cfg.Bind(V, "ClockHeight", 0.6f,
-            new ConfigDescription("How far above the top of the enemy the clock floats, in metres.", new AcceptableValueRange<float>(-2f, 5f)));
+            new ConfigDescription("Not used since 0.7.18 (see WatchGap): the old gap above the enemy's hit collider.", new AcceptableValueRange<float>(-2f, 5f)));
+        WatchGap = cfg.Bind(V, "WatchGap", 0.35f,
+            new ConfigDescription("How far above the top of the enemy's VISIBLE model the pocket watch floats, in metres (it follows the model, " +
+                                  "so it stays over tall enemies and over enemies Air lifts).", new AcceptableValueRange<float>(-1f, 3f)));
         Intensity = cfg.Bind(V, "Intensity", 1f,
             new ConfigDescription("How strongly the clocks and bursts are drawn (0 = invisible).", new AcceptableValueRange<float>(0f, 2f)));
     }
