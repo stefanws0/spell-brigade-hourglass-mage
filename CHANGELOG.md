@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.4
+
+- Safety revert of the model: the own-rig mesh and animations (assets/HourglassMage_own.hgm, HourglassMage.hga) are
+  back to their 0.6.3 versions. The 0.7.1/0.7.2 "puppet shoulders" mesh looked clean in the Blender review but showed
+  shards, gaps at the shoulders and loose shoulder balls in the game (Stefan's screenshot); it is being re-checked
+  against the exported files before it comes back. All code stays: the 7.8 m dial with config migration, the
+  palettes, Borrowed Time, and the head spring capped at 4 degrees.
+
 ## 0.7.3
 
 - Borrowed Time's bolt is a spinning cogwheel (8 teeth, 0.6 m, new setting BorrowedTime.Visual BoltSize). 0.7.0 drew
