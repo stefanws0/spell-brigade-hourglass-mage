@@ -17,7 +17,6 @@ internal static class ModelAssets
     public const string TextureFile = "HourglassMage.png";
 
     private static HgmMesh? _hgm;
-    private static Texture2D? _texture;
     private static bool _failed;
 
     // one Mesh per distinct donor bone order, one Material per donor material
@@ -47,30 +46,7 @@ internal static class ModelAssets
         }
     }
 
-    private static Texture2D? Texture()
-    {
-        if (_texture != null) return _texture;
-        var path = Path.Combine(Folder, TextureFile);
-        if (!File.Exists(path))
-        {
-            ModLog.WarnOnce("tex", $"{TextureFile} not found next to the DLL; the model keeps Eugenie's colours.");
-            return null;
-        }
-
-        ModLog.Step("ModelAssets: LoadImage");
-        var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
-        if (!ImageConversion.LoadImage(tex, (Il2CppStructArray<byte>)File.ReadAllBytes(path)))
-        {
-            ModLog.Error($"{TextureFile} could not be decoded.");
-            return null;
-        }
-
-        tex.name = "HourglassMage_skin_0_b";
-        tex.hideFlags = HideFlags.HideAndDontSave;
-        _texture = tex;
-        ModLog.Info($"Texture {tex.width}x{tex.height} loaded.");
-        return tex;
-    }
+    private static Texture2D? Texture() => TextureFiles.Texture(TextureFile, true, TextureWrapMode.Repeat);
 
     /// <summary>Puts the Hourglass Mage's mesh and texture on a SkinnedMeshRenderer that uses Eugenie's skeleton.</summary>
     public static bool Apply(SkinnedMeshRenderer smr, string what)
@@ -171,10 +147,11 @@ internal static class ModelAssets
         var mode = ModConfig.VertexColors.Value;
         if (mode != VertexColorMode.None)
         {
-            var c = mode == VertexColorMode.White ? Color.white : new Color(0, 0, 0, 1);
-            var colors = new Il2CppStructArray<Color>(n);
+            // colors32: Mesh.colors (Color) is stripped from the game build, colors32 is not
+            var c = mode == VertexColorMode.White ? new Color32(255, 255, 255, 255) : new Color32(0, 0, 0, 255);
+            var colors = new Il2CppStructArray<Color32>(n);
             for (int i = 0; i < n; i++) colors[i] = c;
-            mesh.colors = colors;
+            mesh.colors32 = colors;
         }
 
         mesh.bindposes = BindPoses(smr, bones);

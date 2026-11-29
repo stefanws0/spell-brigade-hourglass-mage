@@ -11,8 +11,27 @@ public class LastGrainTests
     public void StaysAvailableAboveThreshold()
     {
         var s = New();
-        Assert.False(s.Update(31, 100, 0));
-        Assert.False(s.Update(30, 100, 1)); // exactly 30 % is not below
+        s.Update(100, 100, 0);
+        Assert.False(s.Update(31, 100, 0.1f));
+        Assert.False(s.Update(30, 100, 1)); // a hit, but exactly 30 % is not below
+        Assert.Equal(GrainState.Available, s.State);
+    }
+
+    [Fact]
+    public void AHitBelowTheThresholdOpensTheBubble()
+    {
+        var s = New();
+        s.Update(50, 100, 0);
+        Assert.True(s.Update(29, 100, 1));
+        Assert.Equal(GrainState.Active, s.State);
+    }
+
+    [Fact]
+    public void FirstReadingAlreadyLowDoesNotOpen()
+    {
+        // joining mid-run or spawning already hurt: no hit has been seen yet
+        var s = New();
+        Assert.False(s.Update(10, 100, 0));
         Assert.Equal(GrainState.Available, s.State);
     }
 
@@ -20,6 +39,7 @@ public class LastGrainTests
     public void FullCycle()
     {
         var s = New();
+        s.Update(40, 100, 9);
         Assert.True(s.Update(29, 100, 10));
         Assert.Equal(GrainState.Active, s.State);
         Assert.Equal(4f, s.ActiveRemaining(10), 3);
@@ -27,23 +47,57 @@ public class LastGrainTests
         Assert.True(s.Update(29, 100, 14f));
         Assert.Equal(GrainState.Cooldown, s.State);
         Assert.Equal(0.5f, s.CooldownFill(36.5f), 3);
-        Assert.False(s.Update(5, 100, 58.9f)); // still cooling down, even at low health
+        Assert.False(s.Update(5, 100, 58.9f)); // hit during cooldown: nothing
         Assert.True(s.Update(5, 100, 59f));
         Assert.Equal(GrainState.Available, s.State);
-        Assert.True(s.Update(5, 100, 59.1f)); // still low: opens again straight away
+    }
+
+    [Fact]
+    public void StillLowAfterCooldownDoesNotRetriggerUntilTheNextHit()
+    {
+        var s = New();
+        s.Update(40, 100, 0);
+        s.Update(20, 100, 1);       // opens
+        s.Update(20, 100, 5);       // closes
+        s.Update(20, 100, 50);      // available again, still at 20 %
+        Assert.Equal(GrainState.Available, s.State);
+        Assert.False(s.Update(20, 100, 60));
+        Assert.False(s.Update(25, 100, 61)); // healing is not a hit
+        Assert.Equal(GrainState.Available, s.State);
+        Assert.True(s.Update(24, 100, 62));  // next hit
         Assert.Equal(GrainState.Active, s.State);
+    }
+
+    [Fact]
+    public void HealThenHitAboveThresholdDoesNotOpen()
+    {
+        var s = New();
+        s.Update(20, 100, 0);
+        s.Update(80, 100, 1);
+        Assert.False(s.Update(70, 100, 2));
+        Assert.Equal(GrainState.Available, s.State);
     }
 
     [Fact]
     public void DownedPlayerDoesNotTriggerAndEndsTheBubble()
     {
         var s = New();
-        Assert.False(s.Update(0, 100, 0));
-        s.Update(10, 100, 1);
+        s.Update(10, 100, 0);
+        Assert.False(s.Update(0, 100, 0.5f)); // a hit to 0 is "down", not "below threshold"
+        s.Update(50, 100, 1);
+        s.Update(10, 100, 1.5f);
         Assert.Equal(GrainState.Active, s.State);
         s.Update(0, 100, 2);
         Assert.Equal(GrainState.Cooldown, s.State);
     }
+
+    [Theory]
+    [InlineData(float.NaN, 10f, false)]
+    [InlineData(10f, 10f, false)]
+    [InlineData(10f, 9.9995f, false)]
+    [InlineData(10f, 9f, true)]
+    [InlineData(10f, 11f, false)]
+    public void WasHit(float last, float now, bool hit) => Assert.Equal(hit, LastGrainState.WasHit(last, now));
 
     [Fact]
     public void ZeroMaxHealthNeverTriggers() => Assert.False(LastGrainState.IsBelowThreshold(0, 0, 0.3f));
@@ -54,14 +108,32 @@ public class LastGrainTests
         var s = New();
         GrainState? last = null;
         s.Changed += x => last = x;
-        s.Update(1, 100, 0);
+        s.Update(50, 100, 0);
+        s.Update(1, 100, 0.1f);
         Assert.Equal(GrainState.Active, last);
     }
 
     [Fact]
-    public void SpeedMultiplierFromSlowFactor()
+    public void ForceActivateOnlyWhenReady()
     {
-        Assert.Equal(0.4f, new LastGrainSettings { SlowFactor = 0.6f }.SpeedMultiplier, 4);
+        var s = New();
+        Assert.True(s.ForceActivate(0));
+        Assert.False(s.ForceActivate(1));
+    }
+
+    [Fact]
+    public void DefaultSlowIsSeventyPercent()
+    {
+        var d = new LastGrainSettings();
+        Assert.Equal(0.7f, d.SlowFactor);
+        Assert.Equal(0.3f, d.SpeedMultiplier, 4);
         Assert.Equal(0.01f, new LastGrainSettings { SlowFactor = 2f }.SpeedMultiplier, 4);
     }
+
+    [Theory]
+    [InlineData(0f, 0.3f)]    // most enemies
+    [InlineData(0.5f, 0.65f)] // elites (Hoarder, SneakyBug, ...)
+    [InlineData(0.75f, 0.825f)] // Hydra, Squid, Toad
+    public void GameSpeedAfterResistance(float resistance, float speed) =>
+        Assert.Equal(speed, LastGrainSettings.EnemySpeed(0.7f, resistance), 3);
 }

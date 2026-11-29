@@ -11,7 +11,8 @@ using UObject = UnityEngine.Object;
 /// <summary>
 /// The "Last Grain" perk. Runs on every peer from the players' replicated health (no network messages): each peer
 /// sees the same health, so each peer opens and closes the same bubbles. The host slows the enemies (their movement
-/// is host-authoritative and replicated); every peer slows its own enemy projectiles (those are local objects).
+/// is host-authoritative and replicated); every peer slows its own enemy projectiles (those are local objects) and
+/// draws the sand on the enemies it sees inside a bubble.
 /// </summary>
 internal static class LastGrainSystem
 {
@@ -19,7 +20,7 @@ internal static class LastGrainSystem
     {
         public readonly LastGrainState State;
         public GameplayPlayer? Player;
-        public GameObject? Bubble;
+        public BubbleVisual? Bubble;
         public readonly Il2CppSystem.Object Token = new();
         public readonly Membership<IntPtr> Slowed = new();
         public readonly Dictionary<IntPtr, NetworkBehaviourWithSlowDown> Refs = new();
@@ -32,7 +33,12 @@ internal static class LastGrainSystem
     private static readonly Dictionary<ulong, Tracked> Players = new();
     private static readonly Dictionary<IntPtr, NetworkBehaviourWithSlowDown[]> SlowablesByEnemy = new();
     private static LastGrainSettings _settings = new();
-    private static Material? _bubbleMaterial;
+
+    // sand on slowed enemies: visual only, on every peer
+    private static readonly Membership<IntPtr> Marked = new();
+    private static readonly Dictionary<IntPtr, ParticleSystem> MarkFx = new();
+    private static readonly Stack<ParticleSystem> FxPool = new();
+    private static GameObject? _fxHolder;
 
     /// <summary>Centres (x, z) of the open bubbles, for the projectile patches.</summary>
     public static readonly List<Vector2> ActiveCenters = new();
@@ -71,7 +77,7 @@ internal static class LastGrainSystem
             if (!Players.TryGetValue(id, out var t))
             {
                 t = new Tracked(_settings);
-                t.State.Changed += s => ModLog.Info($"Last Grain (client {id}): {s}.");
+                t.State.Changed += s => ModLog.Info($"{Texts.PerkName} (client {id}): {s}.");
                 Players[id] = t;
             }
 
@@ -89,8 +95,11 @@ internal static class LastGrainSystem
         foreach (var id in gone)
         {
             End(Players[id]);
+            Players[id].Bubble?.Destroy();
             Players.Remove(id);
         }
+
+        MarkSlowedEnemies();
     }
 
     private static GameplayPlayer? FindPlayer(GameplayPlayerManager mgr, ulong clientId)
@@ -124,7 +133,13 @@ internal static class LastGrainSystem
 
         var pos = t.Player.transform.position;
         ActiveCenters.Add(new Vector2(pos.x, pos.z));
-        ShowBubble(t, pos, now);
+        if (t.Bubble == null || !t.Bubble.Alive)
+        {
+            ModLog.Step("LastGrain: creating bubble visual");
+            t.Bubble = new BubbleVisual();
+        }
+
+        t.Bubble.Show(pos, _settings.Radius, now - t.State.StateStart, t.State.ActiveRemaining(now), now);
         var nm = NetworkManager.Singleton;
         if (nm != null && nm.IsServer) SlowEnemies(t, pos);
     }
@@ -156,7 +171,10 @@ internal static class LastGrainSystem
         foreach (var p in left) Unslow(t, p);
     }
 
-    /// <summary>Movement (EnemyNavigationController) and shooting (EnemyProjectileShooter) both use the game's slow-down stacks.</summary>
+    /// <summary>
+    /// Everything on the enemy that uses the game's slow-down stacks: movement (EnemyNavigationController and the
+    /// event navigators), shooting (EnemyProjectileShooter), and timers like healing or exploding.
+    /// </summary>
     private static NetworkBehaviourWithSlowDown[] Slowables(Enemy e)
     {
         if (SlowablesByEnemy.TryGetValue(e.Pointer, out var arr)) return arr;
@@ -189,64 +207,95 @@ internal static class LastGrainSystem
     {
         foreach (var p in t.Slowed.Clear()) Unslow(t, p);
         t.Refs.Clear();
-        if (t.Bubble != null) t.Bubble.SetActive(false);
+        t.Bubble?.Hide();
     }
 
     private static void ClearAll()
     {
-        foreach (var t in Players.Values) End(t);
+        foreach (var t in Players.Values)
+        {
+            End(t);
+            t.Bubble?.Destroy();
+        }
+
         Players.Clear();
         SlowablesByEnemy.Clear();
+        MarkSlowedEnemies();
     }
 
-    // ---------- visual ----------
+    // ---------- sand on slowed enemies (every peer, from local positions) ----------
 
-    private static void ShowBubble(Tracked t, Vector3 pos, float now)
+    private static void MarkSlowedEnemies()
     {
-        if (t.Bubble == null)
+        var inside = new List<IntPtr>();
+        var byPtr = new Dictionary<IntPtr, Enemy>();
+        if (ActiveCenters.Count > 0 && ModConfig.SlowedEnemyEffect.Value && Enemy.AllEnemies != null)
         {
-            ModLog.Step("LastGrain: creating bubble");
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "HourglassMage_LastGrainBubble";
-            var col = go.GetComponent<Collider>();
-            if (col != null) UObject.Destroy(col);
-            var mr = go.GetComponent<MeshRenderer>();
-            var mat = BubbleMaterial();
-            if (mat != null) mr.sharedMaterial = mat;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            mr.receiveShadows = false;
-            t.Bubble = go;
+            foreach (var e in Enemy.AllEnemies)
+            {
+                if (e == null || !e.gameObject.activeInHierarchy || !IsInAnyBubble(e.transform.position)) continue;
+                inside.Add(e.Pointer);
+                byPtr[e.Pointer] = e;
+            }
         }
 
-        if (!t.Bubble.activeSelf) t.Bubble.SetActive(true);
-        // a slightly flattened dome; pulses gently and shrinks in the last half second
-        float remaining = t.State.ActiveRemaining(now);
-        float closing = Mathf.Clamp01(remaining / 0.5f);
-        float d = _settings.Radius * 2f * (0.97f + 0.03f * Mathf.Sin(now * 6f)) * closing;
-        t.Bubble.transform.position = pos;
-        t.Bubble.transform.localScale = new Vector3(d, d * 0.6f, d);
+        var (entered, left) = Marked.Update(inside);
+        foreach (var p in left) Unmark(p);
+        foreach (var p in entered)
+        {
+            try
+            {
+                var fx = TakeFx();
+                var e = byPtr[p];
+                fx.transform.SetParent(e.transform, false);
+                fx.transform.localPosition = new Vector3(0, 1.0f, 0);
+                fx.gameObject.SetActive(true);
+                fx.Play();
+                MarkFx[p] = fx;
+            }
+            catch (Exception ex)
+            {
+                ModLog.ErrorThrottled("markfx", ex, Time.realtimeSinceStartup);
+            }
+        }
     }
 
-    private static Material? BubbleMaterial()
+    private static void Unmark(IntPtr p)
     {
-        if (_bubbleMaterial != null) return _bubbleMaterial;
-        foreach (var name in new[] { "UI/Default", "Sprites/Default", "Universal Render Pipeline/Unlit" })
+        if (!MarkFx.TryGetValue(p, out var fx)) return;
+        MarkFx.Remove(p);
+        if (fx == null) return; // destroyed together with its enemy
+        fx.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        fx.gameObject.SetActive(false);
+        fx.transform.SetParent(FxHolder(), false);
+        FxPool.Push(fx);
+    }
+
+    private static Transform FxHolder()
+    {
+        if (_fxHolder == null)
         {
-            var sh = Shader.Find(name);
-            if (sh == null) continue;
-            var m = new Material(sh) { name = "HourglassMage_Bubble" };
-            m.hideFlags = HideFlags.HideAndDontSave;
-            var c = new Color(0.62f, 0.35f, 1f, ModConfig.BubbleOpacity.Value);
-            if (m.HasProperty("_Color")) m.SetColor("_Color", c);
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-            m.renderQueue = 3000;
-            _bubbleMaterial = m;
-            ModLog.Info($"Bubble material uses shader '{name}'.");
-            return m;
+            _fxHolder = new GameObject("HourglassMage_SlowFxPool");
+            UObject.DontDestroyOnLoad(_fxHolder);
         }
 
-        ModLog.WarnOnce("shader", "No usable shader for the bubble; it is drawn with the default material.");
-        return null;
+        return _fxHolder.transform;
+    }
+
+    private static ParticleSystem TakeFx()
+    {
+        while (FxPool.Count > 0)
+        {
+            var fx = FxPool.Pop();
+            if (fx != null) return fx;
+        }
+
+        ModLog.StepOnce("markfx", "LastGrain: first slowed-enemy effect");
+        // violet grains around the enemy's body with a few gold ones, slowly sinking like sand in an hourglass
+        var made = Fx.Sand(FxHolder(), "HourglassMage_SlowedSand", 0.6f, 20f, 0.05f, 0.12f, Fx.Violet, ParticleSystemShapeType.Sphere, 1.1f);
+        var gold = Fx.Sand(made.transform, "Gold", 0.5f, 8f, 0.15f, 0.08f, Fx.Gold, ParticleSystemShapeType.Sphere, 0.9f);
+        gold.transform.localRotation = Quaternion.identity;
+        return made;
     }
 
     private static bool CtrlG()

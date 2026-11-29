@@ -6,14 +6,18 @@ A mod for The Spell Brigade that adds a new playable wizard: the **Hourglass Mag
 
 - An 18th character in the character-select grid, with its own 3D model (an hourglass for a head), in the menu
   preview, the lobby seats and in runs.
-- It plays like Eugenie: her stats, emotes, starting spell (21) and prestige spell (16). The portrait is Eugenie's,
-  tinted violet, until it gets its own.
-- Perk **Last Grain**: when your health drops below 30 %, a violet bubble opens around you for 4 seconds. Enemies
-  inside move (and shoot) at 40 % speed, and so do their projectiles. Then it recharges for 45 seconds. A marker on
-  your health bar shows where the threshold is and fills while it recharges, like Spud's Frenzy marker.
+- It plays like Eugenie: her stats, emotes, starting spell (21) and prestige spell (16). It has its own portraits and
+  TRAITS icon, rendered from the model.
+- Perk **Last Grain** (shown under TRAITS): when a hit drops you below 30 % health, a bubble of slowed time opens
+  around you for 4 seconds: a glowing clock ring on the ground with a turning hourglass sigil, a soft violet dome and
+  falling golden sand. Enemies inside move, shoot and fire projectiles at 30 % speed, and get violet sand around them.
+  Then it recharges for 45 seconds; after that it waits for the next hit (staying low doesn't reopen it). A marker on
+  your health bar shows the threshold and fills while it recharges, like Spud's Frenzy marker.
 - Players are never slowed, and the game's speed (`Time.timeScale`) isn't touched.
 
-Not on Thunderstore yet. Version 0.1.0 is untested in game.
+Not on Thunderstore yet.
+
+The display name lives in one place, `Texts.Name` in `src/SpellBrigadeHourglassMage/Core/Texts.cs`.
 
 ## Co-op: every player needs this mod
 
@@ -37,17 +41,30 @@ In `BepInEx/config/com.stefanws0.spellbrigadehourglassmage.cfg`, created on firs
 | LastGrain | `Duration` | 4 | seconds the bubble stays open |
 | LastGrain | `Cooldown` | 45 | seconds before it can open again |
 | LastGrain | `Radius` | 6 | bubble radius in metres |
-| LastGrain | `SlowFactor` | 0.6 | 0.6 = enemies at 40 % speed (the game's own slow-down, like quicksand) |
+| LastGrain | `SlowFactor` | 0.7 | 0.7 = enemies at 30 % speed (the game's own slow-down, like quicksand; see below) |
 | LastGrain | `SlowProjectiles` | true | also slow enemy projectiles in the bubble |
-| Visual | `BubbleOpacity` | 0.22 | how visible the violet bubble is |
+| Visual | `BubbleIntensity` | 1 | how strongly the bubble is drawn (0 = invisible, 2 = twice as bright) |
+| Visual | `SlowedEnemyEffect` | true | violet sand around every enemy being slowed |
 | Visual | `ShowHudMarker` | true | the Last Grain marker on your health bar |
 | Visual | `VertexColors` | None | try `White` or `Black` if the model looks too dark, flat or glowing (the wizard shader uses vertex colour as an effect mask) |
-| Visual | `TintMenuIcon` | true | violet tint on the borrowed portrait |
 | Debug | `Hotkey` | false | Ctrl+G opens your bubble right away (when it's ready) |
 
 In co-op, the perk settings (`HpThreshold`, `Duration`, `Cooldown`, `Radius`, `SlowFactor`) should be the same for
 every player. The host's values decide how enemies are slowed. Each player's own values decide the bubble they see
 and their projectile slow.
+
+### How strong the slow is
+
+The mod hands the game a slow of `SlowFactor` (0.7). The game itself works out the final speed:
+`speed = 1 - clamp((1 - resistance) * 0.7, 0, 0.99)`. It uses the strongest slow on the enemy; slows don't stack.
+
+| Enemies | Resistance | Speed in the bubble |
+|---|---|---|
+| most enemies | 0 | 30 % |
+| Hoarder, SneakyBug, ExplodingTick elite, TeethyWorm elite; Spitters' shooting | 0.5 | 65 % |
+| Hydra, Squid, Toad (bosses) | 0.75 | 82.5 % |
+
+Enemy projectiles have no resistance: they always move at 30 %.
 
 ## Your save
 
@@ -69,6 +86,10 @@ If the game crashes, the last `STEP` line shows what the mod was doing; the prev
     with `SkinId 1000`.
   - Both are appended to the game's two repository lists, which the game loads from Resources.
 - **Model:**
+  - The `.blend` has the arms fitted to Eugenie's arm bones (`tools/blender/fit_arms.py`). The original sleeves were
+    about 1.8 times as long as her upper arm and swung wide in her run animation.
+  - Portraits, TRAITS icon and bubble textures are drawn by `tools/blender/render_portraits.py`,
+    `tools/make_portraits.py` and `tools/make_bubble_textures.py`.
   - `assets/HourglassMage.hgm` is a small binary mesh exported from the rigged `.blend` by
     `tools/blender/export_hgm.py`. `assets/HourglassMage.png` is its 2048² colour map.
   - At runtime the mesh is built onto Eugenie's 58-bone skeleton: bones are matched by name and her bind poses are
@@ -100,7 +121,7 @@ dotnet build src/SpellBrigadeHourglassMage -c Release -p:DeployToGame=true
 dotnet build src/SpellBrigadeHourglassMage -c Release -p:DeployToGame=true -p:DeployDir="%APPDATA%\r2modmanPlus-local\TheSpellBrigade\profiles\test\BepInEx\plugins\SpellBrigadeHourglassMage"
 ```
 
-The DLL needs `HourglassMage.hgm` and `HourglassMage.png` in the same folder; the deploy and package targets copy them.
+The DLL needs the files from `assets/` (`HourglassMage.hgm` and the PNGs) in the same folder; the deploy and package targets copy them.
 
 - Tests: `dotnet test tests/SpellBrigadeHourglassMage.Tests`.
 - Thunderstore zip: `dotnet build src/SpellBrigadeHourglassMage -c Release -t:Package`.

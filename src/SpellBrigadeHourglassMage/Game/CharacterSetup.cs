@@ -61,6 +61,12 @@ internal static class CharacterSetup
             skin.DescriptionEntry = Texts.SkinDescriptionKey;
             skin.IsIncludedInDemo = true;
             skin.GameplayPrefab = prefab.GetComponent<NetworkObject>();
+            var portrait = TextureFiles.Sprite("Portrait.png");
+            var locked = TextureFiles.Sprite("PortraitLocked.png");
+            var ingame = TextureFiles.Sprite("PortraitGameplay.png");
+            if (portrait != null) skin.PortraitImage = portrait;
+            if (locked != null) skin.PortraitLockedImage = locked;
+            if (ingame != null) skin.GameplayPortrait = ingame;
 
             ModLog.Step("CharacterSetup: character resource");
             var res = UnityEngine.Object.Instantiate(donor); // copies stats, emotes, sprites, spells, seat height
@@ -72,6 +78,10 @@ internal static class CharacterSetup
             res.CharacterSkins.Add(skin);
             res.UniqueModifiers = new Il2CppList.List<UniqueModifier>(); // Last Grain is the mod's own system
             res.CharacterSelectionOrder = 18;
+            if (portrait != null) res.MainMenuPortrait = portrait;
+            if (locked != null) res.MainMenuLockedPortrait = locked;
+            var icon = TextureFiles.Sprite("TraitIcon.png");
+            if (icon != null) res.miniIcon = icon; // the icon next to TRAITS
             res.IsComingSoon = false;
             res.Disabled = false;
             res.IsIncludedInDemo = true;
@@ -80,7 +90,7 @@ internal static class CharacterSetup
             Skin = skin;
             Resource = res;
             AddTo(chars, skins);
-            ModLog.Info($"Hourglass Mage added: CharacterId {Ids.CharacterId}, SkinId {Ids.SkinId}, initial spell {res.InitialSpell}, " +
+            ModLog.Info($"{Texts.Name} added: CharacterId {Ids.CharacterId}, SkinId {Ids.SkinId}, initial spell {res.InitialSpell}, " +
                         $"prestige spell {res.InitialPrestigeSpell}. Every co-op player needs this mod.");
             return true;
         }

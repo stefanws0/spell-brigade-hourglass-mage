@@ -19,16 +19,24 @@ public sealed class LastGrainSettings
     public float Cooldown = 45f;
     public float Radius = 6f;
 
-    /// <summary>Slow strength passed to the game's slow-down stacks: 0.6 = enemies at 40 % speed.</summary>
-    public float SlowFactor = 0.6f;
+    /// <summary>Slow strength passed to the game's slow-down stacks: 0.7 = enemies at 30 % speed.</summary>
+    public float SlowFactor = 0.7f;
 
     public float SpeedMultiplier => Math.Clamp(1f - SlowFactor, 0.01f, 1f);
+
+    /// <summary>
+    /// The speed an enemy ends up at, by the game's own rule (NetworkBehaviourWithSlowDown.UpdateSpeedMultiplier):
+    /// slowdown = clamp((1 - resistance) * strongest slow, 0, 0.99), speed = 1 - slowdown.
+    /// </summary>
+    public static float EnemySpeed(float slowFactor, float resistance) =>
+        1f - Math.Clamp((1f - resistance) * slowFactor, 0f, 0.99f);
 }
 
 /// <summary>
-/// One Hourglass Mage's perk state, the same shape as the game's ClientFrenzyState: Available → (health drops below
-/// the threshold) → Active for Duration → Cooldown for Cooldown → Available. Fed with the player's replicated health on
-/// every peer, so every peer reaches the same state without any network message.
+/// One Hourglass Mage's perk state, the same shape as the game's ClientFrenzyState: Available → (a hit leaves health
+/// below the threshold) → Active for Duration → Cooldown for Cooldown → Available. Only a hit (health going down)
+/// opens the bubble: coming off cooldown while still low does not. Fed with the player's replicated health on every
+/// peer, so every peer reaches the same state without any network message.
 /// </summary>
 public sealed class LastGrainState
 {
@@ -43,16 +51,23 @@ public sealed class LastGrainState
 
     public event Action<GrainState>? Changed;
 
+    private float _lastHealth = float.NaN;
+
     public static bool IsBelowThreshold(float current, float max, float threshold) =>
         max > 0f && current > 0f && current / max < threshold;
+
+    /// <summary>True when health went down since the last update (a hit), ignoring float noise.</summary>
+    public static bool WasHit(float last, float current) => !float.IsNaN(last) && current < last - 0.001f;
 
     /// <summary>Call every frame with the player's health. Returns true if the state changed.</summary>
     public bool Update(float currentHealth, float maxHealth, float now)
     {
+        bool hit = WasHit(_lastHealth, currentHealth);
+        _lastHealth = currentHealth;
         switch (State)
         {
             case GrainState.Available:
-                if (IsBelowThreshold(currentHealth, maxHealth, _s.HpThreshold)) return Set(GrainState.Active, now);
+                if (hit && IsBelowThreshold(currentHealth, maxHealth, _s.HpThreshold)) return Set(GrainState.Active, now);
                 break;
             case GrainState.Active:
                 // a downed player (0 health) ends the bubble early

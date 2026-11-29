@@ -10,8 +10,6 @@ using UnityEngine;
 [HarmonyPatch]
 internal static class MenuPatches
 {
-    public static readonly Color IconTint = new(0.78f, 0.62f, 1f, 1f);
-
     /// <summary>
     /// The 17 buttons are placed by hand in the scene; the 18th grid cell ("CharacterSelectButton (17)") is an empty
     /// placeholder. Put a copy of a real button in its place and add it to the selector's list, before the game
@@ -61,13 +59,31 @@ internal static class MenuPatches
         }
     }
 
+    /// <summary>
+    /// The TRAITS list is built from UniqueModifiers, which the Hourglass Mage doesn't use (its perk is the mod's own
+    /// system). Add a row the same way the game does: an instance of the stat-entry prefab with a localized entry.
+    /// </summary>
     [HarmonyPostfix]
-    [HarmonyPatch(typeof(CharacterButton), nameof(CharacterButton.Initialize))]
-    private static void TintIcon(CharacterButton __instance, CharacterResource resource)
+    [HarmonyPatch(typeof(CharacterUIVisualizer), nameof(CharacterUIVisualizer.Visualize))]
+    private static void TraitRow(CharacterUIVisualizer __instance, CharacterResource characterConfig)
     {
-        if (!ModConfig.TintMenuIcon.Value || !CharacterSetup.IsOurs(resource)) return;
-        if (__instance.iconImage != null) __instance.iconImage.color = IconTint;
-        if (__instance.iconLockedImage != null) __instance.iconLockedImage.color = IconTint;
+        if (!CharacterSetup.IsOurs(characterConfig)) return;
+        try
+        {
+            var prefab = __instance.statEntryPrefab;
+            var parent = __instance.statEntryParent;
+            if (prefab == null || parent == null) return;
+            ModLog.StepOnce("trait", "MenuPatches: trait row");
+            var row = UnityEngine.Object.Instantiate(prefab, parent);
+            row.name = "HourglassMage_LastGrainTrait";
+            var panel = row.GetComponent<StatEntryPanel>() ?? row.GetComponentInChildren<StatEntryPanel>();
+            if (panel != null) panel.SetText(Texts.TraitKey, "");
+            row.transform.SetAsFirstSibling();
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("trait", ex, Time.realtimeSinceStartup);
+        }
     }
 
     /// <summary>
