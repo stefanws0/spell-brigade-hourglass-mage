@@ -62,8 +62,9 @@ internal static class ClockSystem
                 foreach (var c in Book.RemoveEnemy(e))
                     c.Payload.Visual?.Vanish();
 
-        // TODO (step 2): with Last Grain, frozen watches all come due when the dial ends (LastGrainSystem.LastGrainEnded,
-        // on the last-grain-brass branch), each delayed WatchMath.Stagger(distance to Horatio, radius) so it ripples.
+        // TODO (step 2): clocks don't freeze inside Last Grain yet. Once they do, the frozen watches all come due on
+        // LastGrainSystem.LastGrainEnded (owner, centre), each delayed WatchMath.Stagger(distance to the centre,
+        // LastGrainSystem.Radius) so they burst as a ripple. Not wired now: bursting early would change the damage.
         foreach (var c in Book.TakeDue(now))
         {
             try
@@ -275,6 +276,8 @@ internal static class ClockSystem
         }
 
         ModLog.Info($"Borrowed Time debug: Ctrl+B pinned clocks on {Math.Min(6, list.Count)} enemies ({Book.Count} live).");
+        // screenshots of the watches (pop-in, banking, near the burst), like Ctrl+G does for Last Grain
+        SpellBrigadeHourglassMage.Game.DebugCapture.Schedule("watch", SpellBrigadeHourglassMage.Game.DebugCapture.WatchTimes);
     }
 
     private static bool CtrlB()

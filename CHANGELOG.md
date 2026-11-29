@@ -12,6 +12,25 @@
     in-run HUD and store icons still come from the host spell until the Borrowed Time code uses Game/SpellIcons.
   (0.7.12 and 0.7.13 are the Borrowed Time thread's.)
 
+## 0.7.13
+
+- Borrowed Time (Horatio's starting spell) gets its look, built the way vanilla builds its attacks: a solid painted
+  frame with a glowing magic field inside and small extras.
+  - Over a clocked enemy: a small pocket watch (Stefan's Meshy model, about 2.5k triangles) in the Sawblade's lit
+    material, its bright edges glowing gold (an emission map times HDR gold, like the Sawblade and the Dice). Inside,
+    a glowing Dice-style pie of the time left with the Sawblade's swirl scrolling over it; it drains clockwise behind a
+    thick brass hand and turns gold, then orange at 50 %, then red once the burst will kill. A faint Orb-style halo
+    behind it. It pops in with sparks and a tick, jumps on every banked hit, and wobbles and ticks faster once lethal.
+  - The bolt is a spinning cog (Stefan's Meshy cog) with the same glowing field in its gap, a rotational smear and a
+    sand trail; on a hit, a white-gold flash and the cog shrinking into the enemy, with a click.
+  - The burst: a glowing crack down the case, then it splits in two with shards and the gear flies out; a thin gold
+    ring races over the ground, gold sparks, a "ding", a 50 ms hit-stop on that enemy, and a very small screen shake
+    for big bursts of your own.
+  - New settings: BorrowedTime.Visual WatchSize, FrameMaterial (Meshy / Sawblade) and FieldStyle (DiceSwirl / Dice /
+    Swirl); BorrowedTime Sounds, PinSound, HitSound, TickSound and BurstSound.
+  - Host only for now: other players don't see the watches yet.
+- Debug: Ctrl+B (pin watches on the 6 nearest enemies) now also saves screenshots 0.2, 1.5 and 2.9 s later.
+
 ## 0.7.12
 
 - Last Grain has a new look, "brass dial over sepia" (Stefan's pick D), now the default (Visual.DialStyle = BrassSepia;

@@ -9,8 +9,9 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// Debug screenshots, so the model can be checked in the real game instead of only in Blender renders (0.7.1/0.7.2
 /// looked clean in Blender and broke in game). With Debug.Hotkey on: Ctrl+F12 saves a screenshot (select screen,
-/// menu, run), and Ctrl+G (Last Grain) also saves seven, 0.1, 0.4, 0.6, 2, 3, 5.5 and 6.1 s into the bubble. Files go to
-/// BepInEx\HourglassCaptures\. Each capture logs the skinning quality the game draws Horatio with.
+/// menu, run), and Ctrl+G (Last Grain) also saves seven, 0.1, 0.4, 0.6, 2, 3, 5.5 and 6.1 s into the bubble. Borrowed
+/// Time's Ctrl+B (pin watches on the nearest enemies) saves three, 0.2, 1.5 and 2.9 s after the pin (<see cref="Schedule"/>).
+/// Files go to BepInEx\HourglassCaptures\. Each capture logs the skinning quality the game draws Horatio with.
 /// </summary>
 public static class DebugCapture
 {
@@ -18,8 +19,27 @@ public static class DebugCapture
     private static readonly float[] GrainTimes = { 0.1f, 0.4f, 0.6f, 2f, 3f, 5.5f, 6.1f };
     private static readonly float[] Due = new float[GrainTimes.Length];
 
+    // seconds after Ctrl+B (Borrowed Time) to shoot: the watch popping in, banking, close to the burst
+    public static readonly float[] WatchTimes = { 0.2f, 1.5f, 2.9f };
+    private static readonly System.Collections.Generic.List<(float At, string Tag)> Queued = new();
+
+    /// <summary>Queues shots <paramref name="times"/> seconds from now (real time), tagged <paramref name="prefix"/>_&lt;t&gt;s.</summary>
+    public static void Schedule(string prefix, float[] times)
+    {
+        float real = Time.realtimeSinceStartup;
+        foreach (var t in times) Queued.Add((real + t, FormattableString.Invariant($"{prefix}_{t:0.0#}s")));
+    }
+
     public static void Tick(float real)
     {
+        for (int i = Queued.Count - 1; i >= 0; i--)
+            if (real >= Queued[i].At)
+            {
+                var tag = Queued[i].Tag;
+                Queued.RemoveAt(i);
+                Shoot(tag);
+            }
+
         if (!ModConfig.DebugHotkey.Value) return;
         var k = Keyboard.current;
         if (k != null && (k.leftCtrlKey.isPressed || k.rightCtrlKey.isPressed))
