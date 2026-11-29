@@ -35,6 +35,9 @@ internal static class ModConfig
     public static ConfigEntry<float> Duration = null!;
     public static ConfigEntry<float> Cooldown = null!;
     public static ConfigEntry<float> Radius = null!;
+
+    /// <summary>True when this start moved an old-default radius (6 m) to the 0.7.2 default.</summary>
+    public static bool RadiusMigrated;
     public static ConfigEntry<float> SlowFactor = null!;
     public static ConfigEntry<bool> SlowProjectiles = null!;
     public static ConfigEntry<float> BubbleIntensity = null!;
@@ -58,8 +61,14 @@ internal static class ModConfig
             new ConfigDescription("Seconds the bubble stays open.", new AcceptableValueRange<float>(0.5f, 30f)));
         Cooldown = cfg.Bind("LastGrain", "Cooldown", 45f,
             new ConfigDescription("Seconds before the bubble can open again (counted from when it closes).", new AcceptableValueRange<float>(1f, 600f)));
-        Radius = cfg.Bind("LastGrain", "Radius", 6f,
-            new ConfigDescription("Bubble radius in metres (the game's units).", new AcceptableValueRange<float>(1f, 20f)));
+        Radius = cfg.Bind("LastGrain", "Radius", new LastGrainSettings().Radius,
+            new ConfigDescription("Bubble radius in metres (the game's units). The dial and the slowed area both use it.", new AcceptableValueRange<float>(1f, 20f)));
+        // 0.7.2: the dial grew 30 % (6 -> 7.8 m). A config still on the old default moves with it; a hand-picked radius stays.
+        if (System.Math.Abs(Radius.Value - LastGrainSettings.OldDefaultRadius) < 0.001f)
+        {
+            Radius.Value = new LastGrainSettings().Radius;
+            RadiusMigrated = true;
+        }
         SlowFactor = cfg.Bind("LastGrain", "SlowFactor", 0.7f,
             new ConfigDescription("How much enemies inside are slowed: 0.7 = they move, shoot and fire projectiles at 30 % speed. Uses the game's own " +
                                   "slow-down (the same one quicksand and the slow bushes use), applied by the host; bosses and some elites resist part of it.", new AcceptableValueRange<float>(0.05f, 0.95f)));

@@ -17,7 +17,11 @@ public sealed class LastGrainSettings
 
     public float Duration = 4f;
     public float Cooldown = 45f;
-    public float Radius = 6f;
+    /// <summary>Metres. 7.8 since 0.7.2 (Stefan: 30 % bigger; it was 6).</summary>
+    public float Radius = 7.8f;
+
+    /// <summary>The default before 0.7.2: configs still holding it are moved to the new default.</summary>
+    public const float OldDefaultRadius = 6f;
 
     /// <summary>Slow strength passed to the game's slow-down stacks: 0.7 = enemies at 30 % speed.</summary>
     public float SlowFactor = 0.7f;

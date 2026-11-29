@@ -12,13 +12,14 @@ public class Plugin : BasePlugin
 {
     public const string Guid = "com.stefanws0.spellbrigadehourglassmage";
     public const string Name = "SpellBrigadeHourglassMage";
-    public const string Version = "0.7.1";
+    public const string Version = "0.7.2";
 
     public override void Load()
     {
         ModLog.Init(Log);
         ModLog.Step("Load: config");
         ModConfig.Init(Config);
+        if (ModConfig.RadiusMigrated) ModLog.Info($"Config: LastGrain.Radius moved from the old default 6 m to {ModConfig.Radius.Value:0.#} m (the dial is 30 % bigger since 0.7.2).");
         ModelAssets.Load();
         ModLog.Step("Load: registering HourglassAnimator");
         Il2CppInterop.Runtime.Injection.ClassInjector.RegisterTypeInIl2Cpp<HourglassAnimator>();

@@ -4,6 +4,7 @@
 //   Unity.exe -batchmode -quit -projectPath unity/HourglassVfx -executeMethod DialOptions.Render -logFile -
 // Frames go to Options/<look>/NNN.png (gitignored); tools/vfx_options.py measures them and makes the GIFs.
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -78,12 +79,13 @@ public static class DialOptions
         };
     }
 
-    const float Fps = 15f, Duration = 4f, Radius = 6f;
+    const float Fps = 15f, Duration = 4f;
+    static float Radius => float.TryParse(System.Environment.GetEnvironmentVariable("DIAL_RADIUS"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : 6f;
 
     public static void Render()
     {
         HourglassVfxBuilder.Setup();
-        var outRoot = Path.GetFullPath("Options");
+        var outRoot = Path.GetFullPath(System.Environment.GetEnvironmentVariable("OPTIONS_OUT") ?? "Options");
         if (Directory.Exists(outRoot)) Directory.Delete(outRoot, true);
         Directory.CreateDirectory(outRoot);
         var (cam, rt) = Scene();
@@ -93,8 +95,10 @@ public static class DialOptions
         // empty ground, for measuring (rendered a few times first: the first frames of a new scene are not settled)
         for (int i = 0; i < 4; i++) Save(cam, rt, Path.Combine(outRoot, "ground.png"));
 
+        var only = System.Environment.GetEnvironmentVariable("OPTIONS_ONLY");
         foreach (var look in Looks())
         {
+            if (!string.IsNullOrEmpty(only) && !only.Split(',').Contains(look.Name)) continue;
             var dial = (GameObject)PrefabUtility.InstantiatePrefab(dialPrefab);
             if (look.Orbit > 1f) { var m = dial.transform.Find("FX/SandOrbit").GetComponent<ParticleSystem>().main; m.maxParticles = 1200; }
             var driver = new PreviewDialDriver(dial, look);
@@ -113,7 +117,7 @@ public static class DialOptions
         // alpha blended, base colour (1, 0.914, 0.169, 0.588), spinning), at the same radius; local only
         var floorTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/LocalRef/SolarflareFloor.png");
         var introTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/LocalRef/SolarflareIntro.png");
-        if (floorTex != null)
+        if (floorTex != null && string.IsNullOrEmpty(only))
         {
             var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             var floor = Disc("SolarflareFloor", sh, floorTex, new Color(1f, 0.914f, 0.169f, 0.588f), false);

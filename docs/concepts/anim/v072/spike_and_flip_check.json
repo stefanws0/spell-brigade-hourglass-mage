@@ -1,0 +1,73 @@
+{
+ "Flip": {
+  "normal_flips_max": 24,
+  "spikes": {
+   "front": {
+    "frames_with_spikes": 0,
+    "worst": []
+   },
+   "select": {
+    "frames_with_spikes": 0,
+    "worst": []
+   }
+  }
+ },
+ "Idle": {
+  "normal_flips_max": 2,
+  "spikes": {
+   "front": {
+    "frames_with_spikes": 0,
+    "worst": []
+   },
+   "select": {
+    "frames_with_spikes": 0,
+    "worst": []
+   }
+  }
+ },
+ "MenuIdle": {
+  "normal_flips_max": 0,
+  "spikes": {
+   "front": {
+    "frames_with_spikes": 0,
+    "worst": []
+   },
+   "select": {
+    "frames_with_spikes": 0,
+    "worst": []
+   }
+  }
+ },
+ "Run": {
+  "normal_flips_max": 75,
+  "spikes": {
+   "front": {
+    "frames_with_spikes": 0,
+    "worst": []
+   },
+   "select": {
+    "frames_with_spikes": 0,
+    "worst": []
+   }
+  }
+ },
+ "Select": {
+  "normal_flips_max": 37,
+  "spikes": {
+   "front": {
+    "frames_with_spikes": 1,
+    "worst": [
+     [
+      "010.png",
+      1,
+      7
+     ]
+    ]
+   },
+   "select": {
+    "frames_with_spikes": 0,
+    "worst": []
+   }
+  }
+ }
+}

@@ -136,6 +136,12 @@ public class LastGrainTests
     }
 
     [Fact]
+    public void DialIsThirtyPercentBiggerThanBefore()
+    {
+        Assert.Equal(LastGrainSettings.OldDefaultRadius * 1.3f, new LastGrainSettings().Radius, 3);
+    }
+
+    [Fact]
     public void DefaultSlowIsSeventyPercent()
     {
         var d = new LastGrainSettings();

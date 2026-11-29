@@ -19,7 +19,7 @@ public static class Texts
 
     /// <summary>The TRAITS row on the character-select screen.</summary>
     public static string Trait(LastGrainSettings s) =>
-        $"<b>{PerkName}</b>: a hit that drops you below {Pct(s.HpThreshold)} health opens a {s.Radius:0.#} m bubble for " +
+        $"<b>{PerkName}</b>: a hit that drops you below {Pct(s.HpThreshold)} health opens a {s.Radius.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} m bubble for " +
         $"{s.Duration:0.#} s. Enemies inside move, shoot and fire projectiles {Pct(s.SlowFactor)} slower. " +
         $"Recharges in {s.Cooldown:0} s.";
 

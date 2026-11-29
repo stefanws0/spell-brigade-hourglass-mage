@@ -210,10 +210,23 @@ def _vclass(i, n):
             return s_ if float(np.dot(P[i] - S0, u0)) > SLEEVE_CUT else 'T'
     return 'T'
 _vc = [_vclass(i, n) for i, n in enumerate(NW)]
-# The model is ~1700 small loose patches: decide per patch, by where its middle sits, so no patch is torn in two
-# (a patch that straddles the cut either rides with the arm or stays with the coat as a whole).
+# The model is ~1700 small loose patches. Decide per patch (never tear one in two), by its weights and shape, not by
+# where its middle sits (0.7.1 did that and long trim slivers landed on the wrong side, sticking out as shards):
+#  - long thin patches round a shoulder (pad edges, trim) go to the coat and are tucked into the shoulder ball;
+#  - a patch rides with the arm when most of its weight is on that arm and most of its vertices are down the arm
+#    from the joint; anything else is coat;
+#  - coat patches outside a shoulder joint are tucked into the shoulder ball (10 cm), whole patch at a time.
+def _armw(i, s_):
+    return sum(NW[i].get(g, 0.0) for g in ARM_GROUPS[s_])
 _bmp = bmesh.new(); _bmp.from_mesh(body.data); _bmp.verts.ensure_lookup_table()
-_seenp = set()
+_seenp = set(); _n_thin = 0; _n_sleeve = 0; _tucked = 0; _moved = set()
+def _tuck(part, s_, r=0.095):
+    global _tucked
+    S0, u0 = _SH[s_]
+    for i in part:
+        d = P[i] - S0; L = float(np.linalg.norm(d))
+        if L > r:
+            P[i] = S0 + d * (r / L); _moved.add(i); _tucked += 1
 for _v in _bmp.verts:
     if _v.index in _seenp: continue
     _st = [_v]; _seenp.add(_v.index); _part = []
@@ -222,35 +235,55 @@ for _v in _bmp.verts:
         for _e in _a.link_edges:
             _b = _e.other_vert(_a)
             if _b.index not in _seenp: _seenp.add(_b.index); _st.append(_b)
-    _cls = [_vc[i] for i in _part]
-    _arm = max(('L', 'R'), key=_cls.count)
-    if _cls.count(_arm) * 2 >= len(_cls) and _cls.count(_arm) > 0:
-        S0, u0 = _SH[_arm]
-        _mid = P[_part].mean(0)
-        _c = _arm if float(np.dot(_mid - S0, u0)) > SLEEVE_CUT else 'T'
+    if any('Head' in NW[i] for i in _part):
+        for i in _part: _vc[i] = 'T'
+        continue
+    Q = P[_part]
+    near = min(('L', 'R'), key=lambda s_: float(np.min(np.linalg.norm(Q - _SH[s_][0], axis=1))))
+    dnear = float(np.min(np.linalg.norm(Q - _SH[near][0], axis=1)))
+    ext = np.sort(np.linalg.svd(Q - Q.mean(0), compute_uv=False))[::-1] if len(_part) >= 3 else np.array([0, 0, 0])
+    thin = len(_part) >= 3 and ext[0] > 0.02 and ext[1] < ext[0] / 3.5
+    S0, u0 = _SH[near]
+    proj = (Q - S0) @ u0
+    armw = sum(_armw(i, near) for i in _part) / len(_part)
+    # only what lies outside the shoulder joint (the side the sleeve covered at rest) is ever tucked; the chest,
+    # its trim and the collar stay exactly as modelled
+    outside = float(np.mean((Q[:, 0] - S0[0]) * (1 if near == 'L' else -1))) > -0.01
+    # radial distance from the arm itself (shoulder -> elbow -> wrist): flat coat panels under the armpit carry arm
+    # weight too, but they sit well away from the sleeve tube; riding with the arm they swung out as dark shards
+    _wr = np.array(ob[f'Hand.{near}'][0]); _hc = P[dom == f'Hand.{near}'].mean(0)
+    _ch = [np.array(ob[f'ArmUpper.{near}'][0]), np.array(ob[f'ArmLower.{near}'][0]), _wr, _hc + (_hc - _wr)]
+    rad = [min(_seg(P[i], _ch[k], _ch[k + 1]) for k in range(3)) for i in _part]
+    hand = sum(NW[i].get(f'Hand.{near}', 0.0) for i in _part) / len(_part) >= 0.5
+    tube = hand or (max(rad) <= 0.2 and float(np.mean(rad)) <= 0.14)
+    if armw >= 0.5 and tube and float(np.mean(proj > 0.04)) >= 0.5 and not (thin and float(np.mean(proj)) < 0.12):
+        _c = near; _n_sleeve += 1
     else:
         _c = 'T'
+        if dnear < 0.22 and outside:
+            if thin: _n_thin += 1
+            _tuck(_part, near)
     for i in _part: _vc[i] = _c
 _bmp.free()
-# Coat patches round the shoulder that the sleeve used to cover now poke out when the arm is raised (shards of trim
-# and pad). Pull every coat vertex near and outside each shoulder joint into the shoulder ball (10.5 cm), so the coat
-# there is a smooth ball under the sleeve.
-_tucked = 0
-_sel = set()
+# The sleeve's top rim sits 4-10 cm down the arm; with the arm raised overhead it swings out past the shoulder ball and
+# shows as flaps. Round the sleeve top into the ball: sleeve vertices near the joint are drawn in to 10 cm from it,
+# easing back to the modelled sleeve 12 cm down the arm.
+_capped = 0
 for i in range(len(P)):
-    if _vc[i] != 'T' or 'Head' in NW[i]: continue
-    for s_ in ('L', 'R'):
-        S0, u0 = _SH[s_]
-        d = P[i] - S0; L = float(np.linalg.norm(d))
-        lateral = (P[i, 0] - S0[0]) * (1 if s_ == 'L' else -1) > -0.04
-        down_arm = float(np.dot(d, u0)) > -0.02          # on the arm's side of the joint (pad edges, trim)
-        if 0.1 < L < 0.28 and (lateral or down_arm):
-            _sel.add(i)
-            P[i] = S0 + d * (0.1 / L); _tucked += 1
-if _sel:
-    for i in _sel: body.data.vertices[i].co = Vector(P[i])
+    s_ = _vc[i]
+    if s_ not in ('L', 'R'): continue
+    S0, u0 = _SH[s_]
+    d = P[i] - S0; L = float(np.linalg.norm(d)); pr = float(np.dot(d, u0))
+    if L > 0.1 and pr < 0.12:
+        k = smooth((pr - 0.05) / 0.07)
+        Lt = 0.1 + (L - 0.1) * k
+        if Lt < L - 1e-4:
+            P[i] = S0 + d * (Lt / L); _moved.add(i); _capped += 1
+print('SLEEVE CAPS: rounded', _capped, 'sleeve-top vertices into the shoulder balls')
+if _moved:
+    for i in _moved: body.data.vertices[i].co = Vector(P[i])
     body.data.update()
-print('SHOULDER TUCK: pulled', _tucked, 'coat vertices into the shoulder balls')
+print('SHOULDER PATCHES:', _n_sleeve, 'sleeve patches,', _n_thin, 'thin trim slivers to the coat; tucked', _tucked, 'coat vertices into the shoulder balls')
 _bm = bmesh.new(); _bm.from_mesh(body.data)
 _orig = _bm.verts.layers.int.new('orig')
 _bm.verts.ensure_lookup_table()
@@ -611,7 +644,7 @@ ARM_REST = {}
 def shoulder_out(a, side='L'):
     """The shoulder pops out (and up) as the arm rises, so the hand at 12 o'clock clears the glass."""
     k = max(0.0, C(math.radians(a)))
-    return ((1 if side == 'L' else -1) * (0.05 + 0.11 * k), 0, 0.02 + 0.05 * k)
+    return ((1 if side == 'L' else -1) * (0.01 + 0.03 * k), 0, 0.01 + 0.02 * k)   # small: the coat ball doesn't follow it
 
 def tick_to(hour, u):
     """Clock angle (degrees) u frames after the tick that brings the hand to `hour`: snap, overshoot, settle."""

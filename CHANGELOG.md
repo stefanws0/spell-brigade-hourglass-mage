@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.2
+
+- Fix (0.7.1 was never installed): shards at the shoulders. 0.7.1 split the coat from the sleeves per patch by where
+  each patch's middle sat, so flat coat panels under the armpits and long trim slivers rode with the raised arms and
+  stuck out. Now a patch rides with the arm only if it carries the arm's weight, lies on the sleeve tube (within
+  14 cm of the arm on average) and runs down the arm; trim and panels outside the shoulder joint stay on the coat and
+  are tucked into the shoulder ball, and the sleeve top is rounded into the ball. The chest and its trim are untouched.
+- New automatic shape checks: silhouettes of every frame from the front and the select camera, flagging any sliver
+  under 3 px wide that runs over 6 px (0 in MenuIdle, Idle, Run and Flip; one 7 px edge in one Select frame), and
+  faces whose normals flip against the rest pose (0 in MenuIdle, 2 in Idle; the rest are at the knees, ankles and
+  the back coat flap in the run, not at the arms).
+- The Last Grain dial is 30 % bigger: LastGrain.Radius 6 -> 7.8 m. The slowed area is the same radius, so it grows
+  with it. Configs still on the old default (6) are moved to 7.8 at start (logged); a hand-picked radius stays.
+- Review: docs/concepts/anim/v072/ and docs/concepts/last-grain/radius_0.7.2/.
+
 ## 0.7.1
 
 - Puppet shoulders: the arms no longer drag the coat. Each sleeve is its own piece (the seam between sleeve and coat
