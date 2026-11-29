@@ -8,24 +8,26 @@ using UnityEngine;
 using UObject = UnityEngine.Object;
 
 /// <summary>
-/// The marker above a clocked enemy: a plain, flat yellow clock timer in the style of the game's own UI fills,
-/// turned towards the camera and drawn in code. Back to front: a 45 % dark disc (readable on any ground), a yellow ring that sweeps clockwise from 12 back round to 12 as the clock runs down (full ring = burst),
-/// a paler yellow pie inside it that fills with the bank (full = the burst will kill), and a small white notch at 12.
+/// The marker above a clocked enemy: a simple, chunky clock face in the game's flat yellow spell style, turned towards
+/// the camera and drawn in code (no textures). Back to front: a dark outline rim, a cream face, a yellow pie that fills
+/// with the bank (full = the burst will kill), 12 dark ticks (bigger at 12, 3, 6 and 9), one dark minute hand that
+/// sweeps clockwise from 12 round to 12 as the clock runs out (12 = burst), and a yellow-centred cap.
 /// At the burst it swells and fades; when its enemy dies first it just fades.
 /// </summary>
 internal sealed class OverheadClock
 {
     public static readonly Color Yellow = new(1f, 0.82f, 0.18f, 1f);
-    private static readonly Color BankYellow = new(1f, 0.9f, 0.47f, 1f);
-    private static readonly Color Dark = new(0.08f, 0.06f, 0.1f, 1f);
+    private static readonly Color BankYellow = new(1f, 0.76f, 0.16f, 1f);
+    private static readonly Color Face = new(1f, 0.95f, 0.78f, 1f);
+    private static readonly Color Dark = new(0.17f, 0.11f, 0.06f, 1f);
     private const int Segments = 48;
     private static readonly List<OverheadClock> Dying = new();
 
     private readonly GameObject _root;
-    private readonly Transform _scaler;
-    private readonly Material? _back, _ring, _bank, _notch;
-    private readonly Mesh _ringMesh, _bankMesh;
-    private float _shownRing = -1f, _shownBank = -1f;
+    private readonly Transform _scaler, _hand;
+    private readonly Material? _rim, _face, _bank, _dark, _capDot;
+    private readonly Mesh _bankMesh;
+    private float _shownBank = -1f;
     private float _dieStart = -1f;
     private bool _pop;
     private float _alpha = 1f;
@@ -36,18 +38,23 @@ internal sealed class OverheadClock
         _scaler = new GameObject("Scale").transform;
         _scaler.SetParent(_root.transform, false);
 
-        _back = Fx.TexturedMaterial("HourglassMage_BT_Back", null, Dark, 3100);
-        Static("Back", Shapes.Arc(0f, 0.5f, 1f, Segments), _back, 0.03f);
-        _ringMesh = NewMesh("BT_Ring");
-        _ring = Fx.TexturedMaterial("HourglassMage_BT_Ring", null, Yellow, 3102);
-        Part("Ring", _ringMesh, _ring, 0.01f);
+        _rim = Fx.TexturedMaterial("HourglassMage_BT_Rim", null, Dark, 3100);
+        Static("Rim", Shapes.Arc(0f, 0.5f, 1f, Segments), _rim, 0.05f);
+        _face = Fx.TexturedMaterial("HourglassMage_BT_Face", null, Face, 3101);
+        Static("Face", Shapes.Arc(0f, 0.43f, 1f, Segments), _face, 0.04f);
         _bankMesh = NewMesh("BT_Bank");
-        _bank = Fx.TexturedMaterial("HourglassMage_BT_Bank", null, Yellow, 3101);
-        Part("Bank", _bankMesh, _bank, 0.02f);
-        _notch = Fx.TexturedMaterial("HourglassMage_BT_Notch", null, Color.white, 3103);
-        var notch = Static("Notch", Shapes.Arc(0f, 0.5f, 1f, 12), _notch, 0f);
-        notch.localScale = new Vector3(0.09f, 0.09f, 1f);
-        notch.localPosition = new Vector3(0f, 0.44f, 0f);
+        _bank = Fx.TexturedMaterial("HourglassMage_BT_Bank", null, BankYellow, 3102);
+        Part("Bank", _bankMesh, _bank, 0.03f);
+        _dark = Fx.TexturedMaterial("HourglassMage_BT_Marks", null, Dark, 3103);
+        Static("Ticks", Shapes.Ticks(12, 0.41f, 0.07f, 0.04f, 0.13f, 0.075f, 3), _dark, 0.02f);
+        _hand = new GameObject("HandPivot").transform;
+        _hand.SetParent(_scaler, false);
+        var hand = Static("Hand", Shapes.Hand(0.075f, 0.34f, 0.06f), _dark, 0f);
+        hand.SetParent(_hand, false);
+        hand.localPosition = new Vector3(0f, 0f, 0.01f);
+        Static("Cap", Shapes.Arc(0f, 0.065f, 1f, 16), _dark, 0f);
+        _capDot = Fx.TexturedMaterial("HourglassMage_BT_CapDot", null, Yellow, 3104);
+        Static("CapDot", Shapes.Arc(0f, 0.03f, 1f, 12), _capDot, -0.01f);
     }
 
     public static OverheadClock? Create()
@@ -124,14 +131,14 @@ internal sealed class OverheadClock
     {
         if (_root == null || _dieStart >= 0f) return;
         _root.transform.position = top;
-        Face();
+        FaceCamera();
         float size = SpellConfig.ClockSize.Value;
         float appear = Fx.EaseOutBack(Mathf.Clamp01(progress * 12f));
         // a nervous pulse in the last 15 %
         float pulse = progress > 0.85f ? 1f + 0.06f * Mathf.Abs(Mathf.Sin(now * 18f)) : 1f;
         _scaler.localScale = Vector3.one * Mathf.Max(0.01f, size * appear * pulse);
-        SetArc(_ringMesh, ref _shownRing, 0.36f, 0.48f, progress);
-        SetArc(_bankMesh, ref _shownBank, 0f, 0.3f, fill);
+        _hand.localRotation = Quaternion.Euler(0f, 0f, -360f * progress); // clockwise as the camera sees it
+        SetArc(_bankMesh, ref _shownBank, 0f, 0.43f, fill);
         _alpha = Mathf.Clamp01(SpellConfig.Intensity.Value);
         Apply(_alpha);
     }
@@ -146,10 +153,11 @@ internal sealed class OverheadClock
 
     private void Apply(float a)
     {
-        Fx.SetColor(_back, new Color(Dark.r, Dark.g, Dark.b, 0.45f * a));
-        Fx.SetColor(_ring, new Color(Yellow.r, Yellow.g, Yellow.b, a));
-        Fx.SetColor(_bank, new Color(BankYellow.r, BankYellow.g, BankYellow.b, 0.65f * a));
-        Fx.SetColor(_notch, new Color(1f, 1f, 1f, 0.9f * a));
+        Fx.SetColor(_rim, new Color(Dark.r, Dark.g, Dark.b, a));
+        Fx.SetColor(_face, new Color(Face.r, Face.g, Face.b, a));
+        Fx.SetColor(_bank, new Color(BankYellow.r, BankYellow.g, BankYellow.b, 0.9f * a));
+        Fx.SetColor(_dark, new Color(Dark.r, Dark.g, Dark.b, a));
+        Fx.SetColor(_capDot, new Color(Yellow.r, Yellow.g, Yellow.b, a));
     }
 
     /// <summary>The burst: swell and fade out over 0.25 s, then gone.</summary>
@@ -163,11 +171,7 @@ internal sealed class OverheadClock
         if (_root == null || _dieStart >= 0f) return;
         _dieStart = Time.time;
         _pop = pop;
-        if (pop)
-        {
-            SetArc(_ringMesh, ref _shownRing, 0.36f, 0.48f, 1f);
-        }
-
+        if (pop) _hand.localRotation = Quaternion.identity;
         Dying.Add(this);
     }
 
@@ -186,12 +190,12 @@ internal sealed class OverheadClock
             }
 
             if (c._pop) c._scaler.localScale = Vector3.one * SpellConfig.ClockSize.Value * (1f + 0.5f * t);
-            c.Face();
+            c.FaceCamera();
             c.Apply(c._alpha * (1f - t));
         }
     }
 
-    private void Face()
+    private void FaceCamera()
     {
         var cam = Camera.main;
         if (cam != null) _root.transform.rotation = cam.transform.rotation;
@@ -200,9 +204,8 @@ internal sealed class OverheadClock
     private void Destroy()
     {
         if (_root != null) UObject.Destroy(_root);
-        if (_ringMesh != null) UObject.Destroy(_ringMesh);
         if (_bankMesh != null) UObject.Destroy(_bankMesh);
-        foreach (var m in new[] { _back, _ring, _bank, _notch })
+        foreach (var m in new[] { _rim, _face, _bank, _dark, _capDot })
             if (m != null)
                 UObject.Destroy(m);
     }
