@@ -72,7 +72,7 @@ internal static partial class VisualSelfTest
             // the background: this cog hidden too
             mine.ShowOnly("none");
             if (mySparks != null) mySparks.SetActive(false);
-            var bg = DebugCapture.CloseUpGray(_dir, null, at, radius * 2f);
+            var bg = DebugCapture.CloseUpGray(_dir, null, at, radius * 1.5f);
             _spinBg = bg?.Gray;
             _spinPrev = null;
             SpinSteps.Clear();
@@ -85,7 +85,7 @@ internal static partial class VisualSelfTest
             return false;
         }
 
-        var shot = DebugCapture.CloseUpGray(_dir, $"spin_{cog}_{layer}_{_spinPhase - 1}", at, radius * 2f);
+        var shot = DebugCapture.CloseUpGray(_dir, $"spin_{cog}_{layer}_{_spinPhase - 1}", at, radius * 1.5f);
         if (shot is { } s && _spinBg != null && _spinBg.Length == s.Gray.Length)
         {
             var diff = new float[s.Gray.Length];

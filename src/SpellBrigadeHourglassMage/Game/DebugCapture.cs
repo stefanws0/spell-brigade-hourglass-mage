@@ -193,7 +193,7 @@ public static class DebugCapture
         var tr = cam.transform;
         Vector3 pos = tr.position;
         float fov = cam.fieldOfView, ortho = cam.orthographicSize;
-        int w = 800, h = Mathf.Max(1, 800 * Screen.height / Mathf.Max(1, Screen.width));
+        int w = 1200, h = Mathf.Max(1, 1200 * Screen.height / Mathf.Max(1, Screen.width)); // round 4: 800 left smooth layers untrackable
         var rt = RenderTexture.GetTemporary(w, h, 24);
         var prevActive = RenderTexture.active;
         try
