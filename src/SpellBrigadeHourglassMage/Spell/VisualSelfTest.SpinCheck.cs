@@ -42,7 +42,7 @@ internal static partial class VisualSelfTest
         SpinScale = 0.35f;
         HideHalos = true;
         if (_lineVanilla != null) _lineVanilla.SetActive(false);
-        ModLog.Info("Visual self-test: spin check: each layer of the thrown and the stuck cog alone, 4 frames 0.05 s apart at 35 % spin.");
+        ModLog.Info("Visual self-test: spin check: each layer of the thrown and the stuck cog alone, 4 frames 0.03 s apart at 35 % spin.");
     }
 
     /// <summary>One step of the spin check; true when it's done.</summary>
@@ -93,7 +93,7 @@ internal static partial class VisualSelfTest
             var ring = SpinMath.Unwrap(diff, s.W, s.H, s.W / 2f, s.H / 2f, rx, ry, r0, r1, 360, 8);
             if (_spinPrev != null)
             {
-                var (shift, r) = SpinMath.BestShift(_spinPrev, ring, 360, 25);
+                var (shift, r) = SpinMath.BestShift(_spinPrev, ring, 360, 35);
                 SpinSteps.Add(shift);
                 SpinRs.Add(r);
             }
@@ -102,7 +102,7 @@ internal static partial class VisualSelfTest
         }
 
         _spinPhase++;
-        _waitUntil = real + 0.05f;
+        _waitUntil = real + 0.03f; // a step stays under the swirl's fast scroll alias
         if (_spinPhase <= 4) return false;
 
         float mean = 0f;

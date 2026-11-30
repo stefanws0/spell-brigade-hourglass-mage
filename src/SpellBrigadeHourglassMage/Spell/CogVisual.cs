@@ -104,7 +104,9 @@ internal sealed class CogVisual
             // spin check: on Root, only its own scroll moved it (against the stuck cog's turn): it rides the body too
             var t = MeshBuild.Part(Spin, "Swirl", swirlMesh, null, Vector3.zero);
             float k = SwirlRatio / 1.05f;
-            t.localScale = new Vector3(k, k, 1f);
+            // spin check: its own scroll turns clockwise on screen at about 370 deg/s, faster than the body; every cog
+            // turns counter-clockwise, so the swirl alone is mirrored: its scroll then turns counter-clockwise too
+            t.localScale = new Vector3(-k, k, 1f);
             _swirlR = t.GetComponent<MeshRenderer>();
         }
     }
@@ -203,7 +205,7 @@ internal sealed class CogVisual
     /// </summary>
     public void Mirror(bool mirrored)
     {
-        foreach (var r in new[] { _coreR, _core2R, _swirlR })
+        foreach (var r in new[] { _coreR, _core2R })
         {
             if (r == null) continue;
             var s = r.transform.localScale;

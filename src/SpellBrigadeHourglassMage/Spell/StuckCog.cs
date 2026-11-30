@@ -42,7 +42,6 @@ internal sealed class StuckCog
         _face.SetParent(_root.transform, false);
         _cog = new CogVisual(_face, "Cog");
         _cog.SetElement(element, look);
-        _cog.Mirror(false); // it spins backwards while recording: the vanilla scroll direction turns with it
         _halfDepth = _cog.HalfDepth;
         // the "about to pop" halo: a soft disc in the element's colour, 1.4x the cog, lying flat just under it (hidden until 70 %)
         _halo = SpellMaterials.Halo("StuckCogHalo", Color.black, 2995);
