@@ -809,7 +809,13 @@ internal static partial class VisualSelfTest
     }
 
     private static Enemy? _dummy;
-    private static int _despawned;
+    private static int _despawned, _loggedDummy;
+
+    private static HealthContainer? HealthOf(Enemy e)
+    {
+        var hb = e.hitbox;
+        return hb != null ? hb.HealthContainer : null;
+    }
 
     /// <summary>0.9.22 balance (Debug.SelfTestSingleTarget): one enemy only, the nearest to the local player; the rest despawned.</summary>
     private static void KeepOneEnemy()
@@ -818,14 +824,16 @@ internal static partial class VisualSelfTest
         if (all == null || !IsServer()) return;
         try
         {
-            if (_dummy == null || _dummy.WasCollected || !_dummy.gameObject.activeInHierarchy)
+            if (_dummy == null || _dummy.WasCollected || !_dummy.gameObject.activeInHierarchy || HealthOf(_dummy) is not { } dh || dh.CurrentHealth <= 0f)
             {
                 var me = LocalPlayerPos();
                 float best = float.MaxValue;
                 _dummy = null;
                 foreach (var e in all)
                 {
-                    if (e == null) continue;
+                    if (e == null || !e.gameObject.activeInHierarchy) continue;
+                    var h = HealthOf(e);
+                    if (h == null || h.CurrentHealth <= 0f) continue;
                     float d = (e.transform.position - me).sqrMagnitude;
                     if (d < best)
                     {
@@ -834,12 +842,27 @@ internal static partial class VisualSelfTest
                     }
                 }
 
-                if (_dummy != null) ModLog.Info($"Visual self-test: single target: '{_dummy.gameObject.name}' (the others despawned, {_despawned} so far).");
+                if (_dummy != null && _loggedDummy++ < 12) ModLog.Info($"Visual self-test: single target: '{_dummy.gameObject.name}' (the others despawned, {_despawned} so far).");
+            }
+
+            // 0.9.22: the dummy never dies (topped up below half health, on the host's synced health), so the damage log
+            // measures damage into one enemy rather than the horde's spawn rate
+            var hc = _dummy != null ? HealthOf(_dummy) : null;
+            if (hc != null && hc.CurrentHealth < hc.MaxHealth * 0.5f)
+            {
+                try
+                {
+                    hc.SyncedCurrentHealth.Value = hc.MaxHealth;
+                }
+                catch (Exception ex)
+                {
+                    ModLog.WarnOnce("st-dummy-heal", $"Visual self-test: couldn't top up the single target ({ex.Message}).");
+                }
             }
 
             var gone = new List<Enemy>();
             foreach (var e in all)
-                if (e != null && _dummy != null && e.Pointer != _dummy.Pointer)
+                if (e != null && _dummy != null && e.Pointer != _dummy.Pointer && e.gameObject.activeInHierarchy)
                     gone.Add(e);
             foreach (var e in gone)
             {
