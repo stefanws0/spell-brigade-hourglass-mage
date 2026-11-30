@@ -195,7 +195,8 @@ finally {
             $t = [IO.File]::ReadAllText($Cfg)
             foreach ($k in @($armedKeys.Keys)) {
                 $before = $armedKeys[$k][1]
-                $v = if ($k -in 'VisualSelfTest', 'SelfTestAutoRun') { 'false' } elseif ($null -ne $before) { $before } else { $null }
+                $defaults = @{ 'SelfTestSkin' = '-1'; 'SelfTestSingleTarget' = 'false'; 'SelfTestCharacter' = '-1'; 'SelfTestStartLevel' = '0' }
+                $v = if ($k -in 'VisualSelfTest', 'SelfTestAutoRun') { 'false' } elseif ($null -ne $before) { $before } elseif ($defaults.ContainsKey($k)) { $defaults[$k] } else { $null }
                 if ($null -ne $v) { $t = [regex]::Replace($t, "(?m)^$([regex]::Escape($k)) = .*$", "$k = $v") }
             }
             [IO.File]::WriteAllText($Cfg, $t, (New-Object Text.UTF8Encoding($false)))
