@@ -97,9 +97,10 @@ function Set-Key([string]$t, [string]$section, [string]$key, [string]$value) {
 $text = Set-Key $text 'Debug' 'VisualSelfTest' 'true'
 $text = Set-Key $text 'Debug' 'SelfTestAutoRun' 'true'
 $text = Set-Key $text 'Debug' 'SelfTestScope' $Scope
+$text = Set-Key $text 'Debug' 'SelfTestWatchdogMinutes' '4'  # the mod quits its own game after 4 min
 if ($PopMinTicks -ge 0) { $text = Set-Key $text 'BorrowedTime.Wound' 'PopMinTicks' "$PopMinTicks" }
 [IO.File]::WriteAllText($Cfg, $text, (New-Object Text.UTF8Encoding($false)))
-Write-Output ("Armed: " + ((Select-String -Path $Cfg -Pattern '^(VisualSelfTest|SelfTestAutoRun|SelfTestScope|PopMinTicks) = ').Line -join ', '))
+Write-Output ("Armed: " + ((Select-String -Path $Cfg -Pattern '^(VisualSelfTest|SelfTestAutoRun|SelfTestScope|SelfTestWatchdogMinutes|PopMinTicks) = ').Line -join ', '))
 
 # 4. launch with the TEST profile and wait
 $started = Get-Date
@@ -113,8 +114,19 @@ Write-Output "Launched the game (pid $($proc.Id))."
 Write-Lock $proc.Id
 $deadline = $started.AddSeconds($TimeoutSeconds)
 $ids = @($proc.Id)
+# a stuck game: Hourglass logs a heartbeat at least every 15 s from the menus on; if its log lines stop for 120 s
+# (after the first 60 s of loading), the round closes its own game
+$Log = Join-Path $BepInEx 'LogOutput.log'
+$lastCount = -1; $lastChange = Get-Date
 while ((Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 5
+    $count = 0
+    try { $count = @(Select-String -Path $Log -Pattern '\[(Info|Warning|Error|Message) *:SpellBrigadeHourglassMage\]' -ErrorAction Stop).Count } catch { }
+    if ($count -ne $lastCount) { $lastCount = $count; $lastChange = Get-Date }
+    elseif (((Get-Date) - $started).TotalSeconds -gt 60 -and ((Get-Date) - $lastChange).TotalSeconds -gt 120) {
+        Write-Output "SILENT: no Hourglass log line for 120 s: closing the game this round started."
+        break
+    }
     $alive = @(Get-Process -Name 'TheSpellBrigade' -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge $started.AddSeconds(-2) })
     # Steam may restart the exe it was handed: that new process is the game this round started
     foreach ($p in $alive) { if ($ids -notcontains $p.Id) { $ids += $p.Id; Write-Lock $p.Id } }
