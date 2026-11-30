@@ -311,7 +311,7 @@ internal static partial class VisualSelfTest
                 if (_el >= LineupElements.Length)
                 {
                     ClearLineup();
-                    _step = 999;
+                    _step = 230; // 0.9.23: then the Lightning arcs, the Chain bounce and the streak close-ups
                     break;
                 }
 
@@ -366,6 +366,76 @@ internal static partial class VisualSelfTest
                     _step = 214;
                 }
 
+                break;
+
+            // ---- 0.9.23 (Stefan: "the small snake that splits into 2 is completely glowing"): Lightning with Chain:
+            // the thrown cog's streak in flight, the tick arcs between enemies and the Chain bounce after a pop, close up
+            case 230:
+                WoundSystem.DebugClearWounds();
+                WoundUpgrades.Grant(WoundVariants.Chain);
+                DebugElement = 3;
+                _flick = 0;
+                _deadline = real + 6f;
+                ModLog.Info($"Visual self-test: arcs and streak: Lightning with Chain (SoftTrail {SpellConfig.SoftTrail.Value}, LightningTickBounces {SpellConfig.LightningTickBounces.Value}, LightningArcEvery {SpellConfig.LightningArcEvery.Value}).");
+                _step = 231;
+                break;
+            case 231: // the streak: three frames of a Lightning bolt in flight, wide enough for its trail
+                var lb = ProjectileLook.BoltOf(3, 0.05f, 0.6f);
+                if (lb != null)
+                {
+                    DebugCapture.CloseUp(_dir, $"streak_{_flick}", lb.position, SpellConfig.BoltSize.Value * 3f);
+                    _flick++;
+                    _waitUntil = real + 0.07f;
+                }
+                else _waitUntil = real + 0.03f;
+
+                if (_flick >= 3 || real > _deadline)
+                {
+                    WoundSystem.DebugWoundVisible(now, 3);
+                    WoundSystem.DebugSetTicks(WoundSystem.MaxTicks, WoundSystem.MaxTicks, WoundSystem.MaxTicks);
+                    _flick = 0;
+                    _step = 232;
+                    _waitUntil = real + 0.8f;
+                }
+
+                break;
+            case 232: // the tick arcs: six frames over 1.5 s around the fullest cog
+                var ac = WoundSystem.DebugFullestCog();
+                if (ac.HasValue) DebugCapture.CloseUp(_dir, $"tickarc_{_flick}", ac.Value.Centre, 2.6f);
+                _flick++;
+                _waitUntil = real + 0.25f;
+                if (_flick >= 6)
+                {
+                    _flick = 0;
+                    _bounceSeen = LastBounceAt;
+                    _deadline = real + 6f;
+                    _step = 233;
+                }
+
+                break;
+            case 233: // the Chain bounce: once a pop bounces, five frames 0.06 s apart where it popped
+                if (LastBounceAt > _bounceSeen && _flick < 5)
+                {
+                    var bc = WoundSystem.DebugFullestCog();
+                    var centre = bc.HasValue ? bc.Value.Centre : Camera.main != null ? Camera.main.transform.position + Camera.main.transform.forward * 8f : Vector3.zero;
+                    DebugCapture.CloseUp(_dir, $"chainbounce_{_flick}", centre, 3f);
+                    Shot($"chainbounce_wide_{_flick}");
+                    _flick++;
+                    _waitUntil = real + 0.06f;
+                    break;
+                }
+
+                if (_flick >= 5 || real > _deadline)
+                {
+                    ModLog.Info($"Visual self-test: arcs and streak done ({(_flick > 0 ? _flick + " bounce frames" : "no Chain bounce seen")}).");
+                    WoundUpgrades.Grant(-1);
+                    WoundSystem.DebugClearWounds();
+                    DebugElement = null;
+                    _step = 999;
+                    break;
+                }
+
+                _waitUntil = real + 0.03f;
                 break;
 
             // ---- 0.9.17: Soak: the run plays on its own for 75 s (early-game damage for the Test Kit's log)
@@ -808,6 +878,7 @@ internal static partial class VisualSelfTest
         return Vector3.zero;
     }
 
+    private static float _bounceSeen = -10f;
     private static Enemy? _dummy;
     private static int _despawned, _loggedDummy;
 

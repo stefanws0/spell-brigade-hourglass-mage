@@ -79,6 +79,7 @@ internal static class BoltTrail
                     tr.time = 0.40f;
                     // the colour gradient stays the game's: its setters (colorGradient, startColor, endColor) are stripped too
                     if (tint) Tint(tr, colours.Trail);
+                    if (SpellConfig.SoftTrail.Value) Soften(tr, colours);
                 }
             }
 
@@ -327,6 +328,23 @@ internal static class BoltTrail
         foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true))
             if (mb != null)
                 UObject.Destroy(mb);
+    }
+
+    /// <summary>
+    /// 0.9.23 (Visual.SoftTrail): the streak as a soft layer: the vanilla trail's own texture (its shape) on an
+    /// alpha-blended unlit material in the element's colour, LDR (bloom never picks it up), half transparent and a bit
+    /// narrower, so the cog in front reads as the solid core.
+    /// </summary>
+    private static void Soften(TrailRenderer tr, ElementColors colours)
+    {
+        var src = tr.sharedMaterial;
+        Texture2D? tex = null;
+        if (src != null && src.HasProperty("_MainTex")) tex = src.GetTexture("_MainTex")?.TryCast<Texture2D>();
+        var n = colours.Trail.Normalized();
+        var m = SpellBrigadeHourglassMage.Game.Fx.TexturedMaterial("HourglassMage_SoftTrail", tex, new Color(n.R, n.G, n.B, 0.5f));
+        if (m == null) return;
+        tr.material = m;
+        tr.startWidth = 0.8f * SpellConfig.BoltSize.Value;
     }
 
     private static void Tint(Renderer r, Rgb c)

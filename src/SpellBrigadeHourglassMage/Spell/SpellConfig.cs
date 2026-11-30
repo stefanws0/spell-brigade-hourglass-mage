@@ -56,6 +56,8 @@ internal static class SpellConfig
     public static ConfigEntry<float> ChainFalloff = null!;
 
     public static ConfigEntry<float> BoltSize = null!, BoltVisualScale = null!;
+    public static ConfigEntry<bool> SoftTrail = null!;
+    public static ConfigEntry<float> LightningArcEvery = null!;
     public static ConfigEntry<float> BoltSpin = null!;
     public static ConfigEntry<float> StuckSizeMin = null!, StuckSizeMax = null!;
     public static ConfigEntry<float> CogGap = null!;
@@ -161,6 +163,12 @@ internal static class SpellConfig
         ChainFalloff = cfg.Bind("BorrowedTime.Chain", "Falloff", 0.75f,
             new ConfigDescription("Chain upgrade: each bounce records this times what the one before it did.", new AcceptableValueRange<float>(0f, 2f)));
 
+        SoftTrail = cfg.Bind(V, "SoftTrail", false,
+            "0.9.23 (Stefan: the streak glows completely): the thrown cog's streak as a soft, alpha-blended trail in the element's colour " +
+            "(the vanilla trail's own shape, not additive, so it never blows out), with the cog itself as the solid core. Off: the vanilla Sawblade trail.");
+        LightningArcEvery = cfg.Bind(W, "LightningArcEvery", 0f,
+            new ConfigDescription("0.9.23: the least time between two Lightning tick arcs of one wound, in seconds, on top of TickProcEvery (0 = every tick). " +
+                                  "With LightningTickBounces 1 it tones the tick arcs down.", new AcceptableValueRange<float>(0f, 5f)));
         BoltVisualScale = cfg.Bind(V, "BoltVisualScale", 1.3f,
             new ConfigDescription("0.9.20: how much bigger the thrown cog is DRAWN than BoltSize (its hitbox and damage don't change; review: it read at 40 % of the buzzsaw's size).",
                 new AcceptableValueRange<float>(0.5f, 3f)));

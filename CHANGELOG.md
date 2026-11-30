@@ -8,6 +8,10 @@
   sticks, ticks and pops on statues like on enemies (WoundTargetTests).
 - Statues are targets like enemies for area damage: the pop burst splashes them and Chain bounces, Overkill jumps, the
   +1 cog and a dying enemy's transfer can go to them (found once a second as the standing PetrifiedEnemy objects).
+- Toggles for the glowing streak/arcs (Stefan: "the small snake that splits into 2 is completely glowing"), both off
+  until he says which it is: Visual.SoftTrail (the thrown cog's streak as a soft alpha-blended trail in the element's
+  colour, the cog as the solid core) and Wound.LightningArcEvery (with LightningTickBounces 1: fewer, single tick
+  arcs). The WoundOnly self-test ends with close-ups of a Lightning streak, the tick arcs and a Chain bounce.
 
 ## 0.9.22
 

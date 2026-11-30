@@ -171,7 +171,7 @@ internal static class TickProcs
             }
             case Lightning:
             {
-                if (now - st.LightningAt < SpellConfig.TickProcEvery.Value) return;
+                if (now - st.LightningAt < Mathf.Max(SpellConfig.TickProcEvery.Value, SpellConfig.LightningArcEvery.Value)) return;
                 st.LightningAt = now;
                 var lh = h.lightningEffectHandler;
                 if (lh == null) return;
