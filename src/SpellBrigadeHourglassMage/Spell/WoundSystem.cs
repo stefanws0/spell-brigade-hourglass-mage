@@ -114,6 +114,16 @@ internal static class WoundSystem
             w.Frozen = inside;
         }
 
+        // the small hits while stuck (DotMode): through the game's own hit, never counted as ticks (Paying)
+        if (_s.DotMode != WoundDotMode.PopOnly)
+            foreach (var w in Book.All)
+                if (now >= w.NextDot)
+                {
+                    w.NextDot = now + Math.Max(0.05f, _s.DotInterval);
+                    if (now - w.Start < 0.05f) continue; // not on the frame it sticks
+                    Safe("dot", () => Dot(w));
+                }
+
         foreach (var w in Book.TakeDue(now)) Safe("pop", () => Pop(w, now));
     }
 
@@ -215,6 +225,29 @@ internal static class WoundSystem
 
     // ------------------------------------------------------------------ pop
 
+    private static int _loggedDots;
+
+    private static void Dot(Wound<Refs> w)
+    {
+        float dmg = WoundMath.DotDamage(_s.DotMode, w.TickDamage * w.Scale, _s.DotFraction, w.Ticks);
+        var hc = w.Payload.Health;
+        var hb = w.Payload.Enemy != null ? w.Payload.Enemy.hitbox : null;
+        var id = Horatios.Get(w.Owner);
+        if (dmg <= 0f || hb == null || id?.Stats == null || !Alive(hc)) return;
+        Paying = true;
+        try
+        {
+            hb.Hit(new PlayerSpellDamageInfo(w.Owner, Horatios.Host, id.Stats) { Damage = dmg, Element = w.Payload.Element, CriticalChance = 0f });
+        }
+        finally
+        {
+            Paying = false;
+        }
+
+        if (_loggedDots++ < 4)
+            ModLog.Info(FormattableString.Invariant($"Borrowed Time: wound dot ({_s.DotMode}): {dmg:0.#} on '{hc.gameObject.name}' ({w.Ticks} ticks)."));
+    }
+
     private static void Pop(Wound<Refs> w, float now)
     {
         var refs = w.Payload;
@@ -272,7 +305,7 @@ internal static class WoundSystem
     /// <summary>The recording as one hit of the cast's element on <paramref name="target"/>.</summary>
     private static void Payout(Wound<Refs> w, EnemyHealthContainer target, Enemy? targetEnemy, Vector3 at)
     {
-        float amount = WoundMath.Payout(w, _s.Mode);
+        float amount = WoundMath.Payout(w, _s.Mode) * WoundMath.PopShare(_s.DotMode);
         if (amount <= 0f || !Alive(target)) return;
         var identity = Horatios.Get(w.Owner);
         var playerStats = identity?.Stats;

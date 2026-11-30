@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.4
+
+- Wounds hurt while stuck (Wound.DotMode, default TicksPlusPop): a small hit of the cast's element every 0.5 s
+  (Wound.DotInterval) for 0.2 x the cog's damage (Wound.DotFraction), then the full pop. GrowingTicks makes the small
+  hits grow 20 % per counted tick and halves the pop; TicksOnly drops the pop; PopOnly is the 0.8.3 behaviour. The
+  wound's own small hits never count as ticks.
+
 ## 0.8.3
 
 - The wound's cog grows with its ticks: 0.5 m fresh, 1.0 m at the most (Visual.StuckSizeMin/Max). From 70 % it is

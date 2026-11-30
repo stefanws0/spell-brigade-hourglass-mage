@@ -63,6 +63,22 @@ public static class WoundMath
         return 1f + (GrowTo - 1f) * e;
     }
 
+    /// <summary>One damage-over-time hit while the cog is stuck (0 for PopOnly).</summary>
+    public static float DotDamage(WoundDotMode mode, float cogDamage, float fraction, int ticks) => mode switch
+    {
+        WoundDotMode.PopOnly => 0f,
+        WoundDotMode.TicksPlusPop => Math.Max(0f, cogDamage) * fraction,
+        _ => Math.Max(0f, cogDamage) * fraction * (1f + 0.2f * Math.Max(0, ticks)),
+    };
+
+    /// <summary>How much of the pop's payout is paid in this mode.</summary>
+    public static float PopShare(WoundDotMode mode) => mode switch
+    {
+        WoundDotMode.GrowingTicks => 0.5f,
+        WoundDotMode.TicksOnly => 0f,
+        _ => 1f,
+    };
+
     /// <summary>From this fill up the cog is "about to pop": full backwards spin and a pulsing halo.</summary>
     public const float AboutToPop = 0.7f;
 

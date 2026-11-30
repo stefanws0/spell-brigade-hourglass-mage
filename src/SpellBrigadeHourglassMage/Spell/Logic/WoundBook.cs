@@ -17,6 +17,9 @@ public sealed class Wound<T>
     public int Ticks;
     public float TickDamage;
 
+    /// <summary>When its next damage-over-time hit is due.</summary>
+    public float NextDot;
+
     /// <summary>Scales the record share (a Chain bounce records 0.75x of the one before it).</summary>
     public float Scale = 1f;
 

@@ -12,6 +12,22 @@ public enum WoundMode
     HitTicks,
 }
 
+/// <summary>Whether a wound also hurts while it's stuck (damage over time), and how that sits with the pop.</summary>
+public enum WoundDotMode
+{
+    /// <summary>A small hit every DotInterval (DotFraction x the cog's damage) and the full pop (the default).</summary>
+    TicksPlusPop,
+
+    /// <summary>The small hits grow with the counted ticks (+20 % per tick); the pop pays half.</summary>
+    GrowingTicks,
+
+    /// <summary>Only the growing small hits; no pop payout.</summary>
+    TicksOnly,
+
+    /// <summary>No small hits; only the pop (0.8.0-0.8.3).</summary>
+    PopOnly,
+}
+
 /// <summary>Borrowed Time's tuning (BepInEx sections [BorrowedTime] and [BorrowedTime.Wound]). Plain numbers, so the rules can be tested.</summary>
 public sealed class BorrowedTimeSettings
 {
@@ -41,6 +57,10 @@ public sealed class BorrowedTimeSettings
 
     /// <summary>HitTicks: the most hits a wound counts.</summary>
     public int MaxTicks = 10;
+
+    public WoundDotMode DotMode = WoundDotMode.TicksPlusPop;
+    public float DotFraction = 0.2f;
+    public float DotInterval = 0.5f;
 
     /// <summary>When the wounded enemy dies first, the recording goes to the nearest enemy within this many metres.</summary>
     public float TransferRadius = 3f;

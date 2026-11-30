@@ -44,6 +44,8 @@ internal static class SpellConfig
     public static ConfigEntry<float> TransferRadius = null!;
     public static ConfigEntry<bool> DarkRecordsCorruptedDamage = null!;
     public static ConfigEntry<bool> PayoutAsCrit = null!;
+    public static ConfigEntry<WoundDotMode> DotMode = null!;
+    public static ConfigEntry<float> DotFraction = null!, DotInterval = null!;
     public static ConfigEntry<WoundMode> WoundModeSetting = null!;
     public static ConfigEntry<int> MaxTicks = null!;
     public static ConfigEntry<int> ChainMaxBounces = null!;
@@ -93,6 +95,13 @@ internal static class SpellConfig
             "up to MaxTicks) or PercentOfDamage (Record x all the damage it takes).");
         MaxTicks = cfg.Bind(W, "MaxTicks", 10,
             new ConfigDescription("HitTicks: the most hits a wound counts.", new AcceptableValueRange<int>(1, 100)));
+        DotMode = cfg.Bind(W, "DotMode", WoundDotMode.TicksPlusPop,
+            "Damage while the cog is stuck: TicksPlusPop (a small hit every DotInterval and the full pop), GrowingTicks (the small hits " +
+            "grow +20 % per counted tick; the pop pays half), TicksOnly (only the growing small hits) or PopOnly (only the pop).");
+        DotFraction = cfg.Bind(W, "DotFraction", 0.2f,
+            new ConfigDescription("Each small hit while stuck = this x the cog's own hit damage.", new AcceptableValueRange<float>(0f, 5f)));
+        DotInterval = cfg.Bind(W, "DotInterval", 0.5f,
+            new ConfigDescription("Seconds between the small hits while the cog is stuck.", new AcceptableValueRange<float>(0.05f, 10f)));
         PayoutAsCrit = cfg.Bind(W, "PayoutAsCrit", true,
             "The pop's hit shows the game's own crit number: it is sent as a certain crit whose crit damage is cancelled out, so the amount stays the same.");
         DarkRecordsCorruptedDamage = cfg.Bind(W, "DarkRecordsCorruptedDamage", true,
@@ -142,6 +151,9 @@ internal static class SpellConfig
         GrowAtFractionOfMaxHp = GrowAtFractionOfMaxHp.Value,
         TransferRadius = TransferRadius.Value,
         Mode = WoundModeSetting.Value,
+        DotMode = DotMode.Value,
+        DotFraction = DotFraction.Value,
+        DotInterval = DotInterval.Value,
         MaxTicks = MaxTicks.Value,
     };
 }

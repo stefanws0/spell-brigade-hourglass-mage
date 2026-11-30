@@ -127,4 +127,16 @@ public class WoundTests
         Assert.Equal(-600f, WoundMath.SpinFor(0.7f));
         Assert.Equal(-120f, WoundMath.SpinFor(0f));
     }
+
+    [Fact]
+    public void DotModesSplitTheDamage()
+    {
+        Assert.Equal(WoundDotMode.TicksPlusPop, new BorrowedTimeSettings().DotMode);
+        Assert.Equal(20f, WoundMath.DotDamage(WoundDotMode.TicksPlusPop, 100f, 0.2f, 5));
+        Assert.Equal(40f, WoundMath.DotDamage(WoundDotMode.GrowingTicks, 100f, 0.2f, 5), 3);
+        Assert.Equal(0f, WoundMath.DotDamage(WoundDotMode.PopOnly, 100f, 0.2f, 5));
+        Assert.Equal(1f, WoundMath.PopShare(WoundDotMode.TicksPlusPop));
+        Assert.Equal(0.5f, WoundMath.PopShare(WoundDotMode.GrowingTicks));
+        Assert.Equal(0f, WoundMath.PopShare(WoundDotMode.TicksOnly));
+    }
 }

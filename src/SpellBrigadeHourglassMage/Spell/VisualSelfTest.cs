@@ -185,7 +185,12 @@ internal static class VisualSelfTest
                 break;
             case 15:
                 Shot("pack_mixed_fills");
-                Next(real, 4f);
+                Next(real, 0.55f);
+                break;
+            case 16: // the damage-over-time numbers on the wounded pack (DotMode)
+                Shot("dot_numbers");
+                ModLog.Info($"Visual self-test: dot numbers shot ({SpellConfig.DotMode.Value}, {SpellConfig.DotFraction.Value:0.##} x cog every {SpellConfig.DotInterval.Value:0.##} s).");
+                Next(real, 3.5f);
                 _step = 20;
                 break;
 
