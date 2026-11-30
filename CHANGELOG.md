@@ -2,6 +2,7 @@
 
 ## 0.9.19
 
+- Merged the skins' 0.8.15 (0d987aa): each skin has its own outfit, select and in-run portraits.
 - Merged the skins' 0.8.14 (8300dd3): the outfit menu fix. With Horatio selected it listed Reginald's outfits and a
   click switched the wizard; the game's selected-character/skin getters answered Reginald for a modded wizard, so a run
   could also start as Reginald. They now answer Horatio and his stored skin (SelectionFixTests).
@@ -433,6 +434,14 @@ From the first in-game self-test (Stefan's "pink pocket watches"):
 - Borrowed Time's own icons (one per element) are now on its spell panel at character select, through
   Game/SpellIcons. In a run the HUD and store still show the host spell's (Orb's) icons: Borrowed Time is the Orb
   for Horatio, and swapping the Orb's own icons would change them for every character too.
+## 0.8.15 (skins branch)
+
+- Each skin has its own portraits: the outfit buttons showed the Sandglass four times. The Pocket Watch, Candle Clock
+  and Cuckoo Clock get an outfit/select portrait (416x386), a locked silhouette and an in-run player-list portrait
+  (256x256), rendered from the game models in the Sandglass art's framing, with its purple painted backdrop and dark
+  outline (tools/make_skin_portraits.py; pw_review.py's new "portrait" view). SkinAssetTests checks that every skin
+  has its own.
+
 ## 0.8.14 (skins branch)
 
 - Outfit menu fixed: with Horatio selected it listed Reginald's outfits, and clicking one switched the wizard to

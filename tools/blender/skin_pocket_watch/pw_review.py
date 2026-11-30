@@ -184,7 +184,15 @@ hands = make('Hands', HV, HIDX, HTEX) if HAS_HANDS else None
 PRESET = {'front': (0, 8, (0, 0, 1.0), 2.4), 'back': (180, 8, (0, 0, 1.0), 2.4), 'side': (90, 8, (0, 0, 1.0), 2.4),
           'sideL': (-90, 8, (0, 0, 1.0), 2.4), 'threequarter': (-35, 15, (0, 0, 1.0), 2.4),
           'top55': (-20, 55, (0, 0, 0.9), 2.6), 'face': (0, 4, (0, -0.2, 1.38), 1.0),
-          'shoulderL': (-30, 15, (0.4, 0, 0.9), 1.0), 'shoulderR': (30, 15, (-0.4, 0, 0.9), 1.0)}
+          'shoulderL': (-30, 15, (0.4, 0, 0.9), 1.0), 'shoulderR': (30, 15, (-0.4, 0, 0.9), 1.0),
+          'portrait': (-18, 6, (0, 0, 1.55), 1.3)}
+# 0.8.15 outfit portraits: REVIEW_PORTRAIT="yaw,pitch,x,y,z,ortho" frames the head and bust per skin;
+# REVIEW_TRANSPARENT=1 renders on a transparent background (the backdrop is painted on afterwards)
+if os.environ.get('REVIEW_PORTRAIT'):
+    _p = [float(x) for x in os.environ['REVIEW_PORTRAIT'].split(',')]
+    PRESET['portrait'] = (_p[0], _p[1], (_p[2], _p[3], _p[4]), _p[5])
+if os.environ.get('REVIEW_TRANSPARENT'):
+    sc.render.film_transparent = True; sc.render.image_settings.color_mode = 'RGBA'
 
 
 def place(view):
