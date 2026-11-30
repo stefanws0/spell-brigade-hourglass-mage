@@ -60,7 +60,7 @@ internal static partial class VisualSelfTest
     private static StuckCog? _lineStuck;
     private static Vector3 _lineCentre, _lineStuckAt;
     private static GameObject? _lineSparks, _lineVanilla;
-    private static bool _spinDone;
+    private static bool _spinDone, _beatShot;
     private static float _lineSpin;
     private static readonly int[] WoundElements = { 0, 1, 10, 3, 6, 15, 16, 101, 103, 5 };
     private static readonly string[] WoundNames = { "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
@@ -406,6 +406,13 @@ internal static partial class VisualSelfTest
 
                 break;
             case 3: // a wounded pack inside the bubble: the cogs and the slowed enemies' gold rim together
+                // 0.9.20: the start beat (the border's 0.3 s gold flash from its arrival at 0.3 s)
+                if (!_beatShot && GrainAge(now) >= 0.42f)
+                {
+                    _beatShot = true;
+                    Shot("lastgrain_start_beat_0.42s");
+                }
+
                 if (GrainAge(now) >= 0.6f || real > _waitUntil + 12f)
                 {
                     WoundSystem.DebugWoundNearest(now, 4);
