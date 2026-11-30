@@ -13,7 +13,9 @@
   4. Launches the game with the TEST profile (the BepInEx doorstop arguments r2modman uses) and waits for it to exit;
      after -TimeoutSeconds it closes the game process it started, and only that one.
   5. Prints the deployed DLL's md5, whether the Test Kit config is unchanged, and the new selftest folder.
-  It never writes the Test Kit config or anything outside the Hourglass plugin folder and the Hourglass config.
+  It never writes the Test Kit config or anything outside the Hourglass plugin folder and the Hourglass config, except
+  the shared launch lock C:\Users\stefa\Documents\SpellBrigadeMods\game.lock (owner, profile, start, pid): it waits while
+  another live owner holds it, holds it while its game runs, and deletes it after.
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\selftest-round.ps1 -Scope WoundOnly
@@ -40,14 +42,39 @@ $AppId = '2904000'
 
 function Get-Md5([string]$Path) { if (Test-Path $Path) { (Get-FileHash -Algorithm MD5 $Path).Hash.ToLower() } else { 'missing' } }
 
+# 0. the shared launch queue (all threads using the game on this PC): wait while another owner holds the lock with a
+#    live PID (30 s polls, up to 15 min); a lock whose PID is gone is stale. Then take it until the game has exited.
+$Lock = 'C:\Users\stefa\Documents\SpellBrigadeMods\game.lock'
+function Get-LockPid {
+    if (-not (Test-Path $Lock)) { return $null }
+    $line = Select-String -Path $Lock -Pattern '^pid=(\d+)' | Select-Object -First 1
+    if ($line) { return [int]$line.Matches[0].Groups[1].Value } else { return $null }
+}
+function Write-Lock([int]$GamePid) {
+    $dir = Split-Path -Parent $Lock
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+    $body = "owner=Hourglass`r`nprofile=TEST`r`nstart=$($lockStart.ToString('s'))`r`npid=$GamePid`r`n"
+    [IO.File]::WriteAllText($Lock, $body, (New-Object Text.UTF8Encoding($false)))
+}
+$waitUntil = (Get-Date).AddMinutes(15)
+while ($true) {
+    $lp = Get-LockPid
+    if ($null -eq $lp -or -not (Get-Process -Id $lp -ErrorAction SilentlyContinue)) { break }
+    if ((Get-Date) -ge $waitUntil) { Write-Output "ABORT: the game lock is still held (pid $lp) after 15 min."; exit 3 }
+    Write-Output "Waiting for the game lock (held by pid $lp)."
+    Start-Sleep -Seconds 30
+}
+$lockStart = Get-Date
+Write-Lock $PID  # this script holds it until the game it starts has its PID in it
+
 # 1. the game must be closed
-if (Get-Process -Name 'TheSpellBrigade' -ErrorAction SilentlyContinue) { Write-Output 'ABORT: The Spell Brigade is running.'; exit 2 }
-if (-not (Test-Path $Plugin)) { Write-Output "ABORT: no Hourglass folder in the TEST profile ($Plugin)."; exit 2 }
+if (Get-Process -Name 'TheSpellBrigade' -ErrorAction SilentlyContinue) { Remove-Item $Lock -ErrorAction SilentlyContinue; Write-Output 'ABORT: The Spell Brigade is running.'; exit 2 }
+if (-not (Test-Path $Plugin)) { Remove-Item $Lock -ErrorAction SilentlyContinue; Write-Output "ABORT: no Hourglass folder in the TEST profile ($Plugin)."; exit 2 }
 $kitBefore = Get-Md5 $Kit
 
 # 2. the built plugin files only
 $dll = Join-Path $Repo 'src\SpellBrigadeHourglassMage\bin\Release\SpellBrigadeHourglassMage.dll'
-if (-not (Test-Path $dll)) { Write-Output "ABORT: not built ($dll)."; exit 2 }
+if (-not (Test-Path $dll)) { Remove-Item $Lock -ErrorAction SilentlyContinue; Write-Output "ABORT: not built ($dll)."; exit 2 }
 $assets = Join-Path $Repo 'assets'
 $files = @(Get-Item $dll)
 foreach ($pattern in '*.hgm', '*.hga', '*.png', '*.bundle') { $files += Get-ChildItem -Path $assets -Filter $pattern -File }
@@ -80,13 +107,14 @@ $env:SteamGameId = $AppId
 $target = Join-Path $BepInEx 'core\BepInEx.Unity.IL2CPP.dll'
 $proc = Start-Process -FilePath $Game -ArgumentList @('--doorstop-enabled', 'true', '--doorstop-target-assembly', "`"$target`"") -PassThru
 Write-Output "Launched the game (pid $($proc.Id))."
+Write-Lock $proc.Id
 $deadline = $started.AddSeconds($TimeoutSeconds)
 $ids = @($proc.Id)
 while ((Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 5
     $alive = @(Get-Process -Name 'TheSpellBrigade' -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge $started.AddSeconds(-2) })
     # Steam may restart the exe it was handed: that new process is the game this round started
-    foreach ($p in $alive) { if ($ids -notcontains $p.Id) { $ids += $p.Id } }
+    foreach ($p in $alive) { if ($ids -notcontains $p.Id) { $ids += $p.Id; Write-Lock $p.Id } }
     if ($alive.Count -eq 0 -and ((Get-Date) - $started).TotalSeconds -gt 30) { break }
 }
 $left = @(Get-Process -Id $ids -ErrorAction SilentlyContinue)
@@ -97,6 +125,7 @@ if ($left.Count -gt 0) {
     Get-Process -Id $ids -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 Write-Output ("Game closed after {0:0} s." -f ((Get-Date) - $started).TotalSeconds)
+if ((Get-LockPid) -in (@($ids) + $PID)) { Remove-Item $Lock -ErrorAction SilentlyContinue; Write-Output 'Game lock released.' }
 
 # 5. results
 if ((Get-Md5 $Kit) -eq $kitBefore) { Write-Output 'Test Kit config unchanged.' } else { Write-Output 'WARNING: the Test Kit config changed during the run (the game or the Test Kit wrote it).' }
