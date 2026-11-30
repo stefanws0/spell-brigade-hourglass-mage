@@ -23,6 +23,17 @@ Not on Thunderstore yet.
 
 The display name lives in one place, `Texts.Name` in `src/SpellBrigadeHourglassMage/Core/Texts.cs`.
 
+## Skins (0.8.0, 0.8.1)
+
+- **Sandglass** (SkinId 1000): the hourglass Horatio.
+- **Pocket Watch** (SkinId 1001): a gold pocket watch for a head on a navy-coated body. Its two gold clock hands tick
+  once a second; when Last Grain opens they spin back two turns and stand still until the slow ends. Same rig and
+  animations as the Sandglass. Switch it off with `Model.PocketWatchSkin`.
+- **Candle Clock** (SkinId 1002): a wax-candle monk scribe; the flame on the wick flickers and flares gold on Last
+  Grain. `Model.CandleSkin`.
+- **Cuckoo Clock** (SkinId 1003): a woodcarver with a cuckoo-house head; the dial's hands tick and the cuckoo pops out on
+  Last Grain and on level-up. `Model.CuckooSkin`.
+
 ## Borrowed Time (Horatio's starting spell, 0.7.0)
 
 Each cast fires a small spinning cogwheel at the nearest enemy (every 2.5 s, 1 bolt; Cast Speed, Projectiles and
@@ -76,6 +87,8 @@ In `BepInEx/config/com.stefanws0.spellbrigadehourglassmage.cfg`, created on firs
 | Visual | `ShowHudMarker` | true | the Last Grain marker on your health bar |
 | Visual | `VertexColors` | None | try `White` or `Black` if the model looks too dark, flat or glowing (the wizard shader uses vertex colour as an effect mask) |
 | Model | `Rig` | Own | `Own`: its own skeleton and animations. `Eugenie`: the 0.2.0 fallback, the mesh on Eugenie's skeleton with her animations. Restart after changing |
+| Model | `PocketWatchSkin` | true | offer the Pocket Watch skin; off = only the Sandglass. Same setting for every co-op player (restart) |
+| Model | `CandleSkin`, `CuckooSkin` | true | offer the Candle Clock / Cuckoo Clock skins (same rules) |
 | Debug | `Hotkey` | false | Ctrl+G opens your bubble right away (when it's ready) |
 | BorrowedTime | `Enabled` | true | off = Horatio starts with Eugenie's spell (restart) |
 | BorrowedTime | `HostSpell` | Orb | the game spell Borrowed Time is built on: Orb or Rifle; same for every co-op player (restart) |

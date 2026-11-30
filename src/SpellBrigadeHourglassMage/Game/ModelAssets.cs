@@ -23,10 +23,16 @@ internal static class ModelAssets
     private static readonly Dictionary<string, Mesh> Meshes = new();
     private static readonly Dictionary<string, Material> Materials = new();
 
-    /// <summary>Gameplay prefab or menu model: own skeleton (default) or the hourglass mesh on Eugenie's skeleton.</summary>
-    public static void ApplyModel(SkinnedMeshRenderer body, string what)
+    /// <summary>
+    /// Gameplay prefab or menu model of one skin: own skeleton (default) or the 0.2.0 hourglass mesh on Eugenie's
+    /// skeleton. Only the Sandglass has an Eugenie-skeleton version, so the other skins always use the own rig (and fall
+    /// back to the Sandglass look if their files are missing).
+    /// </summary>
+    public static void ApplyModel(SkinnedMeshRenderer body, string what, SkinInfo skin)
     {
-        if (ModConfig.Rig.Value == RigMode.Own && OwnRig.Attach(body, what)) return;
+        bool own = ModConfig.Rig.Value == RigMode.Own || skin != Skins.Sandglass;
+        if (own && OwnRig.Attach(body, what, skin)) return;
+        if (skin != Skins.Sandglass && ModConfig.Rig.Value == RigMode.Own && OwnRig.Attach(body, what, Skins.Sandglass)) return;
         Apply(body, what);
     }
 
@@ -52,8 +58,6 @@ internal static class ModelAssets
             return false;
         }
     }
-
-    private static Texture2D? Texture() => TextureFiles.Texture(TextureFile, true, TextureWrapMode.Repeat);
 
     /// <summary>Puts the Hourglass Mage's mesh and texture on a SkinnedMeshRenderer that uses Eugenie's skeleton.</summary>
     public static bool Apply(SkinnedMeshRenderer smr, string what)
@@ -94,15 +98,16 @@ internal static class ModelAssets
         }
     }
 
-    /// <summary>A copy of the body's material (the game's wizard shader) with the Hourglass Mage's colour map; cached.</summary>
-    public static Material? MaterialFor(SkinnedMeshRenderer smr)
+    /// <summary>A copy of the body's material (the game's wizard shader) with one of the mod's colour maps; cached.</summary>
+    public static Material? MaterialFor(SkinnedMeshRenderer smr, string textureFile = TextureFile)
     {
         var srcMat = smr.sharedMaterial;
         if (srcMat == null) return null;
-        if (Materials.TryGetValue(srcMat.name, out var mat)) return mat;
-        mat = new Material(srcMat) { name = "HourglassMage_skin_0" };
+        var key = srcMat.name + "|" + textureFile;
+        if (Materials.TryGetValue(key, out var mat)) return mat;
+        mat = new Material(srcMat) { name = "HourglassMage_" + System.IO.Path.GetFileNameWithoutExtension(textureFile) };
         mat.hideFlags = HideFlags.HideAndDontSave;
-        var tex = Texture();
+        var tex = TextureFiles.Texture(textureFile, true, TextureWrapMode.Repeat);
         if (tex != null)
         {
             // the wizard shader (Shader Graphs/Base) reads its colour map from _Color and _DarkColor
@@ -110,7 +115,7 @@ internal static class ModelAssets
             if (mat.HasProperty("_DarkColor")) mat.SetTexture("_DarkColor", tex);
         }
 
-        Materials[srcMat.name] = mat;
+        Materials[key] = mat;
         return mat;
     }
 

@@ -20,7 +20,7 @@ internal static class LobbyPatches
     [HarmonyPatch(typeof(LocalPlayer), nameof(LocalPlayer.IsValidSkin))]
     private static void ValidSkin(SkinId skin, ref bool __result)
     {
-        if ((int)skin == Ids.SkinId) __result = CharacterSetup.Ensure();
+        if (Skins.IsOurs((int)skin)) __result = CharacterSetup.Ensure() && CharacterSetup.IsOurSkin((int)skin);
     }
 
     /// <summary>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.15
+
+- Merged the Horatio skins (branch skin-pocket-watch, its 0.8.0-0.8.10 at 104391b): Pocket Watch (SkinId 1001),
+  Candle Clock (1002) and Cuckoo Clock (1003), with their config toggles (Model.PocketWatchSkin, Model.CandleSkin,
+  Model.CuckooSkin) and save.json handling, on top of 0.9.14. The skins' own changelog entries follow the 0.9.x/0.8.x
+  Borrowed Time ones below, marked "(skins branch)". The self-test logs the three skins' registration.
+
 ## 0.9.14
 
 - The flying cog's inside is the vanilla Sawblade's translucent energy core (Stefan: the basic attack lacked the
@@ -334,6 +341,150 @@ From the first in-game self-test (Stefan's "pink pocket watches"):
 - Borrowed Time's own icons (one per element) are now on its spell panel at character select, through
   Game/SpellIcons. In a run the HUD and store still show the host spell's (Orb's) icons: Borrowed Time is the Orb
   for Horatio, and swapping the Orb's own icons would change them for every character too.
+## 0.8.10 (skins branch)
+
+- Pocket Watch MenuIdle goes round like a clock, as Horatio's own does: his clip is read from the rig and each arm
+  follows it in its ticks and timing (his left arm, the viewer's right, from about 2 down through 3 to 4:30 o'clock;
+  his right from about 7:30 up through 9 to 10; each then swinging back in one sweep, alternating), squeezed into the
+  elevations the coat and gloves can take, with nearly straight arms. Frame 0 matches the loop's end. No head tilt.
+
+## 0.8.9 (skins branch)
+
+- Pocket Watch MenuIdle ticks again: each arm's raise and fall now goes in second-hand steps (6 up, 6 down), each a
+  quick snap of about 3 frames with a small overshoot and a hold; the arm waits at the top for two ticks. The chest
+  gives a tiny tick on the same clock (no head tilt). Everything else as in 0.8.8: alternating near-straight arms up
+  beside the watch, the same weights, frame 0 the same as the loop's end.
+
+## 0.8.8 (skins branch)
+
+- Pocket Watch MenuIdle: back to Horatio's alternating clock-hand idle, with whole-arm motion. One nearly straight arm
+  swings up from the shoulder until the hand is beside the watch (the arm about 130 degrees up from hanging), holds,
+  and comes all the way back down to his side; then the other arm. The body leans a touch away from the raised arm.
+  Frame 0 and the loop's end are the same pose. The 0.8.4 weights (cuff rings on the forearms, rigid gloves, smoothed
+  shoulders, the chain on the body) carry the raise without a shoulder or armpit wedge; the rig has no clavicle bone.
+
+## 0.8.7 (skins branch)
+
+- Pocket Watch MenuIdle: its own clip now, with the arms doing the moving. Both hands start up beside the watch, tick
+  down in clock-hand steps to his sides (each arm swinging at the shoulder and unbending at the elbow, the left a
+  moment behind the right), rest there with a breath, then tick back up beside the watch. The elbows stay at least
+  6 cm below the shoulders, the wrists hardly turn, and frame 0 and the loop's end are the same pose.
+- Pocket Watch Select: no head tilt any more (turning the head pulled the collar and shoulders along), only a small
+  nod on the snap; the resting hand hangs beside the coat instead of on it, and the bow's hand stops in front of the
+  lapel.
+- Cuckoo Clock Select: the Schuhplattler is gone; now a simple Cuckoo bob (2 s). His thumbs stay in his belt, the
+  bird pops out at once and bobs twice, and on each bob the whole house tips forward with a small knee dip, the head
+  trailing the body; then a small proud nod as the bird goes back in.
+
+## 0.8.6 (skins branch)
+
+- Cuckoo Clock's Schuhplattler, reworked:
+  - The heel slap behind (his arm could not reach it and flailed out sideways) is now a shoe slap: the left boot comes
+    up out to the side with the knee turned out, near belt height, and he leans over and slaps its outside with the
+    left hand.
+  - It moves less like a robot: the pose keys run through a Catmull-Rom spline (easing and a little overshoot), each
+    slap has a wind-up before and a rebound after, the hips and torso lead while the left arm follows 2 frames later,
+    the right 3 and the head 4, the body bounces on the beat, the hips sway and the head tilts with the beats.
+  - The hands ride the bounce and stay below the house's carved bottom, so the claps no longer clip into it.
+  - 2.37 s; the bird pops out on the stomp at 2.1 s. The belt pose of his MenuIdle sits 5 cm further off the hips.
+- Pocket Watch MenuIdle: the loop starts and ends with both hands up beside the watch, like Horatio's clock-hand idle,
+  by bending the elbows (the upper arms stay at least 4.7 cm below the shoulders); frame 0 and the loop's end match
+  (tools/blender/skins/menuidle_handup.py).
+- Pocket Watch Select: the presenting hand stays beside the watch, at least 4.5 cm from its rim in every frame (it
+  went into the rim before), and the head tilts away from it.
+- tools/clip_check.py: how close each glove comes to the head and to the body and legs, every frame of every clip,
+  signed (negative = under the surface).
+
+## 0.8.5 (skins branch)
+
+- Pocket Watch: its own Select. He presents his watch face, the right hand coming up palm-up beside it, while the
+  dial's hands put on a show: they spin forward three-odd turns, speeding up, then snap back onto 12 with a small
+  overshoot (ClockHandsMotion.Show); the head bobs with the spin and nods on the snap, then a short gentleman's bow
+  with the hand to the chest and the other arm swept out low. The hands tick on from 12:00 afterwards.
+- Cuckoo Clock: the Select is now a quick Schuhplattler on a bouncy beat (2.3 s): both hands slap the thighs, a clap,
+  the left knee comes up high and the left hand slaps it, the same on the right, the left heel kicks up behind and
+  the left hand reaches back to it, then a hop and a stomp with a clap, when the bird pops out and calls. His arms
+  are short, so each hand slaps the knee or heel on its own side, never across the body.
+
+## 0.8.4 (skins branch)
+
+- Pocket Watch: the gold cuff rings ride wholly on the forearms. The first rig had put each ring's inner rim, which
+  lies against the coat, on the body, so a raised arm pulled the cuff out into a long gold stripe along the sleeve.
+  The watch chain over the right shoulder stays on the body, and the weights round each shoulder are smoothed, so
+  no gold shard opens there either (tools/blender/skins/weight_cleanup.py rules `cuff` and `shoulder`).
+- Cuckoo Clock: a bigger, snappier bird dance on Select: beaks snapping at chest height, fists at the armpits flung
+  out to the sides on each wing flap, a deeper knee bend with a wider hip wiggle, and a dip, clap and hop at the end.
+  The elbows stay at least 2.6 cm below the shoulders.
+
+## 0.8.3 (skins branch)
+
+- Select screen, per skin:
+  - **Candle Clock**: its own MenuIdle and Select. The monk holds both mitts cupped in front of him under the candle's
+    dish, breathes slowly, sways a little and makes a small bow once per loop; picking him plays a quick monk's bow
+    and the flame flares.
+  - **Cuckoo Clock**: its own MenuIdle and Select. The woodcarver stands with his thumbs in his belt and sways like a
+    pendulum; once per loop the bird peeks out of its door while he gives a small wing-flap of the elbows. Picking him
+    plays a short bird dance (beaks, wings, knees and hips, a clap with a hop) while the bird comes out and calls for
+    the whole dance.
+  - **Pocket Watch**: Horatio's clock-hand MenuIdle and Select stay, with the elbows now at least 9 cm below the
+    shoulders in every frame (was 3 cm on the high swings), so the gloves and sleeves no longer stretch.
+- Weights of all three skins (tools/blender/skins/weight_cleanup.py): each glove is rigid on its hand bone (no more
+  finger and cuff spikes), the upper arm only keeps a narrow tube round its bone (no armpit bulge of the habit or
+  coat side), and the Cuckoo's green vest never follows the arms. The Candle's wide sleeve hem is wholly sleeve.
+- Candle flame: bigger (about a quarter of the candle's height) and wider, so it reads at in-game size; the Last Grain
+  flare grows it 1.4x (was 1.8x on a smaller flame).
+- Tools: tools/stretch_check.py skins every frame of every clip like the game and reports stretched edges;
+  tools/blender/skins/anim_kit.py poses the rig from targets (two-bone IK) for the new clips; build_menu.sh runs the
+  clean-up, the clips and the export per skin.
+
+## 0.8.2 (skins branch)
+
+- Select screen: the three skins no longer stretch a sleeve and the coat or vest panel beside it into a wedge. Their
+  MenuIdle and Select clips (own copies in each skin's .hga; Horatio's own clips are unchanged) keep the clock-hand
+  arm swing but hold the elbows below shoulder height; the forearms keep most of their raise, so the hands still go
+  up like clock hands. tools/blender/skins/menuidle_lower.py, run on the rigged blend before export_hga.py.
+
+## 0.8.1 (skins branch)
+
+- Two more Horatio skins from Stefan's Meshy models, built like the Pocket Watch (own skin resource, gameplay prefab and
+  menu model each, Horatio's rig and clips fitted to the new proportions, modded ids kept out of the game's save):
+  - **Candle Clock** (SkinId 1002): a monk scribe (hooded habit, rope belt, scrolls and quill, a brass bell) with a cream
+    wax candle for a head, red hour rings and a gold holder dish. 6,200 triangles. A flame burns on the wick: three
+    crossed outer cards and three inner ones drawn with the game's own MagicGlow shader (like the Last Grain dial; a
+    plain fallback until the game has loaded it), a warm orange core in a gold flame, flickering and swaying, with a
+    few rising embers. On Last Grain it flares bigger and gold for as long as the slow lasts. The drips were shifted
+    from blood red towards crimson-orange wax (the hour rings stay red; tools/blender/skins/candle_drips.py).
+  - **Cuckoo Clock** (SkinId 1003): a Black Forest woodcarver (green embroidered vest, lederhosen, puffy shirt, wool
+    socks, pinecone weights, tool pouch) with a carved cuckoo house for a head. 6,800 triangles. The small dial has
+    its own ticking hands (the Pocket Watch's system, scaled to the dial). A chunky painted cuckoo hides in the house and
+    slides out of the door, calls (three bobs) and slides back on Last Grain and on level-up (when the level-up
+    banner over the player turns on).
+  - Config `Model.CandleSkin` / `Model.CuckooSkin` (default on), like `PocketWatchSkin`.
+  - Pipeline: tools/blender/skins (generic rig fit from a json of landmarks). Review renders in
+    `Documents/SpellBrigadeRefs/meshy/skins/<candle|cuckoo>/review`.
+
+## 0.8.0 (skins branch)
+
+- Horatio's second skin, **Pocket Watch** (SkinId 1001), from Stefan's Meshy model: a gold pocket watch for a head
+  (blank cream face, hour dots, hole eyes, an "o" mouth, a navy case behind it, a chain from the crown down the chest),
+  navy coat with cape tails, cream waistcoat, brown gloves and boots. Pick it in the outfit selector like any skin; it
+  has its own gameplay prefab and menu model, and shows Horatio's portraits for now.
+  - Model: decimated from ~1.15M to 6,200 triangles with the watch face, chain and fingers protected, base colour baked
+    to a new 2048 map, scaled to Horatio's height (tools/blender/skin_pocket_watch/, steps pw_1..pw_4).
+  - Animation: Horatio's own 20-bone rig and his five clips (Idle, Run, Flip, MenuIdle, Select), refitted to the shorter
+    body (skeleton and location keys x0.83), the head bone at the watch's centre, the arms moved to the wider shoulders
+    and the mesh's forward-reaching arms turned onto Horatio's arm direction. The watch, its case and the chain's top
+    are rigid on the head; the arms are weighted only inside a tube round each arm with a narrow band at the shoulder;
+    the gold cuffs (fused to the coat in the Meshy model) stay with the arm.
+  - Clock hands: two chunky matte-gold hands (#F0B030, orange-brown shadow edge, gold centre cap) on the face, children
+    of the head bone. The minute hand ticks once a second (6 degrees, small overshoot), the hour hand creeps along; when
+    Last Grain opens both spin backwards two turns in 0.6 s, stand still while the slow lasts, then tick on
+    (Core/ClockHandsMotion).
+  - Saves: the modded skin id stays out of the game's save like the character id; the choice is kept in the mod's
+    save.json (SelectedSkin) and restored, back to the Sandglass if the skin is switched off.
+  - Config `Model.PocketWatchSkin` (default on): off = only the Sandglass. Everyone in a co-op lobby needs the same
+    setting (the skin adds a second network prefab).
+  - Review renders (runtime skinning path, back faces culled): `Documents/SpellBrigadeRefs/meshy/skins/pocket-watch/review`.
 
 ## 0.7.14
 

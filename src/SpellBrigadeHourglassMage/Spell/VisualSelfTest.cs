@@ -78,6 +78,12 @@ internal static class VisualSelfTest
             _t0 = real;
             _dir = $"selftest_{DateTime.Now:yyyyMMdd_HHmmss}";
             ModLog.Step($"Visual self-test: start (captures in HourglassCaptures\\{_dir}).");
+            // 0.9.15: the merged skins (Pocket Watch 1001, Candle Clock 1002, Cuckoo Clock 1003) and their toggles
+            var skins = new List<string>();
+            foreach (var sk in SpellBrigadeHourglassMage.Core.Skins.All)
+                if (sk != SpellBrigadeHourglassMage.Core.Skins.Sandglass)
+                    skins.Add($"{sk.Key} {sk.SkinId} {(ModConfig.SkinEnabled(sk.SkinId) ? "on" : "off")}");
+            ModLog.Info($"Visual self-test: skins: {string.Join(", ", skins)}; registered with the character: {(CharacterSetup.BuiltSkins.Length > 0 ? CharacterSetup.BuiltSkins : "none yet")}.");
         }
 
         // 0.9.5: the game paused (a level-up screen is open): the whole test waits, its real-time waits pushed on, so no

@@ -1,0 +1,13 @@
+{
+ "hidden": [
+  -0.0,
+  1.690000057220459,
+  0.10000000149011612
+ ],
+ "out": [
+  -0.0,
+  0.0,
+  0.20999999344348907
+ ],
+ "note": "Unity model space of the skin mesh; the bird mesh is modelled round its own origin, beak to +Z (out of the door)"
+}
