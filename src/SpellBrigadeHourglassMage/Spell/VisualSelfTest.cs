@@ -114,6 +114,16 @@ internal static partial class VisualSelfTest
                 if (sk != SpellBrigadeHourglassMage.Core.Skins.Sandglass)
                     skins.Add($"{sk.Key} {sk.SkinId} {(ModConfig.SkinEnabled(sk.SkinId) ? "on" : "off")}");
             ModLog.Info($"Visual self-test: skins: {string.Join(", ", skins)}; registered with the character: {(CharacterSetup.BuiltSkins.Length > 0 ? CharacterSetup.BuiltSkins : "none yet")}.");
+            // 0.9.21: Horatio's passive in the run (the game's own character stat)
+            try
+            {
+                var st = Horatios.LocalHoratio?.stats;
+                if (st != null) ModLog.Info($"Visual self-test: Horatio's {ModConfig.PassiveStat.Value} in the run: {st.GetCharacterValue(ModConfig.PassiveStat.Value):0.##} (passive {ModConfig.PassiveValue.Value:+0.##;-0.##}).");
+            }
+            catch (Exception ex)
+            {
+                ModLog.Info($"Visual self-test: couldn't read the passive stat ({ex.Message}).");
+            }
         }
 
         // 0.9.5: the game paused (a level-up screen is open): the whole test waits, its real-time waits pushed on, so no

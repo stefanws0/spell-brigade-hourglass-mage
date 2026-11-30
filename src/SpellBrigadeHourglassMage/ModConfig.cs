@@ -91,6 +91,8 @@ internal static class ModConfig
     public static ConfigEntry<string> SkinCaptureTour = null!;
     public static ConfigEntry<RigMode> Rig = null!;
     public static ConfigEntry<bool> PocketWatchSkin = null!, CandleSkin = null!, CuckooSkin = null!;
+    public static ConfigEntry<StatType> PassiveStat = null!;
+    public static ConfigEntry<float> PassiveValue = null!;
 
     /// <summary>Whether a skin is switched on (the Sandglass always is).</summary>
     public static bool SkinEnabled(int skinId) => skinId switch
@@ -223,6 +225,10 @@ internal static class ModConfig
         SelfTestWatchdogMinutes = cfg.Bind("Debug", "SelfTestWatchdogMinutes", 4,
             new ConfigDescription("With VisualSelfTest on: if the self-test hasn't finished this many minutes after the game started, it logs it and quits the game (0 = never).",
                 new AcceptableValueRange<int>(0, 120)));
+        PassiveStat = cfg.Bind("Model", "PassiveStat", StatType.XPGain,
+            "0.9.21: Horatio's passive stat, like the vanilla wizards' (Reginald Luck +2, MoonMage XPGain +3, ...). Restart after changing.");
+        PassiveValue = cfg.Bind("Model", "PassiveValue", 3f,
+            "0.9.21: the passive stat's value, in the game's own units (XPGain +3 = MoonMage's). 0 = no passive. Restart after changing.");
         SelfTestCharacter = cfg.Bind("Debug", "SelfTestCharacter", -1,
             "Developer check (balance), with SelfTestAutoRun: the wizard the run is played as (a vanilla CharacterId: 0 Reginald, 6 Hatty, 9 Smithy, ...); -1 = Horatio. The save's selection is put back.");
         SelfTestStartLevel = cfg.Bind("Debug", "SelfTestStartLevel", 0,

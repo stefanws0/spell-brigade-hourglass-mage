@@ -116,6 +116,17 @@ internal static class CharacterSetup
             res.CharacterSkins = new Il2CppList.List<CharacterSkinResource>();
             foreach (var b in built) res.CharacterSkins.Add(b.Item2);
             res.UniqueModifiers = new Il2CppList.List<UniqueModifier>(); // Last Grain is the mod's own system
+            // 0.9.21 (Stefan): a small passive stat like the vanilla wizards' (XP gain +3 by default)
+            res.Modifiers = new Il2CppList.List<StartingStatModifier>();
+            if (Math.Abs(ModConfig.PassiveValue.Value) > 0.0001f)
+            {
+                var mod = new StartingStatModifier();
+                mod.StatType = ModConfig.PassiveStat.Value;
+                mod.Value = ModConfig.PassiveValue.Value;
+                res.Modifiers.Add(mod);
+            }
+
+            ModLog.Info($"{Texts.Name} passive: {(res.Modifiers.Count > 0 ? $"{ModConfig.PassiveStat.Value} {ModConfig.PassiveValue.Value:+0.##;-0.##}" : "none")}.");
             res.CharacterSelectionOrder = 18;
             if (Spell.BorrowedTime.InitialSpell is { } spell) res.InitialSpell = spell; // Borrowed Time (0.7.0)
             if (portrait != null) res.MainMenuPortrait = portrait;
