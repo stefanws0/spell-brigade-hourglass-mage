@@ -1,8 +1,8 @@
 # Pocket Watch's own select-screen clips:
-#   MenuIdle (5.6 s loop, 0.8.8; ticking 0.8.9): Horatio's alternating clock-hand idle, in second-hand ticks (6 up, 6
-#     down, each a quick snap with a small overshoot and a hold): one nearly straight arm swings up from the
-#     shoulder until the hand is beside the watch (the arm ~130 deg up from hanging: the hand reaches the side of the big watch), holds, and comes all the way
-#     back down to his side, then the other arm. Frame 0 and the loop's end are the same pose (right arm up).
+#   MenuIdle (5.6 s loop, 0.8.10): Horatio's own clock-hand idle: his clip is read from the rig and each arm follows
+#     it round like a clock hand in ticks (the left from 12 down through 3 to about 5 o'clock, the right from 7 up
+#     through 9 to about 11, each swinging back in one sweep, alternating), squeezed into the elevations the coat and
+#     gloves can take (nearly straight arms). Frame 0 and the loop's end are the same pose, as in his.
 #   Select (1.8 s, 0.8.5): he presents his watch face. The right hand comes up palm-up beside it while the clock hands put
 #     on their show in game (ClockHandsMotion.Show: a fast spin, a snap back onto 12); a small nod on the snap (0.8.7:
 #     no head tilt, it pulled the collar); then a short gentleman's bow with the hand stopping just in front of the
@@ -27,64 +27,53 @@ def ease(x):
 # ---------------- MenuIdle ----------------
 IDLE_FRAMES = 168
 LOOP = IDLE_FRAMES / 30.0
-DOWN_E, UP_E = -52.0, 38.0                              # upper-arm elevation (deg from level): at his side / raised
-AZ = 10.0                                               # how far the raise swings forward of straight out sideways
+LO_E, HI_E = -48.0, 30.0                                # the safe range of the arm's elevation (deg from level)
+SRC_LO, SRC_HI = -62.0, 86.0                            # the range Horatio's own MenuIdle uses (6 o'clock-ish to 12)
 
 
-TICKS, TICK_SNAP = 6, 0.11                            # second-hand steps per travel, seconds each snap takes
-RISE, TOP, FALL = 1.40, 0.4667, 1.40                    # seconds up (6 ticks), at the top (2 ticks), down (6 ticks)
+def horatio_elevations():
+    """Elevation of each arm (shoulder to wrist, degrees above level, measured outwards in the front plane) in every
+    frame of Horatio's own MenuIdle, read from the rig's action before it is replaced. His arms go round like clock
+    hands in ticks: the left (the viewer's right) from 12 down through 3 to about 5 o'clock, the right from 7 up
+    through 9 to about 11, each then swinging back in one sweep, alternating."""
+    act = bpy.data.actions['MenuIdle']; rig.animation_data.action = act
+    if act.slots: rig.animation_data.action_slot = act.slots[0]
+    out = {'L': [], 'R': []}
+    for f in range(IDLE_FRAMES):
+        bpy.context.scene.frame_set(f)
+        for s_, sg in (('L', 1), ('R', -1)):
+            d = rig.pose.bones[f'LowerArm.{s_}'].tail - rig.pose.bones[f'UpperArm.{s_}'].head
+            out[s_].append(math.degrees(math.atan2(d.z, sg * d.x)))
+    return out
 
 
-def ticked(x):
-    """0..1 in TICKS second-hand steps: each step snaps over TICK_SNAP with a small overshoot and settles, then holds."""
-    x = min(max(x, 0.0), 1.0) * TICKS
-    k = min(int(x), TICKS - 1); u = x - k
-    step = min(u * (RISE / TICKS) / TICK_SNAP, 1.0)
-    c1 = 1.70158 * 0.7; c3 = c1 + 1; s = step - 1
-    return (k + 1 + c3 * s ** 3 + c1 * s * s) / TICKS
+SRC = horatio_elevations()
 
 
-def raise_curve(t, t0):
-    """0..1..0 for one arm: up in ticks from t0, a short hold at the top, down in ticks; 0 the rest of the loop."""
-    x = (t - t0) % LOOP
-    if x < RISE: return ticked(x / RISE)
-    if x < RISE + TOP: return 1.0
-    if x < RISE + TOP + FALL: return 1.0 - ticked((x - RISE - TOP) / FALL)
-    return 0.0
+def arm_target(sg, e_deg):
+    """Hand target for a nearly straight arm at elevation e_deg in the front plane (a touch forward)."""
+    s_ = 'L' if sg > 0 else 'R'
+    S = HEAD[f'UpperArm.{s_}']; e = math.radians(e_deg)
+    d = Vector((sg * math.cos(e), -0.10, math.sin(e))).normalized()
+    return S + d * (LEN[f'UpperArm.{s_}'] + LEN[f'LowerArm.{s_}']) * 0.95
 
 
-def tick_pulse(t):
-    """A small decaying kick on every tick (both arms tick on the same clock), for the body's own tiny tick."""
-    per = RISE / TICKS
-    x = (t % per) / per
-    return math.exp(-x * 8.0)
-
-
-def arm_target(sg, a):
-    """Hand target for a nearly straight arm swung up from the shoulder to elevation lerp(DOWN_E, UP_E, a)."""
-    S = HEAD[f'UpperArm.{"L" if sg > 0 else "R"}']
-    e = math.radians(DOWN_E + (UP_E - DOWN_E) * a); az = math.radians(AZ * a)
-    d = Vector((sg * math.cos(e) * math.cos(az), -math.cos(e) * math.sin(az) - 0.12, math.sin(e))).normalized()
-    reach = (LEN[f'UpperArm.{"L" if sg > 0 else "R"}'] + LEN[f'LowerArm.{"L" if sg > 0 else "R"}']) * 0.95
-    return S + d * reach
+def mapped(e):
+    """Horatio's elevation squeezed into the safe range: same ticks and timing, a smaller sweep at the top."""
+    k = min(max((e - SRC_LO) / (SRC_HI - SRC_LO), 0.0), 1.0)
+    return LO_E + (HI_E - LO_E) * k
 
 
 def menu_idle(f):
-    """Horatio's alternating clock-hand idle: the right arm swings up beside the watch while the left rests, then
-    they swap; each loop starts with the right arm at the top."""
+    """Horatio's own clock-hand idle on the Pocket Watch: both arms go round in ticks exactly as his do (his clip is
+    the timing source), within the elevations the coat and gloves can take."""
     t = f / 30.0
-    t0 = -(RISE + TOP / 2)
-    ar = raise_curve(t, t0)                              # right arm: at the top at t = 0 (and at the loop's end)
-    al = raise_curve(t, t0 + LOOP / 2)                   # left arm: the same half a loop later
+    el, er = mapped(SRC['L'][f]), mapped(SRC['R'][f])
     breath = math.sin(2 * math.pi * t / (LOOP / 2))
-    lean = ar - al                                        # the body leans a touch away from the raised arm
-    tick = tick_pulse(t)                                   # the whole clock ticks a little: chest only, no head tilt
-    return dict(pelvis_off=Vector((0, 0, 0.004 * breath - 0.003 * tick)), spine=(0, 1.5 * lean, 0),
-                chest=(1.2 * breath + 0.8 * tick, 1.5 * lean, 0),
-                head=(-1.0 * breath, 0, 0),
-                hand_L=arm_target(1, al), hand_R=arm_target(-1, ar),
+    return dict(pelvis_off=Vector((0, 0, 0.004 * breath)), chest=(1.2 * breath, 0, 0), head=(-1.0 * breath, 0, 0),
+                hand_L=arm_target(1, el), hand_R=arm_target(-1, er),
                 pole_L=Vector((0.2, 0.6, -1.0)), pole_R=Vector((-0.2, 0.6, -1.0)),
-                bend_L=(-8 * al, 0, -10 * al), bend_R=(-8 * ar, 0, 10 * ar))
+                bend_L=(0, 0, -6), bend_R=(0, 0, 6))
 
 
 # ---------------- Select ----------------

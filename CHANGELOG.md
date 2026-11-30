@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.10
+
+- Pocket Watch MenuIdle goes round like a clock, as Horatio's own does: his clip is read from the rig and each arm
+  follows it in its ticks and timing (his left arm, the viewer's right, from about 2 down through 3 to 4:30 o'clock;
+  his right from about 7:30 up through 9 to 10; each then swinging back in one sweep, alternating), squeezed into the
+  elevations the coat and gloves can take, with nearly straight arms. Frame 0 matches the loop's end. No head tilt.
+
 ## 0.8.9
 
 - Pocket Watch MenuIdle ticks again: each arm's raise and fall now goes in second-hand steps (6 up, 6 down), each a
