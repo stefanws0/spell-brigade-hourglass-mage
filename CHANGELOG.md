@@ -17,7 +17,10 @@
   spins backwards while it records, the vanilla way, so it keeps them unmirrored (CogVisual.Mirror).
 - A stronger middle (Stefan: noticeably, not extreme): the core fills the cog's hole and is drawn twice (a second layer
   turned 60 degrees, a little smaller; x1.6 colour alone left it as faint as before, its coverage being the shader's
-  mask), still see-through.
+  mask), still see-through. Both core layers ride on the spinning body (the vanilla core scrolls radially, so
+  mirroring alone left it still while the body turned); colour x1.3 (x1.6 with two layers clipped Ice's middle).
+- Tips (review round 14): Fire orange (1, 0.62, 0.25), apart from Default's yellow; Ice (0.55, 0.88, 1); Lightning a
+  saturated sky blue (0.2, 0.62, 1).
 
 ## 0.9.17
 

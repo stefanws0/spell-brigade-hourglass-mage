@@ -30,7 +30,7 @@ internal sealed class CogVisual
     public const float SwirlBoost = 4.5f;
 
     /// <summary>0.9.18: how much brighter than the vanilla's our core is drawn.</summary>
-    public const float CoreBoost = 1.6f; // round 6 review: the rim glow measured 3-6x weaker than the buzzsaw's at 1.6
+    public const float CoreBoost = 1.3f; // round 14: with the second layer, 1.6 clipped Ice's middle to white // round 6 review: the rim glow measured 3-6x weaker than the buzzsaw's at 1.6
 
     public readonly Transform Root, Spin;
     public float HalfDepth { get; } = 0.06f;
@@ -78,7 +78,9 @@ internal sealed class CogVisual
         var coreMesh = GameVfx.FindMesh("VfxSwirl");
         if (coreMesh != null)
         {
-            var t = MeshBuild.Part(Root, "Core", coreMesh, null, new Vector3(0f, 0f, -0.006f));
+            // round 14 review: the vanilla core scrolls radially (its _animate_Speed is along V), so mirroring alone left
+            // it still while the body turned: both core layers ride on the spinning body, turning with the cog
+            var t = MeshBuild.Part(Spin, "Core", coreMesh, null, new Vector3(0f, 0f, -0.006f));
             // 0.9.17 round 1: the vanilla core fills the blade's ring (its inner edge is about 0.55 of the tips): ours
             // fills our cog's hole the same way
             // round 8: at 1.02 its bright edge showed as a line on the inner rim; 0.9.18 (Stefan: stronger middle): 1.0
@@ -90,7 +92,7 @@ internal sealed class CogVisual
             // 0.9.18 round 13 (x1.6 colour left the middle as faint as before: its coverage is the shader's mask and
             // noise, not the colour): a second layer of the same core, turned 60 degrees and a little smaller, so the
             // middle is visibly denser and still see-through
-            var t2 = MeshBuild.Part(Root, "Core2", coreMesh, null, new Vector3(0f, 0f, -0.007f));
+            var t2 = MeshBuild.Part(Spin, "Core2", coreMesh, null, new Vector3(0f, 0f, -0.007f));
             t2.localRotation = Quaternion.Euler(0f, 0f, 60f);
             t2.localScale = new Vector3(-k * 0.94f, k * 0.94f, 1f);
             _core2R = t2.GetComponent<MeshRenderer>();

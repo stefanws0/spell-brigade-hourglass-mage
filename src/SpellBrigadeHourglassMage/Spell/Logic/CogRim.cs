@@ -149,7 +149,9 @@ public static class CogRim
     /// </summary>
     public static Rgb? RenderedTip(int element) => element switch
     {
-        3 => new Rgb(0.42f, 0.8f, 0.94f), // round 12 review: (0.47, 0.76, 0.79) read grey-mint
+        3 => new Rgb(0.2f, 0.62f, 1f), // round 14 review: still pale grey-blue; a saturated sky blue
+        10 => new Rgb(0.55f, 0.88f, 1f), // round 14 review: Ice's tips read green-cyan (149) against its buzzsaw's 190
+        1 => new Rgb(1f, 0.62f, 0.25f), // round 14 review: Fire read the same cream as Default; its buzzsaw's teeth are orange
         15 => new Rgb(0.53f, 0.25f, 0.9f),
         5 => new Rgb(0.9f, 0.6f, 0.55f), // round 12 review: salmon, as its buzzsaw reads
         101 or 103 => new Rgb(0.81f, 0.79f, 0.44f),
