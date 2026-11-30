@@ -22,6 +22,7 @@ internal static class SkinCaptureTour
     private static Phase _phase = Phase.Menu;
     private static bool _parsed, _menus;
     private static int _menusOnly;
+    private static bool _outfit;
     private static int _runSkin;
     private static float _start = -1f, _seen = -1f, _nextTry, _nextLook;
     private static readonly List<(float at, Action act)> Steps = new();
@@ -112,6 +113,7 @@ internal static class SkinCaptureTour
         {
             var p = part.Trim();
             if (p.Equals("menus", StringComparison.OrdinalIgnoreCase)) _menus = true;
+            else if (p.Equals("outfit", StringComparison.OrdinalIgnoreCase)) _outfit = true;
             else if (p.StartsWith("menus=", StringComparison.OrdinalIgnoreCase) && int.TryParse(p.Substring(6), out var only)) { _menus = true; _menusOnly = only; }
             else if (int.TryParse(p, out var id) && Skins.IsOurs(id)) _runSkin = id;
         }
@@ -161,6 +163,7 @@ internal static class SkinCaptureTour
                 t += 11f;
             }
         }
+        if (_outfit) t = BuildOutfitSteps(t);
         Steps.Add((t + 0.1f, () => Pick(_runSkin)));
         Steps.Add((t + 3f, () => Shoot($"lobby_run_{_runSkin}")));
         Steps.Add((t + 3.5f, () =>
@@ -170,6 +173,109 @@ internal static class SkinCaptureTour
             if (mm == null || !mm.IsLocalPlayerReady()) Ready()?.SetIsReady(true);
             _phase = Phase.Run; _seen = -1f;
         }));
+    }
+
+    /// <summary>
+    /// The outfit (wardrobe) menu with Horatio selected: logs what the menu's own lookups return, opens it, clicks each
+    /// of Horatio's skins the way a button does (OutfitSelector.SelectOutfit) and logs the selected wizard and skin
+    /// after each; then the same look at Reginald's menu, and Horatio again.
+    /// </summary>
+    private static float BuildOutfitSteps(float t)
+    {
+        Steps.Add((t, () => OutfitProbe("start")));
+        Steps.Add((t + 0.1f, () =>
+        {
+            var lp = SingletonPersistent<LocalPlayer>.Instance;
+            lp!.SetSelectedCharacter(CharacterSetup.Id);
+            OutfitProbe("after_SetSelectedCharacter");
+            MainMenuManager.Instance?.SyncCharacter(CharacterSetup.Id, (SkinId)Ids.SkinId);
+            OutfitProbe("after_SyncCharacter");
+        }));
+        Steps.Add((t + 2f, () => OutfitProbe("horatio_before_open")));
+        Steps.Add((t + 2.2f, () => OpenOutfit(true)));
+        Steps.Add((t + 3.5f, () => { OutfitProbe("horatio_open"); Shoot("outfit_horatio_open"); }));
+        t += 4f;
+        foreach (var s in Skins.All)
+        {
+            if (!CharacterSetup.IsOurSkin(s.SkinId) && s.SkinId != Ids.SkinId) continue;
+            var id = s.SkinId; var key = s.Key;
+            Steps.Add((t, () => ClickOutfit(id)));
+            Steps.Add((t + 1.5f, () => { OutfitProbe($"after_click_{key}"); Shoot($"outfit_click_{key}"); }));
+            t += 2.5f;
+        }
+        Steps.Add((t, () => OpenOutfit(false)));
+        Steps.Add((t + 1f, () => { OutfitProbe("horatio_closed"); Shoot("outfit_closed"); }));
+        // Reginald's own menu, unchanged?
+        Steps.Add((t + 1.5f, () => PickVanilla(0)));
+        Steps.Add((t + 3.5f, () => OpenOutfit(true)));
+        Steps.Add((t + 5f, () => { OutfitProbe("reginald_open"); Shoot("outfit_reginald_open"); }));
+        Steps.Add((t + 5.5f, () => OpenOutfit(false)));
+        return t + 6.5f;
+    }
+
+    private static void OutfitProbe(string tag)
+    {
+        try
+        {
+            var lp = SingletonPersistent<LocalPlayer>.Instance;
+            var sel = lp != null ? lp.GetSelectedCharacter() : (CharacterId)(-1);
+            var skin = lp != null ? (int)lp.GetSelectedSkin() : -1;
+            var res = CharacterResourceRepository.Get(sel);
+            var list = OutfitSelector.GetCharacterSkins();
+            var ids = new List<string>();
+            if (list != null) foreach (var c in list) if (c != null) ids.Add(((int)c.SkinId).ToString());
+            var buttons = new List<string>();
+            var selector = Find<OutfitSelector>();
+            if (selector != null)
+                foreach (var b in selector.GetComponentsInChildren<OutfitButton>(true))
+                    if (b != null && b.gameObject.activeInHierarchy && b.characterSkin != null) buttons.Add(((int)b.characterSkin.SkinId).ToString());
+            int field = lp != null ? (int)lp.selectedCharacter : -1;
+            string mapped = "none";
+            try { if (lp != null && lp.selectedSkinPerCharacter != null && lp.selectedSkinPerCharacter.ContainsKey(CharacterSetup.Id)) mapped = ((int)lp.selectedSkinPerCharacter[CharacterSetup.Id]).ToString(); } catch { }
+            ModLog.Info($"Skin tour: outfit {tag}: field selectedCharacter {field}, Horatio's skin entry {mapped}, same LocalPlayer as LocalPlayer.Instance {(lp != null && LocalPlayerInstanceSame(lp))}; selected character {(int)sel}, skin {skin}; Get(selected) -> {(res != null ? ((int)res.Id).ToString() : "null")}; " +
+                        $"GetCharacterSkins -> [{string.Join(",", ids)}]; buttons shown [{string.Join(",", buttons)}]; panel open {Find<OutfitPanel>()?.isActiveAndEnabled}.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Skin tour: outfit {tag}: probe failed: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    private static bool LocalPlayerInstanceSame(LocalPlayer lp)
+    {
+        int n = 0; bool same = false;
+        foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<LocalPlayer>()))
+        {
+            var l = o.TryCast<LocalPlayer>(); if (l == null) continue; n++;
+            if (l.Pointer == lp.Pointer) same = true;
+            else ModLog.Info($"Skin tour: another LocalPlayer object: '{l.name}', field selectedCharacter {(int)l.selectedCharacter}.");
+        }
+        return same && n == 1;
+    }
+
+    private static void OpenOutfit(bool open)
+    {
+        var panel = Find<OutfitPanel>();
+        if (panel == null) { ModLog.Info("Skin tour: no outfit panel in this scene."); return; }
+        if (open) panel.Open(); else panel.Close();
+    }
+
+    private static void ClickOutfit(int skin)
+    {
+        var selector = Find<OutfitSelector>();
+        if (selector == null) { ModLog.Info("Skin tour: no outfit selector."); return; }
+        var button = selector.GetOutfitButton((SkinId)skin);
+        ModLog.Info($"Skin tour: outfit: clicking skin {skin} (button {(button != null ? "found" : "missing")}).");
+        if (button != null) selector.SelectOutfit((SkinId)skin);
+    }
+
+    private static void PickVanilla(int character)
+    {
+        var lp = SingletonPersistent<LocalPlayer>.Instance;
+        if (lp == null) return;
+        lp.SetSelectedCharacter((CharacterId)character);
+        MainMenuManager.Instance?.SyncCharacter((CharacterId)character, lp.GetSelectedSkin((CharacterId)character));
+        ModLog.Info($"Skin tour: lobby: character {character}.");
     }
 
     private static void BuildRunSteps(float t, GameplayPlayerIdentity me)

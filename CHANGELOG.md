@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.14
+
+- Outfit menu fixed: with Horatio selected it listed Reginald's outfits, and clicking one switched the wizard to
+  Reginald. The game's GetSelectedCharacter/GetSelectedSkin check the stored id against the game's own list of
+  wizards inside the getter and answer Reginald (0) for a modded one, even while Horatio is stored as selected. Since
+  the outfit menu, its click, the lobby sync and a run's spawn all ask those getters, a run could also start as
+  Reginald. Both getters now answer Horatio and his stored skin while he is the stored selection (SelectionFixTests).
+- Debug.SkinCaptureTour "outfit": opens the outfit menu for Horatio, clicks each of his skins and logs what the
+  menu's own lookups return, then looks at Reginald's menu.
+
 ## 0.8.13
 
 Checked in the real game for the first time: lobby, select screen and a solo run for every skin (Debug.SkinCaptureTour).
