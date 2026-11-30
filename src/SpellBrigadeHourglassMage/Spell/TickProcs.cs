@@ -19,8 +19,8 @@ using UnityEngine;
 ///    corruption threshold (ticks alone never corrupt);
 ///  - doubles: their single element, 1.25x; pairs: both singles at 0.7x; a Lightning pair's one arc also gives its
 ///    target the partner's mini at the vanilla ricochet factor (0.25, Dark 0.2); no splash, knockback or double strike;
-///  - Earth (Elements mod): its own Execute with 0.3 x tick x s, once a second per enemy; Air: nothing (its lift
-///    can't be scaled from here).
+///  - Earth (Elements mod): its own Execute with 0.3 x tick x s, once a second per enemy; Air (Elements 0.5.1): a
+///    hop at 0.4 x s strength through its ElementScale, no thud, once a second per wound, never on bosses.
 /// </summary>
 internal static class TickProcs
 {
@@ -33,7 +33,7 @@ internal static class TickProcs
     /// <summary>Per wound: the last Lightning arc and Acid poison, the corruption its ticks added.</summary>
     public sealed class State
     {
-        public float LightningAt = -10f, AcidAt = -10f, Corruption, LastDarkStep;
+        public float LightningAt = -10f, AcidAt = -10f, AirAt = -10f, Corruption, LastDarkStep;
     }
 
     public static void Run(Wound<WoundSystem.Refs> w, float tick, ulong owner, IPlayerStats stats, float maxTicks, float now)
@@ -64,7 +64,13 @@ internal static class TickProcs
             return;
         }
 
-        if (v is 103 or 104 || handlers == null) return; // Air: nothing for now
+        if (v is 103 or 104)
+        {
+            Air(w, hc, tick, s, owner, stats, now, v == 104);
+            return;
+        }
+
+        if (handlers == null) return;
 
         var split = ElementLook.Split(v);
         if (split == null) return;
@@ -176,6 +182,52 @@ internal static class TickProcs
                 break;
             }
         }
+    }
+
+    private static System.Reflection.MethodInfo? _scaleSet, _scaleReset;
+    private static bool _scaleLooked;
+
+    /// <summary>
+    /// Air (Elements 0.5.1's ElementScale, by reflection): a 40 % hop at a full cog (strength 0.4 x s), no landing thud,
+    /// once a second per wound, never on bosses; the hit through the enemy's executor with the scale set around it.
+    /// Elements older than 0.5.1: no Air ticks (logged once).
+    /// </summary>
+    private static void Air(Wound<WoundSystem.Refs> w, HealthContainer hc, float tick, float s, ulong owner, IPlayerStats stats, float now, bool isDouble)
+    {
+        if (!_scaleLooked)
+        {
+            _scaleLooked = true;
+            var t = Type.GetType("SpellBrigadeElements.ElementScale, SpellBrigadeElements");
+            _scaleSet = t?.GetMethod("Set", new[] { typeof(float), typeof(bool) });
+            _scaleReset = t?.GetMethod("Reset", Type.EmptyTypes);
+            ModLog.Info(_scaleSet != null && _scaleReset != null
+                ? "Borrowed Time: Air tick procs use the Elements mod's ElementScale (a small hop, no thud)."
+                : "Borrowed Time: no Elements ElementScale (Elements older than 0.5.1): Air wounds' ticks set off nothing.");
+        }
+
+        if (_scaleSet == null || _scaleReset == null) return;
+        var st = w.Payload.Procs;
+        if (now - st.AirAt < 1f) return;
+        var ehc = hc.TryCast<EnemyHealthContainer>();
+        if (ehc != null && ehc.IsBoss) return; // never on bosses
+        var exec = hc.ElementEffectExecutor;
+        if (exec == null) return;
+        st.AirAt = now;
+        float dmg = tick * s * (isDouble ? 1.25f : 1f);
+        var info = WoundSystem.NewWoundInfo(owner, stats, dmg, w.Payload.Element);
+        WoundSystem.WithPaying(() =>
+        {
+            try
+            {
+                _scaleSet.Invoke(null, new object[] { 0.4f * s, true });
+                exec.Execute(dmg, info, hc);
+            }
+            finally
+            {
+                _scaleReset.Invoke(null, null);
+            }
+        });
+        Count(w, "Air hop");
     }
 
     /// <summary>The arc's one target gets the partner element's mini (Fire burn, Ice chill, Acid poison, Dark corrupt).</summary>
