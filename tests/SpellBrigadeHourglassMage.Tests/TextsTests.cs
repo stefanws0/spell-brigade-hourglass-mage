@@ -28,4 +28,13 @@ public class TextsTests
         Assert.DoesNotContain("the Horatio", Texts.Description(new LastGrainSettings()));
         Assert.Equal(e.Count, e.Select(x => x.Key).Distinct().Count());
     }
+
+    // The outfit panel shows the tagline under the name; past about 40 characters (the Candle's) it wraps onto a
+    // second line and runs into the READY button.
+    [Fact]
+    public void EverySkinTaglineFitsOnOneLine()
+    {
+        foreach (var s in Skins.All)
+            Assert.True(s.Description.Length <= 40, $"{s.Key}: \"{s.Description}\" is {s.Description.Length} chars");
+    }
 }

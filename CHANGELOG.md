@@ -457,6 +457,8 @@ From the first in-game self-test (Stefan's "pink pocket watches"):
   (256x256), rendered from the game models in the Sandglass art's framing, with its purple painted backdrop and dark
   outline (tools/make_skin_portraits.py; pw_review.py's new "portrait" view). SkinAssetTests checks that every skin
   has its own.
+- The Cuckoo Clock's outfit tagline is now "Black Forest oak. Calls on the hour.": the old one wrapped onto a
+  second line and ran into the READY button. TextsTests keeps every tagline within 40 characters (the Candle's).
 
 ## 0.8.14 (skins branch)
 
