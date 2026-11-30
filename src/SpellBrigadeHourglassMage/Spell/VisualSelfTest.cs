@@ -106,6 +106,8 @@ internal static class VisualSelfTest
             case 1:
                 LogFrames("baseline (3 s, no bubble)");
                 Frames.Clear();
+                // 0.9.4: one enemy corrupted BEFORE the slow (its gold rim must never appear: corruption wins)
+                ModLog.Info($"Visual self-test: corrupted before Last Grain: {WoundSystem.DebugCorrupt(2, wounded: false)}.");
                 LastGrainSystem.DebugRequest = true;
                 Next(real, 0.1f);
                 break;
@@ -132,9 +134,19 @@ internal static class VisualSelfTest
                 {
                     Shot("lastgrain_wounded_pack_rim");
                     ModLog.Info($"Visual self-test: Last Grain at 1.5 s: {WoundSystem.Count} wound(s), gold rim on {GoldRim.Count} enemies, biggest slowed enemy {LastGrainSystem.BiggestSlowed()}.");
-                    Next(real, 0f);
+                    _step = 33;
                 }
 
+                break;
+            case 33: // 0.9.4: corrupt a wounded, gold-rimmed enemy DURING the slow: the game's purple must take over
+                ModLog.Info($"Visual self-test: corrupted during Last Grain: {WoundSystem.DebugCorrupt(0, wounded: true)} (rims {GoldRim.Count}).");
+                _step = 34;
+                _waitUntil = real + 0.35f;
+                break;
+            case 34:
+                Shot("lastgrain_corrupted_slowed");
+                ModLog.Info($"Visual self-test: corruption vs gold rim: skipped at the start {GoldRim.SkippedCorrupted}, handed back while lit {GoldRim.HandedBack}, rims now {GoldRim.Count}.");
+                _step = 31;
                 break;
             case 31:
                 if (GrainAge(now) >= 2.0f || real > _waitUntil + 12f)

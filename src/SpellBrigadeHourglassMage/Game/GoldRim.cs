@@ -41,6 +41,12 @@ internal static class GoldRim
     }
 
     private static readonly Dictionary<IntPtr, Lit> Live = new();
+
+    /// <summary>Enemies handed back because the game corrupted them (Dark): never lit again while corrupted.</summary>
+    private static readonly HashSet<IntPtr> Corrupted = new();
+
+    /// <summary>Self-test: what happened to corrupted enemies (skipped at the start, handed back while lit).</summary>
+    public static int SkippedCorrupted, HandedBack;
     private static readonly HashSet<string> Skipped = new();
     private static MaterialPropertyBlock? _mpb;
     private static int _logged;
@@ -58,6 +64,20 @@ internal static class GoldRim
             if (!Live.TryGetValue(e.Pointer, out var l))
             {
                 if (n + Live.Count >= MaxEnemies) continue;
+                // 0.9.4 (AAA): corruption wins. Corrupted (by the game, through the renderer's property block) at the
+                // start of the slow: left alone; handed back earlier and still corrupted: left alone
+                if (IsCorrupted(e))
+                {
+                    if (Corrupted.Add(e.Pointer))
+                    {
+                        SkippedCorrupted++;
+                        ModLog.Info($"Gold rim: '{e.gameObject.name}' is corrupted; the game's corruption look stays.");
+                    }
+
+                    continue;
+                }
+
+                Corrupted.Remove(e.Pointer);
                 l = Make(e);
                 if (l == null) continue;
                 Live[e.Pointer] = l;
@@ -82,6 +102,17 @@ internal static class GoldRim
                 continue;
             }
 
+            if (AnyCorrupted(l))
+            {
+                // corrupted while lit: our copies go at once and the game's look (its purple rim) takes over
+                Restore(l);
+                Corrupted.Add(kv.Key);
+                HandedBack++;
+                ModLog.Info($"Gold rim: '{(l.Go != null ? l.Go.name : "?")}' was corrupted while slowed; handed back to the game's corruption look.");
+                (done ??= new List<IntPtr>()).Add(kv.Key);
+                continue;
+            }
+
             try
             {
                 Apply(l, pulse);
@@ -101,6 +132,32 @@ internal static class GoldRim
     {
         foreach (var l in Live.Values) Restore(l);
         Live.Clear();
+        Corrupted.Clear();
+    }
+
+    /// <summary>The game's corruption factor on any of the enemy's renderers (it lives in their property blocks).</summary>
+    private static bool IsCorrupted(Enemy e)
+    {
+        var root = e.visualsRoot != null ? e.visualsRoot : e.transform;
+        foreach (var r in root.GetComponentsInChildren<Renderer>(false))
+            if (r != null && BlockCorrupted(r))
+                return true;
+        return false;
+    }
+
+    private static bool AnyCorrupted(Lit l)
+    {
+        foreach (var s in l.Slots)
+            if (s.R != null && BlockCorrupted(s.R))
+                return true;
+        return false;
+    }
+
+    private static bool BlockCorrupted(Renderer r)
+    {
+        _mpb ??= new MaterialPropertyBlock();
+        r.GetPropertyBlock(_mpb);
+        return _mpb.HasFloat("_DarkCorruption") && _mpb.GetFloat("_DarkCorruption") > 0.01f;
     }
 
     private static Lit? Make(Enemy e)
@@ -172,11 +229,30 @@ internal static class GoldRim
         }
     }
 
+    /// <summary>
+    /// Gives the renderers back: only the slots that still hold OUR copy get the enemy's own material back; anything
+    /// another system put there since stays (the game's corruption lives in the property blocks, which we never touch).
+    /// </summary>
     private static void Restore(Lit l)
     {
         foreach (var s in l.Slots)
         {
-            if (s.R != null) s.R.sharedMaterials = s.Original;
+            if (s.R != null)
+            {
+                var now = s.R.sharedMaterials;
+                if (now != null)
+                {
+                    var arr = new Il2CppReferenceArray<Material>(now.Length);
+                    for (int i = 0; i < now.Length; i++)
+                    {
+                        var ours = i < s.Rim.Length ? s.Rim[i] : null;
+                        arr[i] = ours != null && now[i] != null && now[i].Pointer == ours.Pointer && i < s.Original.Length ? s.Original[i] : now[i];
+                    }
+
+                    s.R.sharedMaterials = arr;
+                }
+            }
+
             foreach (var m in s.Rim)
                 if (m != null)
                     UObject.Destroy(m);

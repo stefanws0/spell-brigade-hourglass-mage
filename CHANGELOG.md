@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4
+
+- Corruption wins over the gold rim (players must read which enemies are on their side): an enemy the game has
+  corrupted (its renderers' property blocks carry the corruption factor) gets no rim; one corrupted while it has the
+  rim is handed back at once, so the game's purple corruption shows, and is never lit again while corrupted. Giving
+  the renderers back only replaces the slots that still hold our copy, never anything another system put there.
+- Self-test: an enemy corrupted with the game's Dark effect before Last Grain, and a wounded, rimmed one corrupted
+  during it (lastgrain_corrupted_slowed), with a log of what the rim did.
+
 ## 0.9.3
 
 - Slowed enemies inside Last Grain get a gold rim light instead of the sand (Stefan's pick; Visual.SlowedLook): the

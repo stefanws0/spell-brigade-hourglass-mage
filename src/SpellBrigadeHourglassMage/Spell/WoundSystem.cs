@@ -688,6 +688,43 @@ internal static class WoundSystem
     }
 
     /// <summary>Ctrl+B / self-test: sticks a wound on the 6 enemies nearest to the local Horatio.</summary>
+    /// <summary>
+    /// Self-test: corrupts an enemy with the game's own Dark effect (ElementEffectExecutor with DarkDouble, as a Dark hit
+    /// would): the <paramref name="skip"/>+1-th nearest to Horatio, a wounded one if <paramref name="wounded"/>.
+    /// </summary>
+    public static string DebugCorrupt(int skip, bool wounded)
+    {
+        var me = Horatios.LocalHoratio;
+        var body = me != null ? me.currentGameplayPlayer : null;
+        var stats = Horatios.Get(me != null ? me.OwnerClientId : 0UL)?.Stats;
+        if (me == null || body == null || stats == null) return "nobody (no Horatio)";
+        var list = new List<(float d, EnemyHealthContainer h)>();
+        foreach (var (h, _, d) in Around(body.transform.position, 60f))
+            if (!wounded || Book.Has(Key(h)))
+                list.Add((d, h));
+        list.Sort((a, b) => a.d.CompareTo(b.d));
+        if (list.Count <= skip) return "nobody (no such enemy)";
+        var hc = list[skip].h;
+        var exec = hc.ElementEffectExecutor;
+        if (exec == null) return "nobody (no element executor)";
+        Paying = true;
+        try
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                var info = new PlayerSpellDamageInfo(me.OwnerClientId, Horatios.Host, stats) { Damage = hc.MaxHealth, Element = ElementType.DarkDouble };
+                info.SpellId = WoundTag;
+                exec.Execute(hc.MaxHealth, info, hc);
+            }
+        }
+        finally
+        {
+            Paying = false;
+        }
+
+        return $"'{hc.gameObject.name}'";
+    }
+
     public static int DebugWoundNearest(float now, int count = 6)
     {
         var me = Horatios.LocalHoratio;
