@@ -16,8 +16,42 @@ internal static class SelfTestAutoRun
     private static bool _inRunLogged;
     private static float _nextLook, _nextDiag;
 
+    private static float _quitAt = -1f;
+
+    /// <summary>
+    /// 0.9.22: puts the save's selection back, asks the game to save it (the selection only reached the save file when
+    /// the game happened to save: 5 balance rounds in a row each found the last round's wizard), and quits 2 s later.
+    /// </summary>
+    public static void RestoreAndQuit()
+    {
+        RestoreCharacter();
+        try
+        {
+            if (LocalEvents.OnUpgradeRefundsPerformed?.OnAction != null)
+            {
+                // the game's SaveOnUpgradePurchasedOrRefunded is this event's only listener (as the Arcane mod uses it)
+                LocalEvents.OnUpgradeRefundsPerformed.Trigger(new UpgradeRefundsPerformedEventArgs());
+                ModLog.Info("Self-test auto-run: asked the game to save the restored selection.");
+            }
+            else ModLog.Info("Self-test auto-run: no game save listener here; the selection is saved when the game next saves.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Self-test auto-run: couldn't ask the game to save ({ex.Message}).");
+        }
+
+        _quitAt = Time.realtimeSinceStartup + 2f;
+    }
+
     public static void Tick(float real)
     {
+        if (_quitAt > 0f && real >= _quitAt)
+        {
+            _quitAt = -1f;
+            Application.Quit();
+            return;
+        }
+
         if (!ModConfig.VisualSelfTest.Value || !ModConfig.SelfTestAutoRun.Value || real < _nextLook) return;
         _nextLook = real + (_outfitStep >= 0 && _outfitStep < 99 ? 0.25f : 1f); // the object search is slow: once a second
         if (SpellBrigadeHourglassMage.Spell.Horatios.LocalHoratio != null || SpellBrigadeHourglassMage.Spell.VisualSelfTest.Started)
@@ -195,6 +229,7 @@ internal static class SelfTestAutoRun
     }
 
     private static (CharacterId Char, SkinId Skin)? _origVanilla;
+    private static bool _origHoratio;
     private static CharacterId? _origChar;
     private static SkinId? _origSkin;
 
@@ -211,6 +246,12 @@ internal static class SelfTestAutoRun
         LobbyPatches.EnsureEntries(lp);
         SkinId skin;
         try { skin = lp.selectedSkinPerCharacter[CharacterSetup.Id]; } catch { skin = CharacterSetup.SkinIdValue; }
+        if (_origChar == null)
+        {
+            // 0.9.22: whether Horatio was the selection, read before this run can make the game save another wizard
+            try { _origHoratio = System.IO.File.Exists(SavePatches.SavePath) && SpellBrigadeHourglassMage.Core.ModSave.Load(SavePatches.SavePath).Selected; } catch { _origHoratio = false; }
+        }
+
         _origChar ??= cur;
         _origSkin ??= skin;
         int vanilla = ModConfig.SelfTestCharacter.Value;
@@ -264,7 +305,7 @@ internal static class SelfTestAutoRun
         // (before 0.8.14's fix the game's getters answered Reginald for him)
         try
         {
-            if (c != CharacterSetup.Id && System.IO.File.Exists(SavePatches.SavePath) && SpellBrigadeHourglassMage.Core.ModSave.Load(SavePatches.SavePath).Selected)
+            if (c != CharacterSetup.Id && _origHoratio)
             {
                 ModLog.Info($"Self-test auto-run: the save had character {(int)c}, but the mod's save says Horatio was selected: Horatio stays.");
                 c = CharacterSetup.Id;

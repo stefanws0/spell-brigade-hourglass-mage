@@ -82,8 +82,7 @@ internal static partial class VisualSelfTest
             _done = true;
             ModConfig.VisualSelfTest.Value = false;
             ModLog.Warn($"Visual self-test: watchdog: not done after {wd} min (step {_step}); Debug.VisualSelfTest switched off; quitting.");
-            SelfTestAutoRun.RestoreCharacter();
-            Application.Quit();
+            SelfTestAutoRun.RestoreAndQuit();
         }
     }
 
@@ -675,8 +674,7 @@ internal static partial class VisualSelfTest
                 DebugFill = null;
                 ModConfig.VisualSelfTest.Value = false;
                 ModLog.Step($"Visual self-test: done after {real - _t0:0} s; Debug.VisualSelfTest switched back off; quitting.");
-                SelfTestAutoRun.RestoreCharacter();
-                Application.Quit();
+                SelfTestAutoRun.RestoreAndQuit();
                 break;
         }
     }
