@@ -6,6 +6,11 @@
   Candle Clock (1002) and Cuckoo Clock (1003), with their config toggles (Model.PocketWatchSkin, Model.CandleSkin,
   Model.CuckooSkin) and save.json handling, on top of 0.9.14. The skins' own changelog entries follow the 0.9.x/0.8.x
   Borrowed Time ones below, marked "(skins branch)". The self-test logs the three skins' registration.
+- The flying cog also gets the Magic Missile's (vanilla Orb's) soft glow behind it: a copy of that element's Orb "Glow"
+  material (additive, Default-Particle) in its own colour (else the element's halo colour), 2.4x the cog, flickering
+  with the core. The vanilla comparison shot has the Sawblade and the Magic Missile (Orb).
+- Warm cog teeth rims (Default, Fire, Earth; 0.9.13 review: still read as brass): 0.85 of the way to a near-white
+  (1, 0.95, 0.8) and an HDR glow of 2.4 (cool rims 1.2), so the bloom lifts them off the brass.
 
 ## 0.9.14
 

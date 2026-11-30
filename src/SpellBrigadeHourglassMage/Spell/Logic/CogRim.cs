@@ -63,13 +63,19 @@ public static class CogRim
     /// reads against the brass. Never past 1 per channel.
     /// </summary>
     /// <summary>How far warm hues move towards the hot tint, and how much more alpha they get.</summary>
-    public const float WarmLerp = 0.75f, WarmAlpha = 1.35f;
+    public const float WarmLerp = 0.85f, WarmAlpha = 1.35f;
+
+    /// <summary>
+    /// 0.9.15 (0.9.13 review: a cream tint over brass still reads as brass): warm rims also glow brighter (HDR, so the
+    /// bloom lifts them off the brass); a near-white glow can't hue-shift, so this stays clear of the magenta problem.
+    /// </summary>
+    public const float WarmGlow = 2.4f, CoolGlow = 1.2f;
 
     public static (Rgb Colour, bool Warm) Tint(Rgb c)
     {
         bool warm = c.R >= 0.9f && c.B < 0.4f && c.G < 0.95f;
         if (!warm) return (c, false);
-        var hot = c.Lerp(new Rgb(1f, 0.9f, 0.6f), WarmLerp); // 0.9.13: 0.75 (0.9.12 review: Default and Earth too faint)
+        var hot = c.Lerp(new Rgb(1f, 0.95f, 0.8f), WarmLerp); // 0.9.15: 0.85 towards (1, 0.95, 0.8) (0.9.13 review: still read as brass)
         return (new Rgb(Math.Min(1f, hot.R), Math.Min(1f, hot.G), Math.Min(1f, hot.B)), true);
     }
 }

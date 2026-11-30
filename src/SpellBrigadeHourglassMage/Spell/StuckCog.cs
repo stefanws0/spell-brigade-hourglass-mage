@@ -130,7 +130,8 @@ internal sealed class StuckCog
             // so they stand out against the brass
             var (rc, warm) = CogRim.Tint(_look.Swirl1.Normalized());
             float a = Mathf.Min(1f, CogRim.Strength(fill, Mathf.PerlinNoise(now * 7f, _seed)) * (warm ? CogRim.WarmAlpha : 1f)) * k;
-            GameVfx.SetGlow(_rim, new Color(rc.R, rc.G, rc.B, 1f), new Color(rc.R * 1.2f, rc.G * 1.2f, rc.B * 1.2f, 1f), a);
+            float gk = warm ? CogRim.WarmGlow : CogRim.CoolGlow;
+            GameVfx.SetGlow(_rim, new Color(rc.R, rc.G, rc.B, 1f), new Color(rc.R * gk, rc.G * gk, rc.B * gk, 1f), a);
             if (!_rim.HasProperty("_EmmisionColor")) Fx.SetColor(_rim, new Color(rc.R, rc.G, rc.B, a));
             foreach (var tp in new[] { "_MainTex", "_diffuse", "_Emmision" })
                 if (_rim.HasProperty(tp)) _rim.SetTextureOffset(tp, new Vector2(now * 0.35f % 1f, 0f));

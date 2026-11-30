@@ -221,7 +221,7 @@ internal static class VisualSelfTest
 
                 break;
             case 212:
-                ModLog.Info($"Visual self-test: vanilla comparison: {ShowVanillaPair()}.");
+                ModLog.Info($"Visual self-test: vanilla comparison (Sawblade right, Magic Missile = Orb left): {ShowVanillaPair()}.");
                 _step = 213;
                 _waitUntil = real + 0.6f;
                 break;
@@ -646,7 +646,7 @@ internal static class VisualSelfTest
     }
 
     /// <summary>
-    /// The vanilla Sawblade and Orb (Default) beside Horatio, their Visuals only (scripts stripped, nothing networked),
+    /// The vanilla Sawblade and Orb (Magic Missile, Default) beside Horatio, their Visuals only (scripts stripped, nothing networked),
     /// for a side-by-side shot with the flying cog.
     /// </summary>
     private static string ShowVanillaPair()

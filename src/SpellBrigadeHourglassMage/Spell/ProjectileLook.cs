@@ -37,6 +37,8 @@ internal static class ProjectileLook
         public readonly Dictionary<int, GameObject> Trails = new(); // the vanilla Sawblade trail per element (BoltTrail)
         public Material? FieldMat, SwirlMat, SmearMat, RimMat, HotMat;
         public Color Core1, Core2; // 0.9.14: the vanilla core's colours, flickered every frame
+        public MeshRenderer? Glow;  // 0.9.15: the Magic Missile's (Orb's) soft additive glow behind the cog
+        public Color GlowColour;
         public bool VanillaCore;
         public float Seed;
         public int Element = -1;
@@ -189,6 +191,13 @@ internal static class ProjectileLook
                 t.localScale = new Vector3(k, k, 1f);
             }
             else MeshBuild.Part(holder.transform, "Core", field, core, new Vector3(0f, 0f, -0.006f));
+
+            // 0.9.15 (Stefan names Magic Missile too): the vanilla Orb's "Glow", a Default-Particle quad on an additive
+            // UniversalParticleLit material 1.95x the orb, in the element's colour; behind the cog, flickering with the core
+            var gq = Fx.Primitive(PrimitiveType.Quad, "MissileGlow", holder.transform, null);
+            gq.transform.localPosition = new Vector3(0f, 0f, 0.03f);
+            gq.transform.localScale = new Vector3(2.4f, 2.4f, 1f);
+            look.Glow = gq.GetComponent<MeshRenderer>();
         }
         else
         {
@@ -306,6 +315,14 @@ internal static class ProjectileLook
                 // the vanilla spells' flicker: +-15 % brightness on Perlin noise at about 6 Hz, over the shader's own scroll
                 float f = 1f + 0.15f * (2f * Mathf.PerlinNoise(Time.time * 6f, look.Seed) - 1f);
                 SpellMaterials.SetEnergy(look.FieldMat, look.Core1, look.Core2, f, 0.9f);
+                var gm = look.Glow != null && look.Glow.enabled ? look.Glow.sharedMaterial : null;
+                if (gm != null)
+                {
+                    float ga = Mathf.Clamp01(look.GlowColour.a * (0.85f + 0.3f * (f - 0.85f)));
+                    var gcol = new Color(look.GlowColour.r, look.GlowColour.g, look.GlowColour.b, ga);
+                    if (gm.HasProperty("_BaseColor")) gm.SetColor("_BaseColor", gcol);
+                    if (gm.HasProperty("_Color")) gm.SetColor("_Color", gcol);
+                }
             }
             look.Gear.rotation = Quaternion.Euler(0f, look.Spin, 0f) * Quaternion.Euler(90f, 0f, 0f);
             float lossy = Mathf.Max(0.0001f, look.Projectile.transform.lossyScale.x);
@@ -349,6 +366,15 @@ internal static class ProjectileLook
             var (c1, c2, from) = VanillaCore(element, c);
             look.Core1 = c1;
             look.Core2 = c2;
+            if (look.Glow != null)
+            {
+                var (gm, gc, gfrom) = MissileGlow(element, c);
+                if (gm != null) look.Glow.sharedMaterial = gm;
+                look.GlowColour = gc;
+                look.Glow.enabled = gm != null;
+                if (_loggedCores.Contains((int)element) == false)
+                    ModLog.Info($"Borrowed Time: flying cog glow for {element}: {gfrom}.");
+            }
             SpellMaterials.SetEnergy(look.FieldMat, c1, c2, 1f, 0.9f);
             if (_loggedCores.Add((int)element))
                 ModLog.Info($"Borrowed Time: flying cog core for {element}: {from} (_Color1 {c1}, _Color2 {c2}).");
@@ -400,6 +426,57 @@ internal static class ProjectileLook
         var s = look.Swirl1.Normalized(2f);
         var f = look.Base.Normalized();
         return (new Color(s.R, s.G, s.B, 0f), new Color(f.R, f.G, f.B, 0f), "the element's look (no vanilla Sawblade core)");
+    }
+
+    private static readonly Dictionary<int, Material?> GlowMats = new();
+
+    /// <summary>
+    /// The Magic Missile (Orb) glow for <paramref name="element"/>: a copy of that element's vanilla Orb "Glow" material
+    /// (additive, Default-Particle, its own colour) when the element has an Orb variant whose glow has a colour, else
+    /// the Default glow tinted with the look's halo colour (kept under 1 per channel). One copy per element.
+    /// </summary>
+    private static (Material? Mat, Color Colour, string From) MissileGlow(ElementType element, ElementColors look)
+    {
+        int v = (int)element;
+        Material? src = null;
+        try
+        {
+            var box = CharacterInfoDisplay.GetSpellData(SpellType.Orb)?.Configuration?.PrefabContainer;
+            foreach (var e in new[] { element, ElementType.None })
+            {
+                if (e != ElementType.None && !ElementLook.Split(v).HasValue && v != 0) continue;
+                var prefab = box != null ? box.GetPrefab(e) : null;
+                if (prefab == null) continue;
+                foreach (var r in prefab.GetComponentsInChildren<MeshRenderer>(true))
+                    if (r != null && r.gameObject.name == "Glow" && r.sharedMaterial != null)
+                    {
+                        src = r.sharedMaterial;
+                        break;
+                    }
+
+                if (src != null) break;
+            }
+        }
+        catch (Exception)
+        {
+            src = null;
+        }
+
+        if (src == null) return (null, Color.clear, "none (no Orb glow in memory)");
+        if (!GlowMats.TryGetValue(v, out var m) || m == null)
+        {
+            m = new Material(src) { name = src.name + "_HourglassCog" };
+            m.hideFlags = HideFlags.HideAndDontSave;
+            GlowMats[v] = m;
+        }
+
+        // the game's colour when it is one (not white/black/grey), else the element's halo
+        var g = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor") : Color.white;
+        var gr = new Rgb(g.r, g.g, g.b);
+        bool own = ElementLook.Usable(gr) && (v == 0 || ElementLook.Split(v).HasValue);
+        var hc = own ? gr.Normalized() : look.Halo.Normalized();
+        float alpha = 0.55f;
+        return (m, new Color(hc.R, hc.G, hc.B, alpha), own ? $"the game's '{src.name}' {gr}" : $"'{src.name}' tinted {hc}");
     }
 
     private static Mesh GearMesh()
