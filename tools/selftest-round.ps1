@@ -43,7 +43,9 @@ param(
     [switch]$SingleTarget,
     # balance: the vanilla wizard's skin (a SkinId; -1 = the save's). StarMage's default skin 32 starts with Starfall.
     [ValidateRange(-1, 9999)]
-    [int]$Skin = -1
+    [int]$Skin = -1,
+    # balance: Borrowed Time red upgrades for the soak, e.g. '205' (Chain) or '205,207'
+    [string]$Grants = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -130,6 +132,7 @@ $text = Set-Key $text 'Debug' 'SelfTestWatchdogMinutes' "$WatchdogMinutes"  # th
 $text = Set-Key $text 'Debug' 'SelfTestCharacter' "$Character"
 $text = Set-Key $text 'Debug' 'SelfTestStartLevel' "$StartLevel" 
 $text = Set-Key $text 'Debug' 'SelfTestSkin' "$Skin"
+$text = Set-Key $text 'Debug' 'SelfTestGrants' "$Grants"
 $text = Set-Key $text 'Debug' 'SelfTestSingleTarget' ($(if ($SingleTarget) { 'true' } else { 'false' }))
 if ($PopMinTicks -ge 0) { $text = Set-Key $text 'BorrowedTime.Wound' 'PopMinTicks' "$PopMinTicks" }
 [IO.File]::WriteAllText($Cfg, $text, (New-Object Text.UTF8Encoding($false)))
@@ -195,7 +198,7 @@ finally {
             $t = [IO.File]::ReadAllText($Cfg)
             foreach ($k in @($armedKeys.Keys)) {
                 $before = $armedKeys[$k][1]
-                $defaults = @{ 'SelfTestSkin' = '-1'; 'SelfTestSingleTarget' = 'false'; 'SelfTestCharacter' = '-1'; 'SelfTestStartLevel' = '0' }
+                $defaults = @{ 'SelfTestGrants' = ''; 'SelfTestSkin' = '-1'; 'SelfTestSingleTarget' = 'false'; 'SelfTestCharacter' = '-1'; 'SelfTestStartLevel' = '0' }
                 $v = if ($k -in 'VisualSelfTest', 'SelfTestAutoRun') { 'false' } elseif ($null -ne $before) { $before } elseif ($defaults.ContainsKey($k)) { $defaults[$k] } else { $null }
                 if ($null -ne $v) { $t = [regex]::Replace($t, "(?m)^$([regex]::Escape($k)) = .*$", "$k = $v") }
             }
