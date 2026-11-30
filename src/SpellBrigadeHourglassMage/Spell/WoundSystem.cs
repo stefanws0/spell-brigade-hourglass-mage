@@ -29,6 +29,9 @@ internal static class WoundSystem
         public StuckCog? Cog;
         public List<Renderer>? Body;
         public Vector3 LastPos;
+
+        // 0.9.23: what the small hits and the pop go through (an Enemy's hitbox, or a statue's own)
+        public Hitbox? Hitbox;
         public float LastRicochet = -10f;
 
         // 0.9.3: what fed this wound in the last second (logged once a second when anything happened)
@@ -270,7 +273,7 @@ internal static class WoundSystem
         var enemy = FindEnemy(hc);
         var (w, isNew) = Book.Stick(Key(hc), owner, now, duration, _s.WoundMaxDuration, hc.MaxHealth, () => new Refs
         {
-            Health = hc, Enemy = enemy, Element = element, Look = ElementColorsGame.For(element),
+            Health = hc, Enemy = enemy, Hitbox = HitboxOf(hc, enemy), Element = element, Look = ElementColorsGame.For(element),
         });
         if (isNew)
         {
@@ -358,7 +361,7 @@ internal static class WoundSystem
     {
         float dmg = WoundMath.DotDamage(_s.DotMode, w.TickDamage * w.Scale, _s.DotFraction, w.Ticks);
         var hc = w.Payload.Health;
-        var hb = w.Payload.Enemy != null ? w.Payload.Enemy.hitbox : null;
+        var hb = w.Payload.Hitbox ?? HitboxOf(hc, w.Payload.Enemy);
         var id = Horatios.Get(w.Owner);
         if (dmg <= 0f || hb == null || id?.Stats == null || !Alive(hc)) return;
         Paying = true;
@@ -403,7 +406,7 @@ internal static class WoundSystem
             {
                 var (nw, _) = Book.Stick(Key(h), w.Owner, now, w.Duration, _s.WoundMaxDuration, h.MaxHealth, () => new Refs
                 {
-                    Health = h, Enemy = e, Element = refs.Element, Look = refs.Look, Cog = refs.Cog,
+                    Health = h, Enemy = e, Hitbox = HitboxOf(h, e), Element = refs.Element, Look = refs.Look, Cog = refs.Cog,
                     LastPos = e != null ? e.transform.position : h.transform.position,
                 });
                 nw.Recorded += w.Recorded;
@@ -447,7 +450,7 @@ internal static class WoundSystem
         _popPaid += amount;
         var identity = Horatios.Get(w.Owner);
         var playerStats = identity?.Stats;
-        var hb = targetEnemy != null ? targetEnemy.hitbox : FindEnemy(target)?.hitbox;
+        var hb = HitboxOf(target, targetEnemy ?? FindEnemy(target));
         if (playerStats == null || hb == null) return;
         Paying = true;
         try
@@ -731,7 +734,8 @@ internal static class WoundSystem
         r.Body = new List<Renderer>();
         try
         {
-            var root = r.Enemy != null ? (r.Enemy.visualsRoot != null ? r.Enemy.visualsRoot : r.Enemy.transform) : null;
+            // 0.9.23: a statue has no Enemy: its own model under the health container's object
+            var root = r.Enemy != null ? (r.Enemy.visualsRoot != null ? r.Enemy.visualsRoot : r.Enemy.transform) : r.Health != null ? r.Health.transform : null;
             if (root == null) return null;
             foreach (var rd in root.GetComponentsInChildren<Renderer>(false))
             {
@@ -791,6 +795,27 @@ internal static class WoundSystem
                 list.Add((d, h));
         list.Sort((a, b) => a.d.CompareTo(b.d));
         return list.Count > skip ? list[skip].h : list.Count > 0 ? list[list.Count - 1].h : null;
+    }
+
+    private static int _loggedStatue;
+
+    /// <summary>0.9.23: the hitbox a wound hits through: the Enemy's, else a statue's own (see <see cref="WoundTarget"/>).</summary>
+    private static Hitbox? HitboxOf(EnemyHealthContainer? hc, Enemy? enemy)
+    {
+        if (enemy != null && enemy.hitbox != null) return enemy.hitbox;
+        if (hc == null) return null;
+        try
+        {
+            var hb = WoundTarget.Pick(null, hc.GetComponent<Hitbox>(), hc.GetComponentInParent<Hitbox>(), hc.GetComponentInChildren<Hitbox>());
+            if (hb != null && _loggedStatue++ < 3)
+                ModLog.Info($"Borrowed Time: '{hc.gameObject.name}' has no Enemy (an objective statue?); its wound hits through its own hitbox.");
+            return hb;
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("bt-hitbox", $"Borrowed Time: couldn't find a hitbox on '{hc.gameObject.name}' ({ex.Message}).");
+            return null;
+        }
     }
 
     private static Enemy? FindEnemy(EnemyHealthContainer hc)
@@ -976,7 +1001,7 @@ internal static class WoundSystem
     {
         foreach (var w in Book.All)
         {
-            var hb = w.Payload.Enemy != null ? w.Payload.Enemy.hitbox : null;
+            var hb = w.Payload.Hitbox ?? HitboxOf(w.Payload.Health, w.Payload.Enemy);
             var id = Horatios.Get(w.Owner);
             if (hb == null || id == null) continue;
             hb.Hit(new PlayerSpellDamageInfo(w.Owner, Horatios.Host, id.Stats) { Damage = w.Payload.Health.CurrentHealth + 1000f });

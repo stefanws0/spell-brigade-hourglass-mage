@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.23
+
+- Fix (Stefan's run): cogs did nothing on the spider statue objectives. A statue (PetrifiedEnemy) has a health
+  container and a hitbox but no Enemy, and the wound's small hits and its pop looked the hitbox up through the Enemy,
+  so they were dropped (the bolt itself still hit). The wound now hits through the statue's own hitbox: the cog
+  sticks, ticks and pops on statues like on enemies (WoundTargetTests).
+
 ## 0.9.22
 
 - Balance (Stefan: Borrowed Time in the top two of the starting attacks, through combos rather than single hits).
