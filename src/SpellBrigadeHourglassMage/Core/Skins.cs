@@ -83,7 +83,7 @@ public static class Skins
         MeshFile = "HourglassMage_Cuckoo.hgm", AnimFile = "HourglassMage_Cuckoo.hga", TextureFile = "HourglassMage_Cuckoo.png",
         HandsMesh = "CuckooHands.hgm", HandsTexture = "CuckooHands.png", HandsLayout = "CuckooHands.json",
         BirdMesh = "CuckooBird.hgm", BirdTexture = "CuckooBird.png", BirdLayout = "CuckooBird.json",
-        Name = "Cuckoo Clock", Description = "Carved in the Black Forest. Calls on the hour, and whenever it likes.",
+        Name = "Cuckoo Clock", Description = "Black Forest oak. Calls on the hour.",
     };
 
     public static readonly IReadOnlyList<SkinInfo> All = new[] { Sandglass, PocketWatch, CandleClock, Cuckoo };
