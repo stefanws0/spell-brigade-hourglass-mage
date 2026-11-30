@@ -503,20 +503,15 @@ internal static class WoundSystem
     /// </summary>
     private static void PopBurst(Wound<Refs> w, EnemyHealthContainer target, Vector3 at, float damage, IPlayerStats stats)
     {
-        var all = Enemy.AllEnemies;
-        if (all == null || damage <= 0f) return;
-        float r = SpellConfig.PopBurstRadius.Value, r2 = r * r;
+        if (damage <= 0f) return;
+        float r = SpellConfig.PopBurstRadius.Value;
         var hits = new List<(Hitbox Hb, EnemyHealthContainer H)>();
-        foreach (var e in all)
+        foreach (var (h, e, _) in Around(at, r))
         {
-            if (e == null || !e.gameObject.activeInHierarchy) continue;
-            var hb = e.hitbox;
-            var h = hb != null ? hb.HealthContainer?.TryCast<EnemyHealthContainer>() : null;
-            if (h == null || h.Pointer == target.Pointer || !Alive(h)) continue;
-            var d = e.transform.position - at;
-            d.y = 0f;
-            if (d.sqrMagnitude > r2) continue;
-            hits.Add((hb!, h));
+            if (h.Pointer == target.Pointer || !Alive(h)) continue;
+            if (e != null && !e.gameObject.activeInHierarchy) continue;
+            var hb = HitboxOf(h, e);
+            if (hb != null) hits.Add((hb, h)); // 0.9.23: statues too
         }
 
         if (hits.Count == 0) return;
@@ -752,21 +747,29 @@ internal static class WoundSystem
         return r.Body.Count > 0 ? r.Body : null;
     }
 
-    private static IEnumerable<(EnemyHealthContainer h, Enemy e, float d)> Around(Vector3 at, float range)
+    /// <summary>
+    /// The live targets within <paramref name="range"/>: every enemy and (0.9.23) every objective statue (a
+    /// PetrifiedEnemy: health and a hitbox but no Enemy), so Chain, Overkill, the transfer and the pop burst reach statues
+    /// as vanilla area damage does. A statue's Enemy is null.
+    /// </summary>
+    private static IEnumerable<(EnemyHealthContainer h, Enemy? e, float d)> Around(Vector3 at, float range)
     {
+        var enemies = new List<(EnemyHealthContainer H, Enemy? E)>();
         var all = Enemy.AllEnemies;
-        if (all == null) yield break;
-        float r2 = range * range;
-        foreach (var e in all)
-        {
-            var hb = e != null ? e.hitbox : null;
-            var h = hb != null ? hb.HealthContainer?.TryCast<EnemyHealthContainer>() : null;
-            if (h == null || h.CurrentHealth <= 0f) continue;
-            var d = e!.transform.position - at;
-            d.y = 0f;
-            if (d.sqrMagnitude > r2) continue;
-            yield return (h, e, d.sqrMagnitude);
-        }
+        if (all != null)
+            foreach (var e in all)
+            {
+                var hb = e != null ? e.hitbox : null;
+                var h = hb != null ? hb.HealthContainer?.TryCast<EnemyHealthContainer>() : null;
+                if (h != null) enemies.Add((h, e));
+            }
+
+        var statues = new List<(EnemyHealthContainer H, Enemy? E)>();
+        foreach (var h in Statues.Live()) statues.Add((h, null));
+        foreach (var (t, d) in WoundTarget.Around(enemies, statues, t => Key(t.H),
+                     t => { var p = t.E != null ? t.E.transform.position : t.H.transform.position; return (p.x, p.z); },
+                     t => t.H != null && !t.H.WasCollected && t.H.CurrentHealth > 0f, at.x, at.z, range))
+            yield return (t.H, t.E, d);
     }
 
     private static (EnemyHealthContainer? h, Enemy? e) Nearest(Vector3 at, float range, long except, bool skipWounded, long cast)
@@ -798,6 +801,39 @@ internal static class WoundSystem
     }
 
     private static int _loggedStatue;
+
+    /// <summary>0.9.23: the objective statues (PetrifiedEnemy) standing now, by their health containers; looked up once a second.</summary>
+    private static class Statues
+    {
+        private static readonly List<EnemyHealthContainer> Found = new();
+        private static float _next = -1f;
+        private static int _logged;
+
+        public static List<EnemyHealthContainer> Live()
+        {
+            float now = Time.unscaledTime;
+            if (now < _next) return Found;
+            _next = now + 1f;
+            Found.Clear();
+            try
+            {
+                foreach (var o in UnityEngine.Object.FindObjectsOfType(Il2CppInterop.Runtime.Il2CppType.Of<PetrifiedEnemy>()))
+                {
+                    var p = o != null ? o.TryCast<PetrifiedEnemy>() : null;
+                    if (p == null || !p.isActiveAndEnabled) continue;
+                    var h = p.GetComponent<EnemyHealthContainer>() ?? p.GetComponentInChildren<EnemyHealthContainer>();
+                    if (h != null && h.CurrentHealth > 0f) Found.Add(h);
+                }
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarnOnce("bt-statues", $"Borrowed Time: couldn't look for objective statues ({ex.Message}); Chain/Overkill/the burst skip them.");
+            }
+
+            if (Found.Count > 0 && _logged++ < 2) ModLog.Info($"Borrowed Time: {Found.Count} objective statue(s) standing: Chain, Overkill and the pop burst can reach them.");
+            return Found;
+        }
+    }
 
     /// <summary>0.9.23: the hitbox a wound hits through: the Enemy's, else a statue's own (see <see cref="WoundTarget"/>).</summary>
     private static Hitbox? HitboxOf(EnemyHealthContainer? hc, Enemy? enemy)
@@ -919,7 +955,7 @@ internal static class WoundSystem
         var list = new List<(float d, EnemyHealthContainer h)>();
         foreach (var (h, e, d) in Around(body.transform.position, 40f))
         {
-            var vp = cam.WorldToViewportPoint(e.transform.position + Vector3.up);
+            var vp = cam.WorldToViewportPoint(h.transform.position + Vector3.up);
             if (vp.z <= 0f || vp.x < 0.1f || vp.x > 0.9f || vp.y < 0.1f || vp.y > 0.9f) continue;
             list.Add((d, h));
         }

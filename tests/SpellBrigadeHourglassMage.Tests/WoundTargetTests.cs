@@ -1,5 +1,8 @@
 namespace SpellBrigadeHourglassMage.Tests;
 
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using SpellBrigadeHourglassMage.Spell;
 using Xunit;
 
@@ -23,6 +26,32 @@ public class WoundTargetTests
     {
         var own = new Hb { Name = "statue" };
         Assert.Same(own, WoundTarget.Pick<Hb>(null, own, new Hb(), new Hb()));
+    }
+
+    private sealed record T(long Key, float X, float Z, float Hp);
+
+    private static List<(T Item, float SqrDistance)> Around(IEnumerable<T> enemies, IEnumerable<T> statues, float range) =>
+        WoundTarget.Around(enemies, statues, t => t.Key, t => (t.X, t.Z), t => t.Hp > 0f, 0f, 0f, range).ToList();
+
+    [Fact]
+    public void StatuesAreTargetsNextToEnemies()
+    {
+        var enemy = new T(1, 1f, 0f, 10f);
+        var statue = new T(2, 0f, 1.5f, 765f);
+        var hits = Around(new[] { enemy }, new[] { statue }, 2f);
+        Assert.Equal(2, hits.Count);
+        Assert.Contains(hits, h => h.Item == statue && Math.Abs(h.SqrDistance - 2.25f) < 1e-4f);
+    }
+
+    [Fact]
+    public void OutOfRangeDeadAndDuplicatesAreLeftOut()
+    {
+        var far = new T(3, 5f, 0f, 10f);
+        var dead = new T(4, 0.5f, 0f, 0f);
+        var twice = new T(5, 0.2f, 0f, 10f);
+        var hits = Around(new[] { far, dead, twice }, new[] { twice }, 2f);
+        Assert.Single(hits);
+        Assert.Same(twice, hits[0].Item);
     }
 
     [Fact]

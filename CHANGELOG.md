@@ -6,6 +6,8 @@
   container and a hitbox but no Enemy, and the wound's small hits and its pop looked the hitbox up through the Enemy,
   so they were dropped (the bolt itself still hit). The wound now hits through the statue's own hitbox: the cog
   sticks, ticks and pops on statues like on enemies (WoundTargetTests).
+- Statues are targets like enemies for area damage: the pop burst splashes them and Chain bounces, Overkill jumps, the
+  +1 cog and a dying enemy's transfer can go to them (found once a second as the standing PetrifiedEnemy objects).
 
 ## 0.9.22
 
