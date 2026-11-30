@@ -102,7 +102,7 @@ public class HourglassAnimator : MonoBehaviour
     public const float MenuPeekAt = 2.8f, MenuPeekCall = 0.8f;
 
     /// <summary>Seconds into the Cuckoo's Select (the Schuhplattler) of the final stomp, when the bird pops out.</summary>
-    public const float CuckooSelectPopAt = 2.0f, CuckooSelectCall = 0.8f;
+    public const float CuckooSelectPopAt = 2.1f, CuckooSelectCall = 0.8f;
 
     private bool Init()
     {

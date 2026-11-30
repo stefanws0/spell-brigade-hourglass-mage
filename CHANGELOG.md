@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.6
+
+- Cuckoo Clock's Schuhplattler, reworked:
+  - The heel slap behind (his arm could not reach it and flailed out sideways) is now a shoe slap: the left boot comes
+    up out to the side with the knee turned out, near belt height, and he leans over and slaps its outside with the
+    left hand.
+  - It moves less like a robot: the pose keys run through a Catmull-Rom spline (easing and a little overshoot), each
+    slap has a wind-up before and a rebound after, the hips and torso lead while the left arm follows 2 frames later,
+    the right 3 and the head 4, the body bounces on the beat, the hips sway and the head tilts with the beats.
+  - The hands ride the bounce and stay below the house's carved bottom, so the claps no longer clip into it.
+  - 2.37 s; the bird pops out on the stomp at 2.1 s. The belt pose of his MenuIdle sits 5 cm further off the hips.
+- Pocket Watch MenuIdle: the loop starts and ends with both hands up beside the watch, like Horatio's clock-hand idle,
+  by bending the elbows (the upper arms stay at least 4.7 cm below the shoulders); frame 0 and the loop's end match
+  (tools/blender/skins/menuidle_handup.py).
+- Pocket Watch Select: the presenting hand stays beside the watch, at least 4.5 cm from its rim in every frame (it
+  went into the rim before), and the head tilts away from it.
+- tools/clip_check.py: how close each glove comes to the head and to the body and legs, every frame of every clip,
+  signed (negative = under the surface).
+
 ## 0.8.5
 
 - Pocket Watch: its own Select. He presents his watch face, the right hand coming up palm-up beside it, while the

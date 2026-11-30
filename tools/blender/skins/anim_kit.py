@@ -43,7 +43,7 @@ def two_bone(S, T, l1, l2, pole):
 def pose(spec):
     """spec keys (all optional): pelvis_off Vector, pelvis/spine/chest/neck/head (deg xyz), hand_L/hand_R
     (Vector wrist targets), pole_L/pole_R (Vector directions), bend_L/bend_R (deg xyz on the hand), foot_L/foot_R
-    (Vector targets, default rest), arm_follow (bool: no IK, arms follow the chest)."""
+    (Vector targets, default rest), kpole_L/kpole_R (knee directions, default forward), arm_follow (bool: no IK, arms follow the chest)."""
     M = {}
     for b in BONES:
         n = b.name
@@ -74,7 +74,7 @@ def pose(spec):
             s = n[-1]
             tgt = spec.get(f'foot_{s}', HEAD[f'Foot.{s}'])
             hip = (F.to_translation() if n.startswith('Thigh') else M[f'Thigh.{s}'].to_translation())
-            kn, T2 = two_bone(hip, tgt, LEN[f'Thigh.{s}'], LEN[f'Shin.{s}'], Vector((0, -1, 0.15)))
+            kn, T2 = two_bone(hip, tgt, LEN[f'Thigh.{s}'], LEN[f'Shin.{s}'], spec.get(f'kpole_{s}', Vector((0, -1, 0.15))))
             F = aim(F, (kn - hip) if n.startswith('Thigh') else (T2 - F.to_translation()))
         elif n.startswith('Foot.'):
             # flat on the floor: the rest orientation, at the shin's end

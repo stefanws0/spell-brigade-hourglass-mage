@@ -27,17 +27,17 @@ def select(f):
     spin = 0.0 if t < SPIN0 or t > SPIN1 else (t - SPIN0) / (SPIN1 - SPIN0)
     bob = 5 * math.sin(2 * math.pi * (spin * spin * 3.0)) * (1 if SPIN0 < t < SPIN1 else 0)   # speeds up with the hands
     nod = 9 * bump(t, SPIN1, SNAP1 + 0.05, 0.4)
-    present = Vector((-0.20, -0.25, 0.97)); rest_r = Vector((-0.28, -0.12, 0.66)); chest_r = Vector((-0.07, -0.22, 0.80))
+    present = Vector((-0.46, -0.17, 0.78)); rest_r = Vector((-0.28, -0.12, 0.66)); chest_r = Vector((-0.12, -0.33, 0.80))
     hip_l = Vector((0.27, -0.10, 0.63)); sweep_l = Vector((0.44, -0.10, 0.63))
     hr = rest_r.lerp(present, up).lerp(chest_r, bow_k)
     hl = hip_l.lerp(sweep_l, bow_k)
     return dict(
         pelvis_off=Vector((0, 0.01 * bow_k, -0.01 * bow_k)),
         spine=(bow * 0.5 - 2 * up, 0, 0), chest=(bow * 0.5 - 3 * up, 0, 3 * up), neck=(0, 0, 0),
-        head=(nod - 4 * up, 0, bob + 6 * up),
+        head=(nod - 4 * up, bob + 5 * up, 0),                     # tilts away from the presenting hand
         hand_R=bowed(hr, bow), hand_L=bowed(hl, bow * 0.5),
         pole_R=Vector((-0.8, 0.4, -1)), pole_L=Vector((0.9, 0.5, -1)),
-        bend_R=(-35 * up, 0, 25 * up), bend_L=(0, 0, -15))
+        bend_R=(-15 * up, 0, 60 * up), bend_L=(0, 0, -15))
 
 
 write_clip('Select', 54, False, select)
