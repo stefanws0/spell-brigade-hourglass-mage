@@ -14,7 +14,7 @@ internal static class SelfTestAutoRun
 {
     private static float _menuSeen = -1f, _lobbySeen = -1f, _nextMenu, _nextLobby;
     private static bool _inRunLogged;
-    private static float _nextLook;
+    private static float _nextLook, _nextDiag;
 
     public static void Tick(float real)
     {
@@ -32,6 +32,17 @@ internal static class SelfTestAutoRun
         }
 
         var menu = Find<StartMenuViewModel>();
+        if (real >= _nextDiag)
+        {
+            // 0.9.18: what it sees, every 15 s until the run (a round once sat 7 minutes with nothing logged)
+            _nextDiag = real + 15f;
+            string scene;
+            try { scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name; } catch { scene = "?"; }
+            var rb = Find<MainMenuReadyButton>();
+            ModLog.Info($"Self-test auto-run: scene '{scene}', start menu {(menu == null ? "none" : menu.isActiveAndEnabled ? "active" : "inactive")}, " +
+                        $"ready button {(rb == null ? "none" : rb.isActiveAndEnabled ? "active" : "inactive")}, timeScale {Time.timeScale:0.##}.");
+        }
+
         if (menu != null && menu.isActiveAndEnabled)
         {
             if (_menuSeen < 0f) _menuSeen = real;

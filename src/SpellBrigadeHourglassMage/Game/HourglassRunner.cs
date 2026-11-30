@@ -25,6 +25,7 @@ public class HourglassRunner : MonoBehaviour
         Run("capture", () => DebugCapture.Tick(real), real);
         Run("autorun", () => SelfTestAutoRun.Tick(real), real);
         Run("watchdog", () => SpellBrigadeHourglassMage.Spell.VisualSelfTest.Watchdog(real), real);
+        Run("storewatch", () => SpellBrigadeHourglassMage.Spell.VisualSelfTest.StoreWatch(real), real);
         Run("skintour", () => SkinCaptureTour.Tick(real), real);
     }
 

@@ -220,7 +220,7 @@ internal static class ModConfig
             "Borrowed Time element, saves captures into BepInEx/HourglassCaptures/selftest_<time>, logs frame times, then QUITS the game. Leave off.");
         SelfTestAutoRun = cfg.Bind("Debug", "SelfTestAutoRun", false,
             "Developer check, with VisualSelfTest on: walks the menus into a solo run by itself (Play solo, then ready with the selected character), so the self-test runs unattended. Leave off.");
-        SelfTestWatchdogMinutes = cfg.Bind("Debug", "SelfTestWatchdogMinutes", 8,
+        SelfTestWatchdogMinutes = cfg.Bind("Debug", "SelfTestWatchdogMinutes", 4,
             new ConfigDescription("With VisualSelfTest on: if the self-test hasn't finished this many minutes after the game started, it logs it and quits the game (0 = never).",
                 new AcceptableValueRange<int>(0, 120)));
         SelfTestScope = cfg.Bind("Debug", "SelfTestScope", SelfTestScopeMode.Full,

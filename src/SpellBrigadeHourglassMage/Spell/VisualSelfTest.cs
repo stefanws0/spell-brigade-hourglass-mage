@@ -124,11 +124,7 @@ internal static partial class VisualSelfTest
             if (Time.timeScale < 0.01f)
             {
                 if (_pausedSince < 0f) _pausedSince = real;
-                if (ModConfig.SelfTestAutoRun.Value && real - _pausedSince > 2f && real >= _nextPick)
-                {
-                    _nextPick = real + 3f;
-                    ModLog.Info($"Visual self-test: paused {real - _pausedSince:0} s unattended: {AutoPick()}.");
-                }
+                // (the store is picked by StoreWatch, which runs in every scene while the self-test is armed)
             }
 
             _waitUntil += step;
@@ -750,6 +746,59 @@ internal static partial class VisualSelfTest
     /// (StoreCard.ConfirmChoice, what clicking it does), else the game's own forced choice (StorePanel.ForceChoice, its
     /// multiplayer timeout). The run stays deterministic enough for the shots.
     /// </summary>
+    private static float _storeSince = -1f, _nextStorePick;
+
+    /// <summary>
+    /// 0.9.18 (a round sat 6 minutes on a shop that opened before Horatio had spawned, so the test hadn't started and
+    /// never picked): ticked from the runner in every scene while the self-test is armed, any scope. When the game's
+    /// store panel has been open for 2 s, it picks the first card that isn't a red variant the click way
+    /// (StoreCard.ConfirmChoice), else StoreManager.ChooseShopItem with the first non-red item, and looks again every
+    /// 3 s (stores can queue up).
+    /// </summary>
+    public static void StoreWatch(float real)
+    {
+        if (_done || !ModConfig.VisualSelfTest.Value) return;
+        StoreManager? sm = null;
+        try { sm = NetworkSingleton<StoreManager>.Instance; } catch (Exception) { }
+        bool open = sm != null && sm.IsShopPanelActive && !sm.IsExitingStore;
+        if (!open)
+        {
+            _storeSince = -1f;
+            return;
+        }
+
+        if (_storeSince < 0f) _storeSince = real;
+        if (real - _storeSince < 2f || real < _nextStorePick) return;
+        _nextStorePick = real + 3f;
+        string how = AutoPick();
+        if (how.StartsWith("no store open") || how.StartsWith("couldn't"))
+        {
+            try
+            {
+                StoreItem? pick = null;
+                foreach (var it in sm!.itemsCurrentlyInStore)
+                    if (it != null && it.TryCast<SpellVariantItem>() == null)
+                    {
+                        pick = it;
+                        break;
+                    }
+
+                pick ??= sm.itemsCurrentlyInStore.Count > 0 ? sm.itemsCurrentlyInStore[0] : null;
+                if (pick != null)
+                {
+                    sm.ChooseShopItem(pick);
+                    how += $"; chose '{pick.TitleEntry}' through StoreManager.ChooseShopItem";
+                }
+            }
+            catch (Exception ex)
+            {
+                how += $"; ChooseShopItem failed ({ex.Message})";
+            }
+        }
+
+        ModLog.Info($"Visual self-test: store open {real - _storeSince:0} s unattended: {how}.");
+    }
+
     private static string AutoPick()
     {
         try
