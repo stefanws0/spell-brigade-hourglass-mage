@@ -244,6 +244,7 @@ internal static class WoundSystem
                 nw.Scale = w.Scale;
                 Visited.Add((w.CastId, Key(h)));
                 refs.Cog?.Reparent(e != null && e.visualsRoot != null ? e.visualsRoot : e?.transform, StickPoint(nw.Payload));
+                WoundUpgrades.ExtraCogs.FlyVisual(from + Vector3.up * 0.8f, h); // the jump, for show
                 VisualSelfTest.LastOverkillAt = Time.time;
                 ModLog.Info(FormattableString.Invariant($"Borrowed Time: Overkill: the cog jumped to '{h.gameObject.name}' carrying {WoundMath.Payout(w, _s.Mode):0}."));
                 return;
@@ -314,6 +315,7 @@ internal static class WoundSystem
             return;
         }
 
+        WoundUpgrades.ExtraCogs.FlyVisual(at + Vector3.up * 0.8f, h); // the bounce, for show
         OnCogHit(h, w.Owner, now, w.Payload.Element, w.CastId, w.Depth + 1);
         VisualSelfTest.LastBounceAt = Time.time;
         VisualSelfTest.LastBounceDepth = w.Depth + 1;

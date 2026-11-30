@@ -280,13 +280,28 @@ internal static class WoundUpgrades
             Live.Add(new Flight { T = go.transform, Target = target, From = from + Vector3.up * 0.8f, Side = side * 0.5f, Start = Time.time, Owner = owner, Cast = cast, Element = element });
         }
 
+        /// <summary>A cog flying from <paramref name="from"/> to <paramref name="target"/> for show only (Chain bounces, Overkill jumps).</summary>
+        public static void FlyVisual(Vector3 from, EnemyHealthContainer target)
+        {
+            var go = new GameObject("HourglassMage_BounceCog");
+            var cog = FrameMeshes.Get(FrameMeshes.CogName);
+            if (cog != null)
+            {
+                var body = MeshBuild.Part(go.transform, "Cog", cog, FrameMeshes.Material(FrameMeshes.CogName), Vector3.zero);
+                body.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                body.localScale = Vector3.one * (SpellConfig.StuckSize.Value / 2f);
+            }
+
+            Live.Add(new Flight { T = go.transform, Target = target, From = from, Side = Vector3.up * 0.8f, Start = Time.time, Cast = -1 });
+        }
+
         public static void Tick(float now)
         {
             for (int i = Live.Count - 1; i >= 0; i--)
             {
                 var f = Live[i];
                 float u = (now - f.Start) / FlightTime;
-                bool gone = f.Target == null || f.Target.WasCollected || f.Target.CurrentHealth <= 0f;
+                bool gone = f.Target == null || f.Target.WasCollected || f.Target.CurrentHealth <= 0f || f.Cast < 0 && u >= 1f;
                 if (u >= 1f || gone)
                 {
                     if (!gone) WoundSystem.OnCogHit(f.Target, f.Owner, now, f.Element, f.Cast);

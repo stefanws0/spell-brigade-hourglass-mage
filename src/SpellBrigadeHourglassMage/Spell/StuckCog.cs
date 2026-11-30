@@ -78,7 +78,7 @@ internal sealed class StuckCog
         Face();
         _angle = (_angle + WoundMath.Spin(fill) * dt) % 360f;
         _spin.localRotation = Quaternion.Euler(0f, 0f, -_angle); // backwards as the camera sees it
-        float s = SpellConfig.BoltSize.Value / 2f * WoundMath.Scale(fill) * WoundMath.Pulse(now - _hitAt) * WoundMath.Squash(now - _born);
+        float s = SpellConfig.StuckSize.Value / 2f * WoundMath.Scale(fill) * WoundMath.Pulse(now - _hitAt) * WoundMath.Squash(now - _born);
         _face.localScale = new Vector3(s, s, s);
         float k = SpellConfig.Intensity.Value, glow = WoundMath.Emission(fill);
         var b = _look.Base;

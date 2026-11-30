@@ -50,6 +50,7 @@ internal static class SpellConfig
 
     public static ConfigEntry<float> BoltSize = null!;
     public static ConfigEntry<float> BoltSpin = null!;
+    public static ConfigEntry<float> StuckSize = null!;
     public static ConfigEntry<FrameMaterialMode> FrameMaterial = null!;
     public static ConfigEntry<FieldStyleMode> FieldStyle = null!;
     public static ConfigEntry<bool> Sounds = null!;
@@ -103,6 +104,9 @@ internal static class SpellConfig
         BoltSpin = cfg.Bind(V, "BoltSpin", WoundMath.CogSpin,
             new ConfigDescription("How fast the thrown cog spins, in degrees per second (432 = the vanilla Sawblade's blades).",
                 new AcceptableValueRange<float>(0f, 3000f)));
+        StuckSize = cfg.Bind(V, "StuckSize", 0.45f,
+            new ConfigDescription("Diameter of the cog stuck in an enemy, in metres, before it grows (up to 1.6x). Smaller than the thrown cog so it doesn't hide small enemies.",
+                new AcceptableValueRange<float>(0.1f, 2f)));
         FrameMaterial = cfg.Bind(V, "FrameMaterial", FrameMaterialMode.Meshy,
             "What the cog is painted with: Meshy (its own painted texture in the game's lit Sawblade shader) or Sawblade (the Sawblade's own painted gold).");
         FieldStyle = cfg.Bind(V, "FieldStyle", FieldStyleMode.DiceSwirl,
