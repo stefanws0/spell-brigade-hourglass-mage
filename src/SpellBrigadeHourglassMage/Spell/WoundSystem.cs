@@ -782,6 +782,26 @@ internal static class WoundSystem
         return Math.Min(count, list.Count);
     }
 
+    /// <summary>Self-test: every wound gone at once (cogs vanish, nothing pops or pays).</summary>
+    public static void DebugClearWounds()
+    {
+        foreach (var w in Book.All) w.Payload.Cog?.Vanish();
+        Book.Clear();
+    }
+
+    /// <summary>Self-test: the live wounds get these tick counts in turn (0 / 50 / 100 % fill and so on).</summary>
+    public static void DebugSetTicks(params int[] ticks)
+    {
+        int i = 0;
+        foreach (var w in Book.All)
+        {
+            if (i >= ticks.Length) break;
+            w.Ticks = Math.Min(_s.MaxTicks, ticks[i++]);
+        }
+    }
+
+    public static int MaxTicks => _s.MaxTicks;
+
     /// <summary>Self-test: gives the live wounds different tick counts (a pack at different fills, for the clutter check).</summary>
     public static void DebugVaryTicks()
     {

@@ -44,6 +44,9 @@ internal static class VisualSelfTest
     private static float _mark;
     private static bool _shotRicochet, _shotFire, _shotEnd;
     private static float _closedAt = -1f, _lastReal;
+    private static int _flick;
+    private static readonly int[] WoundElements = { 0, 1, 10, 3, 6, 15, 16, 101, 103, 5 };
+    private static readonly string[] WoundNames = { "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
     private static bool _pauseLogged, _kitLogged;
 
     public static float LastRicochetAt = -10f;
@@ -120,8 +123,59 @@ internal static class VisualSelfTest
         if (real < _waitUntil) return;
         float now = Time.time;
         if (ModConfig.SelfTestScope.Value == SelfTestScopeMode.TickProcs && _step < 100) _step = 100;
+        if (ModConfig.SelfTestScope.Value == SelfTestScopeMode.WoundOnly && _step < 200) _step = 200;
         switch (_step)
         {
+            // ---- 0.9.8: WoundOnly scope: 0 / 50 / 100 % cogs per element (the teeth glow), then a full cog's flicker
+            case 200:
+                _el = 0;
+                ModLog.Info("Visual self-test: scope WoundOnly: cogs at 0 / 50 / 100 % for ten elements, then the flicker.");
+                Next(real, 0f);
+                break;
+            case 201:
+                if (_el >= WoundElements.Length)
+                {
+                    _step = 203;
+                    break;
+                }
+
+                WoundSystem.DebugClearWounds();
+                DebugElement = WoundElements[_el];
+                DebugFill = null;
+                WoundSystem.DebugWoundNearest(now, 3);
+                WoundSystem.DebugSetTicks(0, WoundSystem.MaxTicks / 2, WoundSystem.MaxTicks);
+                _step = 202;
+                _waitUntil = real + 0.7f;
+                break;
+            case 202:
+                Shot($"woundonly_{WoundNames[_el]}");
+                ModLog.Info($"Visual self-test: WoundOnly {WoundNames[_el]} ({WoundElements[_el]}): cogs at 0 / 50 / 100 %.");
+                _el++;
+                _step = 201;
+                _waitUntil = real + 0.1f;
+                break;
+            case 203: // the flicker: one full cog, three frames 0.1 s apart
+                WoundSystem.DebugClearWounds();
+                DebugElement = 1;
+                WoundSystem.DebugWoundNearest(now, 1);
+                WoundSystem.DebugSetTicks(WoundSystem.MaxTicks);
+                _flick = 0;
+                _step = 204;
+                _waitUntil = real + 0.7f;
+                break;
+            case 204:
+                Shot($"woundonly_flicker_{_flick}");
+                _flick++;
+                _waitUntil = real + 0.1f;
+                if (_flick >= 3)
+                {
+                    WoundSystem.DebugClearWounds();
+                    DebugElement = null;
+                    _step = 999;
+                }
+
+                break;
+
             // ---- 0.9.6: TickProcs scope: one wound per element and combo, its tick procs logged, no captures
             case 100:
                 _el = 0;

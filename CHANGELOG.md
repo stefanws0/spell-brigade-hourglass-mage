@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.8
+
+- The stuck cog's teeth glow at their edge in the cast's element colour (its halo colour, so Dark+Dark is indigo;
+  never past 1 per channel): a band that hugs the cog's own outline, on the game's MagicGlow, subtle on a fresh wound
+  and strong nearly full, flickering +-25 % (Perlin, 7 Hz) with a bright patch running round the rim. The cog body
+  stays painted brass.
+- The border's gap glow is gold at rest (1.0, 0.78, 0.35), its HDR kept low so it no longer reads white.
+- Debug.SelfTestScope = WoundOnly: cogs at 0 / 50 / 100 % for Default, Fire, Ice, Lightning, Acid, Dark, Dark+Dark,
+  Earth, Air and Fire+Lightning, one shot each, and 3 frames 0.1 s apart of a full cog's flicker, then it quits.
+
 ## 0.9.7
 
 - Tick procs (Stefan): each small hit while a cog is stuck sets off a mini element effect, growing with the cog's fill

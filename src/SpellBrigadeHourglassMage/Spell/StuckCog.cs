@@ -18,7 +18,10 @@ internal sealed class StuckCog
 
     private readonly GameObject _root;
     private readonly Transform _face, _spin;
-    private readonly Material? _field, _overlay, _hot, _halo;
+    private readonly Material? _field, _overlay, _hot, _halo, _rim;
+    private readonly float _seed = UnityEngine.Random.value * 100f;
+    private static Mesh? _rimMesh;
+    private static Texture2D? _rimTex;
     private readonly GameObject? _haloGo;
     private readonly ElementColors _look;
     private float _angle, _hitAt = -10f, _born;
@@ -46,6 +49,12 @@ internal sealed class StuckCog
         {
             MeshBuild.Part(_spin, "Body", meshy, FrameMeshes.Material(FrameMeshes.CogName), Vector3.zero);
             _halfDepth = Mathf.Clamp(meshy.bounds.extents.z, 0.01f, 0.5f);
+            // 0.9.8 (Stefan): the teeth's edge glow in the element's colour, on a band that hugs the cog's own outline
+            _rimMesh ??= RimMesh(meshy);
+            _rimTex ??= RimTexture();
+            _rim = GameVfx.Glow("StuckCogRim", _rimTex, Color.white, Color.white, 3003)
+                   ?? Fx.TexturedMaterial("HourglassMage_StuckCogRim", _rimTex, Color.white, 3003);
+            if (_rimMesh != null && _rim != null) MeshBuild.Part(_spin, "TeethRim", _rimMesh, _rim, new Vector3(0f, 0f, -_halfDepth - 0.005f));
         }
 
         var field = MeshBuild.New("HourglassMage_StuckCogField");
@@ -112,6 +121,18 @@ internal sealed class StuckCog
         var h = _look.Hot; // 30 % towards white: the field keeps its saturation
         float ha = k * (0.08f + 0.22f * Mathf.Clamp01(fill));
         SpellMaterials.SetColor(_hot, new Color(h.R * ha, h.G * ha, h.B * ha, ha));
+        // the teeth's edge glow: the element's halo colour (DarkDouble: indigo), never past 1 per channel (no clipping
+        // to magenta); its alpha grows with the fill, flickers +-25 % (Perlin, 7 Hz) and a bright patch runs round the rim
+        if (_rim != null)
+        {
+            var rc = _look.Halo.Normalized();
+            float a = CogRim.Strength(fill, Mathf.PerlinNoise(now * 7f, _seed)) * k;
+            GameVfx.SetGlow(_rim, new Color(rc.R, rc.G, rc.B, 1f), new Color(rc.R * 1.2f, rc.G * 1.2f, rc.B * 1.2f, 1f), a);
+            if (!_rim.HasProperty("_EmmisionColor")) Fx.SetColor(_rim, new Color(rc.R, rc.G, rc.B, a));
+            foreach (var tp in new[] { "_MainTex", "_diffuse", "_Emmision" })
+                if (_rim.HasProperty(tp)) _rim.SetTextureOffset(tp, new Vector2(now * 0.35f % 1f, 0f));
+        }
+
         float halo = WoundMath.Halo(fill, now) * k;
         if (_haloGo != null)
         {
@@ -119,6 +140,113 @@ internal sealed class StuckCog
             var c = _look.Halo; // 0.9.3: the element's halo colour (DarkDouble: its deep purple rim, not the near-black core)
             if (halo > 0.01f) SpellMaterials.SetColor(_halo, new Color(c.R * halo, c.G * halo, c.B * halo, halo));
         }
+    }
+
+    /// <summary>The teeth rim band: the cog's outline (from its own vertices) from 0.05 inside to 0.09 outside, UV u round it.</summary>
+    private static Mesh? RimMesh(Mesh cog)
+    {
+        try
+        {
+            // points along every triangle edge, not only the vertices: the long low-poly arcs between the teeth have
+            // few vertices, and the silhouette must not dip in where they are sparse
+            var verts = cog.vertices;
+            var tri = cog.triangles;
+            const int per = 6;
+            var xy = new float[tri.Length * per * 2];
+            int o = 0;
+            for (int t = 0; t + 2 < tri.Length; t += 3)
+                for (int e = 0; e < 3; e++)
+                {
+                    var a0 = verts[tri[t + e]];
+                    var a1 = verts[tri[t + (e + 1) % 3]];
+                    for (int k = 0; k < per; k++)
+                    {
+                        float f = k / (float)per;
+                        xy[o++] = a0.x + (a1.x - a0.x) * f;
+                        xy[o++] = a0.y + (a1.y - a0.y) * f;
+                    }
+                }
+
+            const int n = 240;
+            var r = CogRim.Outline(xy, n);
+            var v = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>((n + 1) * 2);
+            var uv = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector2>((n + 1) * 2);
+            var tris = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int>(n * 6);
+            for (int k = 0; k <= n; k++)
+            {
+                float a = 2f * Mathf.PI * (k + 0.5f) / n, c = Mathf.Cos(a), s = Mathf.Sin(a);
+                float rr = r[k % n];
+                v[k * 2] = new Vector3(c * (rr - 0.05f), s * (rr - 0.05f), 0f);
+                v[k * 2 + 1] = new Vector3(c * (rr + 0.09f), s * (rr + 0.09f), 0f);
+                uv[k * 2] = new Vector2(k / (float)n * 4f, 0f);
+                uv[k * 2 + 1] = new Vector2(k / (float)n * 4f, 1f);
+            }
+
+            int ti = 0;
+            for (int k = 0; k < n; k++)
+            {
+                int i0 = k * 2; // inner k, inner k+1, outer k: clockwise seen from -Z, the front faces -Z like the Quad's
+                tris[ti++] = i0;
+                tris[ti++] = i0 + 2;
+                tris[ti++] = i0 + 1;
+                tris[ti++] = i0 + 1;
+                tris[ti++] = i0 + 2;
+                tris[ti++] = i0 + 3;
+            }
+
+            var m = MeshBuild.New("HourglassMage_CogTeethRim");
+            m.vertices = v;
+            m.uv = uv;
+            m.triangles = tris;
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            ModLog.Info(FormattableString.Invariant($"Borrowed Time: cog teeth rim from {verts.Length} vertices: outline {Min(r):0.00}-{Max(r):0.00} (cog radius 1)."));
+            return m;
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Borrowed Time: no teeth rim on the cog ({ex.Message}).");
+            return null;
+        }
+    }
+
+    private static float Min(float[] a)
+    {
+        float m = float.MaxValue;
+        foreach (var x in a) m = Math.Min(m, x);
+        return m;
+    }
+
+    private static float Max(float[] a)
+    {
+        float m = 0f;
+        foreach (var x in a) m = Math.Max(m, x);
+        return m;
+    }
+
+    /// <summary>The rim's mask: white, alpha a soft band across v (brightest a little outside the teeth's edge), with bright patches along u.</summary>
+    private static Texture2D RimTexture()
+    {
+        const int w = 128, h = 32;
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "HourglassMage_CogRimMask" };
+        var px = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color32>(w * h);
+        for (int y = 0; y < h; y++)
+        {
+            float v = (y + 0.5f) / h; // 0 = 0.05 inside the edge, 1 = 0.09 outside
+            float band = Mathf.Exp(-Mathf.Pow((v - 0.4f) / 0.22f, 2f));
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w;
+                float patch = 0.65f + 0.35f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(u * 2f * Mathf.PI), 3f);
+                px[y * w + x] = new Color32(255, 255, 255, (byte)(255f * Mathf.Clamp01(band * patch)));
+            }
+        }
+
+        t.SetPixels32(px);
+        t.wrapMode = TextureWrapMode.Repeat;
+        t.Apply();
+        t.hideFlags = HideFlags.HideAndDontSave;
+        return t;
     }
 
     /// <summary>Moves the cog to a new enemy (Overkill: the wound jumps).</summary>

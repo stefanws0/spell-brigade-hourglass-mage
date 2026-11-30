@@ -30,8 +30,9 @@ internal sealed class ShrineVisual : IGrainVisual
     private static readonly Color StoneTint = new(2.5f, 1.85f, 1.0f, 1f);     // 0.9.6: about (0.78, 0.57, 0.26), light warm brass
     private static readonly Color OwnTint = new(0.82f, 0.73f, 0.56f, 1f);      // the fallback ShrinePlate.png brass -> the same
     private static readonly Color RimGold = new(3.2f, 2.1f, 0.42f, 1f);
-    private static readonly Color GapTint = new(1.0f, 0.78f, 0.3f, 1f);
-    private static readonly Color GapGlow = new(3.2f, 2.1f, 0.4f, 1f);
+    private static readonly Color GapTint = new(1.0f, 0.78f, 0.35f, 1f);
+    // 0.9.8 (AAA): gold at rest, not white: (1.0, 0.78, 0.35), its HDR glow kept low so bloom doesn't bleach it
+    private static readonly Color GapGlow = new(1.2f, 0.94f, 0.42f, 1f);
     private static readonly Color EdgeTint = new(1.0f, 0.80f, 0.36f, 1f);
     private static readonly Color EdgeGlow = new(2.2f, 1.45f, 0.25f, 1f);
     private static readonly Color WallGold1 = new(3.0f, 2.05f, 0.4f, 1f);

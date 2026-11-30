@@ -139,4 +139,22 @@ public class WoundTests
         Assert.Equal(0.5f, WoundMath.PopShare(WoundDotMode.GrowingTicks));
         Assert.Equal(0f, WoundMath.PopShare(WoundDotMode.TicksOnly));
     }
+
+    [Fact]
+    public void CogRimFollowsTheOutlineAndGrowsWithFill()
+    {
+        // a square of side 2: the outline's largest radius is at the corners (sqrt 2), the smallest at the sides (1)
+        var xy = new System.Collections.Generic.List<float>();
+        for (int i = 0; i <= 100; i++)
+        {
+            float t = -1f + 2f * i / 100f;
+            xy.AddRange(new[] { t, 1f, t, -1f, 1f, t, -1f, t });
+        }
+
+        var r = CogRim.Outline(xy.ToArray(), 64);
+        Assert.InRange(r[8], 1.35f, 1.42f);     // 45 degrees: a corner
+        Assert.InRange(r[0], 0.99f, 1.05f);     // 0 degrees: a side
+        Assert.True(CogRim.Strength(1f, 0.5f) > 3f * CogRim.Strength(0f, 0.5f));
+        Assert.InRange(CogRim.Strength(0.5f, 1f) / CogRim.Strength(0.5f, 0.5f), 1.24f, 1.26f);
+    }
 }
