@@ -249,7 +249,9 @@ internal static class WoundSystem
         {
             var cog = w.Payload.Cog;
             if (cog == null) continue;
-            cog.Update(VisualSelfTest.DebugFill ?? WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp), now, dt, Above(w.Payload, cog.HalfThickness));
+            // the self-test parks the cogs (they stop following their enemy) for the flicker frames
+            cog.Update(VisualSelfTest.DebugFill ?? WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp), now, dt,
+                VisualSelfTest.ParkCogs ? null : Above(w.Payload, cog.HalfThickness));
         }
     }
 

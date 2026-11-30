@@ -20,6 +20,9 @@ using UnityEngine;
 internal static class VisualSelfTest
 {
     public static int? DebugElement;
+
+    /// <summary>0.9.13: the cogs stay where they are (not following their enemy), so the flicker frames show the same cog.</summary>
+    public static bool ParkCogs;
     public static float? DebugFill;
 
     private static readonly int[] Elements = { 0, 1, 10, 3, 6, 15, 101, 103, 2, 4, 5, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 20, 102, 104 };
@@ -79,7 +82,9 @@ internal static class VisualSelfTest
         // shot is taken of a frozen frame
         float step = _lastReal > 0f ? real - _lastReal : 0f;
         _lastReal = real;
-        if (Time.timeScale < 0.01f)
+        // 0.9.13: the level-up banner (LevelUpEffectsTrigger's effect playing) doesn't pause the game, but covers the
+        // shots: wait it out the same way
+        if (Time.timeScale < 0.01f || LevelUpShowing(real))
         {
             _waitUntil += step;
             _deadline += step;
@@ -161,8 +166,13 @@ internal static class VisualSelfTest
                 WoundSystem.DebugWoundVisible(now, 1);
                 WoundSystem.DebugSetTicks(WoundSystem.MaxTicks);
                 _flick = 0;
-                _step = 204;
+                _step = 205;
                 _waitUntil = real + 0.7f;
+                break;
+            case 205: // park it: the three frames show the same cog in the same place, only its edge flickering
+                ParkCogs = true;
+                _step = 204;
+                _waitUntil = real + 0.15f;
                 break;
             case 204:
                 Shot($"woundonly_flicker_{_flick}");
@@ -170,6 +180,7 @@ internal static class VisualSelfTest
                 _waitUntil = real + 0.1f;
                 if (_flick >= 3)
                 {
+                    ParkCogs = false;
                     WoundSystem.DebugClearWounds();
                     DebugElement = null;
                     _step = 999;
@@ -556,6 +567,39 @@ internal static class VisualSelfTest
         }
 
         return false;
+    }
+
+    private static LevelUpEffectsTrigger? _levelUp;
+    private static float _levelUpLook;
+
+    /// <summary>The level-up effect is playing (found once, looked for again every 3 s until found).</summary>
+    private static bool LevelUpShowing(float real)
+    {
+        try
+        {
+            if (_levelUp == null || _levelUp.WasCollected)
+            {
+                _levelUp = null;
+                if (real < _levelUpLook) return false;
+                _levelUpLook = real + 3f;
+                foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<LevelUpEffectsTrigger>()))
+                {
+                    var t = o.TryCast<LevelUpEffectsTrigger>();
+                    if (t != null && t.gameObject.scene.IsValid())
+                    {
+                        _levelUp = t;
+                        break;
+                    }
+                }
+            }
+
+            var fx = _levelUp != null ? _levelUp.effect : null;
+            return fx != null && fx.gameObject.activeInHierarchy && (fx.isPlaying && fx.particleCount > 0);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private static void LogFrames(string what)

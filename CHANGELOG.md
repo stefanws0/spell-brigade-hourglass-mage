@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.13
+
+- Cog teeth rim on warm elements (Default, Fire, Fire+Fire, Earth): three quarters of the way to the hot (1, 0.9, 0.6)
+  and alpha x1.35, so the edge stands out from the brass; cool, dark and pair edges unchanged.
+- Self-test: the flicker frames are of a parked cog (it stops following its enemy), and the shots wait while the
+  level-up banner plays (it doesn't pause the game).
+
 ## 0.9.12
 
 - Fix: the escape menu's spell details threw a NullReferenceException once a red upgrade (Overkill, Chain, Haste,

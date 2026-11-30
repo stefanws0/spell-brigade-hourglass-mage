@@ -59,14 +59,17 @@ public static class CogRim
 
     /// <summary>
     /// The rim's colour from the element's swirl colour (brightest channel 1): warm hues close to the cog's brass
-    /// (red full, little blue: Default, Fire, Fire+Fire, Earth) move halfway towards a hot (1, 0.9, 0.6) so the edge
+    /// (red full, little blue: Default, Fire, Fire+Fire, Earth) move three quarters of the way to a hot (1, 0.9, 0.6) so the edge
     /// reads against the brass. Never past 1 per channel.
     /// </summary>
+    /// <summary>How far warm hues move towards the hot tint, and how much more alpha they get.</summary>
+    public const float WarmLerp = 0.75f, WarmAlpha = 1.35f;
+
     public static (Rgb Colour, bool Warm) Tint(Rgb c)
     {
         bool warm = c.R >= 0.9f && c.B < 0.4f && c.G < 0.95f;
         if (!warm) return (c, false);
-        var hot = c.Lerp(new Rgb(1f, 0.9f, 0.6f), 0.5f);
+        var hot = c.Lerp(new Rgb(1f, 0.9f, 0.6f), WarmLerp); // 0.9.13: 0.75 (0.9.12 review: Default and Earth too faint)
         return (new Rgb(Math.Min(1f, hot.R), Math.Min(1f, hot.G), Math.Min(1f, hot.B)), true);
     }
 }
