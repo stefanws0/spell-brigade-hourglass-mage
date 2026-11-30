@@ -72,7 +72,7 @@ internal sealed class CogVisual
             // 0.9.20 (review: the Default cog is gold on gold against Horatio's hat and yellow mobs): a thin dark outline
             // just outside the whole silhouette, gaps included (the element colour stays on the tips)
             _outlineMesh ??= OutlineMesh();
-            _outline ??= Fx.TexturedMaterial("HourglassMage_CogOutline", null, new Color(0.07f, 0.045f, 0.02f, 0.85f), 3001); // round 1: 0.6 barely showed
+            _outline ??= Fx.TexturedMaterial("HourglassMage_CogOutline", null, new Color(0.05f, 0.03f, 0.015f, 1f), 3005); // review r1: no outline showed at 3001 (the swirl/glow at 3002+ washed it): drawn after them, solid
             if (_outlineMesh != null && _outline != null) Keep(_bodyR, MeshBuild.Part(Spin, "Outline", _outlineMesh, _outline, new Vector3(0f, 0f, -HalfDepth - 0.001f)));
 
             // 0.9.20 (review: the spin direction should read at a glance): one pale rivet on the rim ring, turning with
@@ -82,7 +82,7 @@ internal sealed class CogVisual
             {
                 var rv = Fx.Primitive(PrimitiveType.Quad, "Rivet", Spin, _rivet);
                 rv.transform.localPosition = new Vector3(0f, 0.79f, -HalfDepth - 0.007f);
-                rv.transform.localScale = new Vector3(0.17f, 0.17f, 1f);
+                rv.transform.localScale = new Vector3(0.34f, 0.34f, 1f); // review r1: 1.5 % of the diameter didn't read; the soft dot's core ~8 %
                 var mr = rv.GetComponent<MeshRenderer>();
                 if (mr != null) _cueR.Add(mr);
             }
@@ -251,7 +251,7 @@ internal sealed class CogVisual
             float a = 2f * Mathf.PI * (k + 0.5f) / n, c = Mathf.Cos(a), s = Mathf.Sin(a);
             float rr = r[k % n];
             v[k * 2] = new Vector3(c * (rr + 0.005f), s * (rr + 0.005f), 0f);
-            v[k * 2 + 1] = new Vector3(c * (rr + 0.065f), s * (rr + 0.065f), 0f);
+            v[k * 2 + 1] = new Vector3(c * (rr + 0.075f), s * (rr + 0.075f), 0f);
             uv[k * 2] = new Vector2(0.5f, 0.5f);
             uv[k * 2 + 1] = new Vector2(0.5f, 0.5f);
             if (k == n) break;

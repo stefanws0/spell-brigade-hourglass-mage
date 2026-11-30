@@ -196,9 +196,17 @@ internal static partial class VisualSelfTest
                 DebugFill = null;
                 WoundSystem.DebugWoundVisible(now, 3);
                 WoundSystem.DebugSetTicks(0, WoundSystem.MaxTicks / 2, WoundSystem.MaxTicks);
-                _step = 202;
-                _waitUntil = real + 0.7f;
+                // 0.9.20: the stick's spark burst and punch live 0.4 s: a close-up right after the cogs stick
+                _step = _el == 0 ? 219 : 202;
+                _waitUntil = real + (_el == 0 ? 0.08f : 0.7f);
                 _deadline = real + 3f;
+                break;
+            case 219:
+                var stuckNow = WoundSystem.DebugFullestCog();
+                if (stuckNow.HasValue) DebugCapture.CloseUp(_dir, "stick_burst_0.08s", stuckNow.Value.Centre, stuckNow.Value.Radius * 3f);
+                ModLog.Info($"Visual self-test: stick burst close-up {(stuckNow.HasValue ? "taken" : "skipped (no cog yet)")}.");
+                _step = 202;
+                _waitUntil = real + 0.6f;
                 break;
             case 202:
                 // 0.9.17: only once the cogs are there (the first wounds can take a moment to stick)
