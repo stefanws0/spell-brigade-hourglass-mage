@@ -27,7 +27,9 @@ internal static class GoldRim
     // it on a corrupted enemy, only gold. The fresnel width and glow range stay the material's own (the game's corruption
     // only drives the factor through the property block); the factor is the one read from the first corrupted enemy
     // seen (logged), 1 until then. Gold HDR (2.0, 1.4, 0.4), its intensity pulsing 0.75 -> 1.0 at 0.8 Hz.
-    private static readonly Color Gold = new(2.0f, 1.4f, 0.4f, 1f);
+    // 0.9.23 (Stefan: "almost blinding"): LDR gold (no bloom blow-out) and the factor capped at 0.7: a rim, not a glow
+    private static readonly Color Gold = new(1.1f, 0.8f, 0.25f, 1f);
+    private const float MaxFactor = 0.7f;
     private static float _vanillaFactor = 1f;
     private static bool _readVanilla;
 
@@ -259,7 +261,7 @@ internal static class GoldRim
     private static void Apply(Lit l, float pulse)
     {
         _mpb ??= new MaterialPropertyBlock();
-        float k = l.Fade * _vanillaFactor;
+        float k = l.Fade * Mathf.Min(_vanillaFactor, MaxFactor);
         foreach (var s in l.Slots)
         {
             if (s.R == null) continue;

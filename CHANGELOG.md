@@ -10,7 +10,8 @@
   +1 cog and a dying enemy's transfer can go to them (found once a second as the standing PetrifiedEnemy objects).
 - Fix (Stefan: Last Grain's gold glow on a slowed TeethyWorm was "almost blinding"): an enemy without an emission map
   got an unset corruption emission texture, which the shader reads as white, so the whole worm lit up gold. The rim
-  now uses black there (no emission); only the rim glows, as on other enemies.
+  now uses black there (no emission); only the rim glows, as on other enemies. The rim itself is toned down to a
+  subtle LDR gold (1.1, 0.8, 0.25; was HDR 2.0, 1.4, 0.4) at most 0.7 strength, so bloom never blows it out.
 - Toggles for the glowing streak/arcs (Stefan: "the small snake that splits into 2 is completely glowing"), both off
   until he says which it is: Visual.SoftTrail (the thrown cog's streak as a soft alpha-blended trail in the element's
   colour, the cog as the solid core) and Wound.LightningArcEvery (with LightningTickBounces 1: fewer, single tick
