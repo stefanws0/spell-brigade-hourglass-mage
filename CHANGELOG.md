@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.8.3
+
+- Select screen, per skin:
+  - **Candle Clock**: its own MenuIdle and Select. The monk holds both mitts cupped in front of him under the candle's
+    dish, breathes slowly, sways a little and makes a small bow once per loop; picking him plays a quick monk's bow
+    and the flame flares.
+  - **Cuckoo Clock**: its own MenuIdle and Select. The woodcarver stands with his thumbs in his belt and sways like a
+    pendulum; once per loop the bird peeks out of its door while he gives a small wing-flap of the elbows. Picking him
+    plays a short bird dance (beaks, wings, knees and hips, a clap with a hop) while the bird comes out and calls for
+    the whole dance.
+  - **Pocket Watch**: Horatio's clock-hand MenuIdle and Select stay, with the elbows now at least 9 cm below the
+    shoulders in every frame (was 3 cm on the high swings), so the gloves and sleeves no longer stretch.
+- Weights of all three skins (tools/blender/skins/weight_cleanup.py): each glove is rigid on its hand bone (no more
+  finger and cuff spikes), the upper arm only keeps a narrow tube round its bone (no armpit bulge of the habit or
+  coat side), and the Cuckoo's green vest never follows the arms. The Candle's wide sleeve hem is wholly sleeve.
+- Candle flame: bigger (about a quarter of the candle's height) and wider, so it reads at in-game size; the Last Grain
+  flare grows it 1.4x (was 1.8x on a smaller flame).
+- Tools: tools/stretch_check.py skins every frame of every clip like the game and reports stretched edges;
+  tools/blender/skins/anim_kit.py poses the rig from targets (two-bone IK) for the new clips; build_menu.sh runs the
+  clean-up, the clips and the export per skin.
+
 ## 0.8.2
 
 - Select screen: the three skins no longer stretch a sleeve and the coat or vest panel beside it into a wedge. Their

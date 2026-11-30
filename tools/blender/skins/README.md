@@ -13,7 +13,10 @@ Blender 5.3; `W` = `Documents/SpellBrigadeRefs/meshy/skins/<candle|cuckoo>/work`
 4. Cuckoo only: `blender -b $W/s3_rigged.blend -P ../skin_pocket_watch/pw_4_hands.py -- $W/s4_hands.blend $A cuckoo_dial.json`
    then export_hgm (`ClockHands` -> `CuckooHands`); `blender -b $W/s3_rigged.blend -P cuckoo_bird.py -- $A $W/s5_bird.blend`
    then export_hgm (`CuckooBird`).
-5. All three skins (0.8.2), before exporting the .hga: `blender -b <rigged.blend> -P menuidle_lower.py -- <out.blend>`,
-   then `export_hga.py` on `<out.blend>` (lowers the MenuIdle / Select elbows below the shoulders; the .hgm is unchanged).
+5. All three skins (0.8.3): `sh build_menu.sh <PocketWatch|Candle|Cuckoo> <rigged.blend> $W` runs `weight_cleanup.py`
+   (rigid gloves, narrow armpit tube, the Cuckoo's vest off the arms), then the select-screen clips (the Pocket Watch:
+   `menuidle_lower.py -25 -50 0.5` on Horatio's clips; Candle and Cuckoo: their own `menu_candle.py` / `menu_cuckoo.py`
+   written with `anim_kit.py`), exports the .hgm and .hga and runs `tools/stretch_check.py` on every frame of every clip.
+   The texture is not re-exported (the UVs do not change), so the Candle's drip-shifted map stays.
 6. `sh make_review.sh <Key> <review_dir> [CuckooHands]` with `REVIEW_EXTRA=review_extras.py` and `REVIEW_FLAME` /
    `REVIEW_BIRD` set (see review_extras.py) for the flame and the bird.

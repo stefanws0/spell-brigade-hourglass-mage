@@ -5,7 +5,8 @@
 import os, json, math
 import numpy as np
 
-T_NOW, LG_AT, LG_HOLD = 0.0, None, 6.0
+T_NOW, LG_AT, LG_HOLD, LG_CALL = 0.0, None, 6.0, 1.2   # LG_CALL: the bird's call time (Core/CuckooMotion)
+FLARE_SCALE = 1.4   # Core/FlameMotion.FlareScale
 
 
 def _rot_y(deg):
@@ -33,25 +34,32 @@ _parts = []
 if os.environ.get('REVIEW_FLAME'):
     fj, ftex = os.environ['REVIEW_FLAME'].split('|')
     FL = json.load(open(fj)); FP = np.array(FL['pivot']); FH = FL['height']
-    fmat = bpy.data.materials.new('Flame'); fmat.use_nodes = True
-    if hasattr(fmat, 'surface_render_method'): fmat.surface_render_method = 'BLENDED'
-    nt = fmat.node_tree; nt.nodes.clear()
-    tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = bpy.data.images.load(ftex)
-    em = nt.nodes.new('ShaderNodeEmission'); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mix = nt.nodes.new('ShaderNodeMixShader')
-    rgb = nt.nodes.new('ShaderNodeRGB'); out = nt.nodes.new('ShaderNodeOutputMaterial')
-    nt.links.new(rgb.outputs[0], em.inputs['Color']); em.inputs['Strength'].default_value = 2.5
-    nt.links.new(tx.outputs['Alpha'], mix.inputs[0]); nt.links.new(tr.outputs[0], mix.inputs[1]); nt.links.new(em.outputs[0], mix.inputs[2])
-    nt.links.new(mix.outputs[0], out.inputs[0])
-    FLAME_RGB = rgb
+    def _flame_mat(name, rgb_):
+        # emission at strength 1 under the Standard view transform: the colour reads as gold / orange instead of
+        # clipping to white like an HDR glow without bloom would
+        m_ = bpy.data.materials.new(name); m_.use_nodes = True
+        if hasattr(m_, 'surface_render_method'): m_.surface_render_method = 'BLENDED'
+        nt = m_.node_tree; nt.nodes.clear()
+        tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = bpy.data.images.load(ftex)
+        em = nt.nodes.new('ShaderNodeEmission'); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mix = nt.nodes.new('ShaderNodeMixShader')
+        rgb = nt.nodes.new('ShaderNodeRGB'); out = nt.nodes.new('ShaderNodeOutputMaterial'); rgb.outputs[0].default_value = (*rgb_, 1)
+        nt.links.new(rgb.outputs[0], em.inputs['Color']); em.inputs['Strength'].default_value = 1.0
+        nt.links.new(tx.outputs['Alpha'], mix.inputs[0]); nt.links.new(tr.outputs[0], mix.inputs[1]); nt.links.new(em.outputs[0], mix.inputs[2])
+        nt.links.new(mix.outputs[0], out.inputs[0])
+        return m_, rgb
+    # the game's colours (Game/HourglassAnimator: FlameGold outer, FlameOrange inner; both towards FlareGold on a flare)
+    GOLD, ORANGE, FLARE = np.array([1.0, 0.62, 0.14]), np.array([1.0, 0.34, 0.05]), np.array([1.0, 0.80, 0.22])
+    fmat_out, RGB_OUT = _flame_mat('FlameOuter', GOLD)
+    fmat_in, RGB_IN = _flame_mat('FlameInner', ORANGE)
     cards = []
-    for k, (w, h) in enumerate([(0.42, 1.0)] * 3 + [(0.24, 0.62)] * 3):
+    for k, (w, h) in enumerate([(0.6, 1.0)] * 3 + [(0.34, 0.62)] * 3):
         me_ = bpy.data.meshes.new(f'card{k}')
         me_.from_pydata([(0, 0, 0)] * 4, [], [(0, 1, 2, 3), (3, 2, 1, 0)]); me_.update()
         uvl_ = me_.uv_layers.new()
         for poly in me_.polygons:
             for li in poly.loop_indices:
                 vi = me_.loops[li].vertex_index; uvl_.data[li].uv = [(0, 0), (1, 0), (1, 1), (0, 1)][vi]
-        me_.materials.append(fmat)
+        me_.materials.append(fmat_out if k < 3 else fmat_in)
         ob_ = bpy.data.objects.new(f'card{k}', me_); sc.collection.objects.link(ob_)
         cards.append((me_, w, h, (k % 3) * 60))
 
@@ -68,20 +76,21 @@ if os.environ.get('REVIEW_FLAME'):
                 x = min(up, down); amt = x * x * (3 - 2 * x)
             n1 = math.sin(self.t * 11.3) * 0.5 + math.sin(self.t * 17.9 + 1.3) * 0.3 + math.sin(self.t * 5.1 + 0.4) * 0.2
             n2 = math.sin(self.t * 7.7 + 2.1) * 0.6 + math.sin(self.t * 13.1) * 0.4
-            big = 1 + 0.8 * amt
+            big = 1 + (FLARE_SCALE - 1) * amt
             return big * (1 - 0.06 * n1), big * (1 + 0.12 * n1), 6 * n2, 5 * math.sin(self.t * 3.3 + 0.7), amt
 
     _fm = _Flame(); _fstate = {'last': None, 'fired': False}
 
     def _flame(S):
-        dt = 0.1 if _fstate['last'] is not None else 0.0
+        dt = (T_NOW - _fstate['last']) if _fstate['last'] is not None else 0.0
         fire = LG_AT is not None and T_NOW >= LG_AT and not _fstate['fired']
         if fire: _fstate['fired'] = True
         _fstate['last'] = T_NOW
         sx, sy, ax, az, amt = _fm.update(dt, fire)
-        gold, flare = np.array([1.0, 0.78, 0.30]), np.array([1.0, 0.90, 0.45])
-        c = gold + (flare - gold) * amt
-        FLAME_RGB.outputs[0].default_value = (*c, 1)
+        if os.environ.get('REVIEW_FLAME_FLARE'):      # a still of the full Last Grain flare
+            amt = 1.0; sx, sy = sx * FLARE_SCALE, sy * FLARE_SCALE
+        RGB_OUT.outputs[0].default_value = (*(GOLD + (FLARE - GOLD) * amt), 1)
+        RGB_IN.outputs[0].default_value = (*(ORANGE + (GOLD - ORANGE) * amt), 1)
         R = _rot_x(ax) @ _rot_z(az)
         for me_, w, h, yaw in cards:
             loc = np.array([[-0.5, 0, 0], [0.5, 0, 0], [0.5, 1, 0], [-0.5, 1, 0]]) * np.array([FH * w, FH * h, 1])
@@ -102,26 +111,29 @@ if os.environ.get('REVIEW_BIRD'):
     class _Cuckoo:
         t = -1.0
 
-        def pop(self):
-            if self.t < 0: self.t = 0.0
-            elif 0.3 <= self.t <= 1.5: self.t = 0.3
+        call = 1.2
+
+        def pop(self, call=1.2):
+            if self.t < 0: self.t = 0.0; self.call = max(call, 0.2)
+            elif 0.3 <= self.t <= 0.3 + self.call: self.t = 0.3
 
         def update(self, dt):
             if self.t < 0: return 0.0, 0.0, False
             self.t += dt
-            if self.t >= 1.8: self.t = -1.0; return 0.0, 0.0, False
+            k = self.call
+            if self.t >= 0.6 + k: self.t = -1.0; return 0.0, 0.0, False
             e = lambda x: 1 - (1 - min(max(x, 0), 1)) ** 2
-            o = e(self.t / 0.3) if self.t < 0.3 else 1.0 if self.t < 1.5 else 1 - e((self.t - 1.5) / 0.3)
-            c = self.t - 0.3
-            bob = 25 * max(0.0, math.sin(c / 1.2 * 3 * math.pi)) if 0 < c < 1.2 else 0.0
+            o = e(self.t / 0.3) if self.t < 0.3 else 1.0 if self.t < 0.3 + k else 1 - e((self.t - 0.3 - k) / 0.3)
+            c = self.t - 0.3; calls = max(1.0, round(k / 0.4))
+            bob = 25 * max(0.0, math.sin(c / k * calls * math.pi)) if 0 < c < k else 0.0
             return o, bob, True
 
     _cm = _Cuckoo(); _cstate = {'last': None, 'fired': False}
     FORCE_OUT = float(os.environ.get('REVIEW_BIRD_OUT', '-1'))
 
     def _bird(S):
-        dt = 0.1 if _cstate['last'] is not None else 0.0
-        if LG_AT is not None and T_NOW >= LG_AT and not _cstate['fired']: _cstate['fired'] = True; _cm.pop()
+        dt = (T_NOW - _cstate['last']) if _cstate['last'] is not None else 0.0
+        if LG_AT is not None and T_NOW >= LG_AT and not _cstate['fired']: _cstate['fired'] = True; _cm.pop(LG_CALL)
         _cstate['last'] = T_NOW
         o, bob, vis = _cm.update(dt)
         if FORCE_OUT >= 0: o, bob, vis = FORCE_OUT, 0.0, True

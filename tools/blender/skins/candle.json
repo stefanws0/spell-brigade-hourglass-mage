@@ -35,5 +35,6 @@
  "head_bright_only_below": 1.26,
  "tube_radius": 0.2,
  "inward_hand": 0.18,
- "head_core_radius": 0.3
+ "head_core_radius": 0.3,
+ "arm_only_x": 0.42
 }

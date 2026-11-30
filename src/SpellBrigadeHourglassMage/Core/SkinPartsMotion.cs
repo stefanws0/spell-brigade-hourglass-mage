@@ -9,7 +9,7 @@ using System.Text.Json;
 /// </summary>
 public sealed class FlameMotion
 {
-    public const float FlareScale = 1.8f;
+    public const float FlareScale = 1.4f;
     public const float FlareIn = 0.2f, FlareOut = 0.5f;
 
     private float _t, _flareLeft, _flareAge = -1f;
@@ -66,7 +66,7 @@ public sealed class CuckooMotion
     public const float CallTime = 1.2f;
     public const int Calls = 3;
 
-    private float _t = -1f;
+    private float _t = -1f, _callTime = CallTime;
 
     public bool Visible => _t >= 0f;
 
@@ -76,11 +76,14 @@ public sealed class CuckooMotion
     /// <summary>Head-bob angle in degrees (the call), 0 when still.</summary>
     public float Bob { get; private set; }
 
-    public void Pop()
+    /// <summary>Out, call for <paramref name="callTime"/> seconds (one bob per <see cref="CallTime"/>/<see cref="Calls"/>
+    /// s; the default is three), back in. The select screen uses a longer visit (the bird dance) and a short peek.</summary>
+    public void Pop(float callTime = CallTime)
     {
+        if (_t < 0f || _t > SlideTime + _callTime) _callTime = Math.Max(callTime, 0.2f);
         if (_t < 0f) _t = 0f;                                        // hidden: come out
-        else if (_t >= SlideTime && _t <= SlideTime + CallTime) _t = SlideTime;   // calling: call again
-        else if (_t > SlideTime + CallTime) _t = (1f - MathF.Sqrt(Math.Max(0f, 1f - Out))) * SlideTime; // going in: turn round where it is
+        else if (_t >= SlideTime && _t <= SlideTime + _callTime) _t = SlideTime;   // calling: call again
+        else if (_t > SlideTime + _callTime) _t = (1f - MathF.Sqrt(Math.Max(0f, 1f - Out))) * SlideTime; // going in: turn round where it is
         // still sliding out: carry on
     }
 
@@ -94,7 +97,7 @@ public sealed class CuckooMotion
         }
 
         if (dt > 0f) _t += dt;
-        float total = SlideTime * 2f + CallTime;
+        float total = SlideTime * 2f + _callTime;
         if (_t >= total)
         {
             _t = -1f;
@@ -104,11 +107,12 @@ public sealed class CuckooMotion
         }
 
         if (_t < SlideTime) Out = EaseOut(_t / SlideTime);
-        else if (_t < SlideTime + CallTime) Out = 1f;
-        else Out = 1f - EaseOut((_t - SlideTime - CallTime) / SlideTime);
+        else if (_t < SlideTime + _callTime) Out = 1f;
+        else Out = 1f - EaseOut((_t - SlideTime - _callTime) / SlideTime);
 
         float c = _t - SlideTime;
-        Bob = c > 0f && c < CallTime ? 25f * MathF.Max(0f, MathF.Sin(c / CallTime * Calls * MathF.PI)) : 0f;
+        float calls = MathF.Max(1f, MathF.Round(_callTime / (CallTime / Calls)));
+        Bob = c > 0f && c < _callTime ? 25f * MathF.Max(0f, MathF.Sin(c / _callTime * calls * MathF.PI)) : 0f;
     }
 
     private static float EaseOut(float x)

@@ -177,6 +177,8 @@ PRESET = {'front': (0, 8, (0, 0, 1.0), 2.4), 'back': (180, 8, (0, 0, 1.0), 2.4),
 
 def place(view):
     yaw, pitch, tgt, ortho = PRESET[view]
+    pad = float(os.environ.get('REVIEW_HEADROOM', '0'))   # taller skins (the candle's flame): widen and raise the frame
+    if view not in ('face', 'top55') and pad: tgt, ortho = (tgt[0], tgt[1], tgt[2] + pad / 2), ortho + pad
     yw, pt = math.radians(yaw), math.radians(pitch); c = Vector(tgt); dist = 8
     cam.location = c + Vector((math.sin(yw) * math.cos(pt) * dist, -math.cos(yw) * math.cos(pt) * dist, math.sin(pt) * dist))
     cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = ortho
@@ -221,6 +223,12 @@ if JOBS.startswith('GIF:'):
             q = q0 * (1 - w) + q1 * w; pose[:, 3:] = q / np.linalg.norm(q, axis=1, keepdims=True)
         pose_and_render(pose, m.minute, m.hour, f'gif_{i:03d}')
         print('GIF', i, round(t, 2), m.state, round(m.minute, 1), round(m.hour, 1))
+elif JOBS.startswith('SEQ:'):
+    # every frame of one clip at 30 fps, the moving parts fired at <fire_at> s (-1: never) like the game does
+    _, clip, at, hold, call = JOBS.split(':'); at, hold, call = float(at), float(hold), float(call)
+    for f in range(len(clips[clip])):
+        globals().update(T_NOW=f / 30.0, LG_AT=at if at >= 0 else None, LG_HOLD=hold, LG_CALL=call)
+        pose_and_render(clips[clip][f], Motion.START_MIN, Motion.START_HOUR, f'{clip}_seq_{f:03d}')
 else:
     for job in JOBS.split(';'):
         clip, frs = job.split(':')

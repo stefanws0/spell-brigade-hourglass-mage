@@ -77,6 +77,20 @@ public class CuckooMotionTests
     }
 
     [Fact]
+    public void LongerVisitForTheBirdDance()
+    {
+        var c = new CuckooMotion();
+        c.Pop(1.8f);
+        c.Update(CuckooMotion.SlideTime + 1.5f);
+        Assert.Equal(1f, c.Out, 3);                 // a default visit would already be going back in
+        c.Update(0.3f + CuckooMotion.SlideTime + 0.01f);
+        Assert.False(c.Visible);
+        c.Pop();                                    // the next visit is a default one again
+        c.Update(CuckooMotion.SlideTime + CuckooMotion.CallTime + CuckooMotion.SlideTime + 0.01f);
+        Assert.False(c.Visible);
+    }
+
+    [Fact]
     public void PopWhileGoingInTurnsRound()
     {
         var c = new CuckooMotion();

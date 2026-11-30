@@ -82,10 +82,12 @@ def lower(act):
                         kp.co[1] = q[i]; kp.handle_left[1] = q[i]; kp.handle_right[1] = q[i]
         for fc in fcs.values(): fc.update()
     for s in 'LR': print(act.name.upper(), s, 'most lowered by', round(worst[s], 1), 'deg')
-    for f in range(0, int(act['frames']), 20):
+    worst = {s_: 9.0 for s_ in 'LR'}
+    for f in range(int(act['frames'])):
         sc.frame_set(f)
-        print('CHECK', f, ' '.join(f"{s}: sh {rig.pose.bones['UpperArm.' + s].head.z:.2f} el {rig.pose.bones['UpperArm.' + s].tail.z:.2f} "
-                                      f"wr {rig.pose.bones['LowerArm.' + s].tail.z:.2f}" for s in 'LR'))
+        for s_ in 'LR':
+            u = rig.pose.bones['UpperArm.' + s_]; worst[s_] = min(worst[s_], u.head.z - u.tail.z)
+    print('ELBOW', act.name, {k: round(v * 100, 1) for k, v in worst.items()}, 'cm below the shoulder at the highest')
 
 
 # the Select one-shot (played when the skin is picked) raises the left arm the same way

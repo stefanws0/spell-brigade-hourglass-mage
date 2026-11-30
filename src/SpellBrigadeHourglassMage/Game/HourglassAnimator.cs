@@ -49,9 +49,11 @@ public class HourglassAnimator : MonoBehaviour
     private Vector3 _birdHidden, _birdOut;
     private readonly CuckooMotion _cuckoo = new();
     private bool _levelUpShown, _levelUpSearched;
+    private float _lastIdlePhase = -1f;
 
-    private static readonly Color FlameGold = new(1f, 0.78f, 0.30f, 1f), FlameOrange = new(1f, 0.45f, 0.10f, 1f);
-    private static readonly Color FlareGold = new(1f, 0.90f, 0.45f, 1f);
+    // 0.8.3: deeper gold and orange, so the flame stands out against the cream wax at in-game size
+    private static readonly Color FlameGold = new(1f, 0.62f, 0.14f, 1f), FlameOrange = new(1f, 0.34f, 0.05f, 1f);
+    private static readonly Color FlareGold = new(1f, 0.80f, 0.22f, 1f);
     private readonly MotionTracker _motion = new();
     private bool _broken, _hasMoving, _hasSpeed, _menu;
 
@@ -87,7 +89,14 @@ public class HourglassAnimator : MonoBehaviour
         if (!Init() || _select == null) return;
         _shot = _select;
         _mixer.PlayFlip();
+        // 0.8.3: the skins' own select clips have their moving parts join in: the candle's bow flares the flame, the
+        // cuckoo's bird dance brings the bird out for the whole dance
+        if (_flame != null) _flameMotion.Flare(_select.Length * 0.6f);
+        if (_bird != null) _cuckoo.Pop(Math.Max(0.4f, _select.Length - 2f * CuckooMotion.SlideTime));
     }
+
+    /// <summary>Where in the Cuckoo's MenuIdle loop the bird peeks out (its small wing-flap), in seconds.</summary>
+    public const float MenuPeekAt = 2.8f, MenuPeekCall = 0.8f;
 
     private bool Init()
     {
@@ -313,6 +322,13 @@ public class HourglassAnimator : MonoBehaviour
             bool shown = _levelUp != null && _levelUp.gameObject.activeInHierarchy;
             if (shown && !_levelUpShown) _cuckoo.Pop();
             _levelUpShown = shown;
+        }
+        else if (_idle != null && _idle.Length > MenuPeekAt + 1f)
+        {
+            // the select screen: the bird peeks out once per MenuIdle loop
+            float ph = _mixer.IdleTime % _idle.Length;
+            if (_lastIdlePhase >= 0f && _lastIdlePhase < MenuPeekAt && ph >= MenuPeekAt && !_cuckoo.Visible) _cuckoo.Pop(MenuPeekCall);
+            _lastIdlePhase = ph;
         }
 
         _cuckoo.Update(dt);

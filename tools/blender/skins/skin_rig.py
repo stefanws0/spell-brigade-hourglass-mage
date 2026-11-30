@@ -7,6 +7,7 @@
 #   cuff_t: distance from the shoulder along the arm where the wide part (cuff / glove gauntlet) starts
 #   head_bottom: z where the rigid head starts; head_pivot: [x, y, z] of the Head bone (the Flip twirl spins about it)
 #   leg_top: [z0, z1] where the leg tubes fade into the pelvis; flap: share of the lower coat on the flap bones
+#   arm_only_x (optional): |x| past the body's side from where every vertex near the arm is wholly arm
 #   coat_z: [z0, z1] the lower coat that may follow the flaps; inward: distance towards the body past which a vertex
 #   beside the sleeve is coat, not arm
 # The skeleton is Horatio's scaled by shoulder height / 1.04 (location keys with it), Neck/Head moved to the head,
@@ -48,6 +49,7 @@ L = {'L': dict(S=SL, W=WL, tip=TL), 'R': dict(S=SL * MIR, W=WL * MIR, tip=TL * M
 HB = float(CFG['head_bottom']); HP = Vector(CFG['head_pivot'])
 BODY = float(CFG.get('body_scale', SL[2] / H_SHOULDER))
 CUFF_T = float(CFG['cuff_t']); INWARD = float(CFG.get('inward', 0.10)); INWARD_HAND = float(CFG.get('inward_hand', 0.16)); TUBE = float(CFG.get('tube_radius', 0.15))
+ARM_ONLY_X = CFG.get('arm_only_x')       # |x| past which whatever is near the arm is all arm (wide sleeve hems)
 LEG0, LEG1 = CFG.get('leg_top', [0.30, 0.42]); FLAP = float(CFG.get('flap', 0.6)); CZ0, CZ1 = CFG.get('coat_z', [0.30, 0.50])
 print('CFG body scale', round(BODY, 3), 'head bottom', HB, 'pivot', tuple(HP))
 
@@ -69,6 +71,11 @@ def arm_member(P, S, Wr, tip, sg, band=True):
     # belts hanging beside the glove are still body)
     lim = INWARD + (INWARD_HAND - INWARD) * smooth(t, tw - 0.02, tw + 0.03)
     m = tube * (1 - smooth(inward - lim, 0.0, 0.03) * smooth(t, CUFF_T - 0.06, CUFF_T - 0.02))
+    if ARM_ONLY_X is not None:
+        # out past the body's side everything near the arm is sleeve: a wide hem's edge would otherwise fall in the
+        # tube's soft rim and stay partly on the body, a spike when the arm rises
+        out_ = smooth(x * sg, ARM_ONLY_X - 0.02, ARM_ONLY_X + 0.04) * (t < reach) * (t > 0) * (perp < rad + 0.15) * (z < HB - 0.02)
+        m = np.maximum(m, out_)
     return m, t, a
 
 

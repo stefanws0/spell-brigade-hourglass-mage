@@ -302,7 +302,7 @@ internal static class OwnRig
         flame.layer = layer;
         flame.transform.SetParent(parts, false);
         flame.transform.localPosition = new Vector3(l.Pivot[0], l.Pivot[1], l.Pivot[2]);
-        foreach (var (name, w, h) in new[] { (FlameOuterName, 0.42f, 1f), (FlameInnerName, 0.24f, 0.62f) })
+        foreach (var (name, w, h) in new[] { (FlameOuterName, 0.6f, 1f), (FlameInnerName, 0.34f, 0.62f) })
             for (int i = 0; i < 3; i++)
             {
                 var card = new GameObject(name);
