@@ -295,8 +295,8 @@ internal static class LastGrainSystem
             }
         }
 
-        // 0.9.0 (Shrine): time ghosts behind the slowed enemies instead of the sand
-        if (ModConfig.DialStyle.Value == DialStyleMode.Shrine)
+        // Visual.TimeGhosts (0.9.1 experiment, off by default): afterimages behind the slowed enemies instead of the sand
+        if (ModConfig.TimeGhosts.Value)
         {
             var ghosts = new List<Enemy>(byPtr.Values);
             if (ghosts.Count > TimeGhosts.MaxEnemies && ActiveCenters.Count > 0)

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.2
+
+- Stefan's direction: Last Grain keeps the 0.8.x brass dial inside (sepia, markers, hand, sand) and gets only the new
+  shrine BORDER around it (Visual.ShrineBorder, on), replacing the dial's painted frame ring and edge: one ring of 24
+  painted brass plates just outside the markers, the gold gap glow, the game's magic-circle edge at 0.5, the low gold
+  wall and the end flash. DialStyle is BrassSepia again (a config moved to Shrine comes back).
+- The plates look painted: each shows a window of the game's own MagicCircle_b stone detail from memory (the mod ships
+  no game art; ShrinePlate.png when the game's isn't there), tinted a darker, less saturated brass (about 0.62, 0.45,
+  0.20) so the gold pops, with darker inner and outer bevels, a light top edge, ±10 % brightness per plate, ±15 %
+  width jitter, a notch in every third, and a gold glowing rim.
+- The 0.9.1 brushed ticks and hand are off (Visual.ShrineStrokes, DialStyle Shrine only); the time ghosts are off
+  (Visual.TimeGhosts): the sand on slowed enemies is back as in 0.8.6.
+
 ## 0.9.1
 
 The VFX rework (Last Grain), for review. Mechanics unchanged.

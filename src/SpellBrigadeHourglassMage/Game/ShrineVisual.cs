@@ -9,23 +9,25 @@ using UnityEngine;
 using UObject = UnityEngine.Object;
 
 /// <summary>
-/// Last Grain look "Shrine" (0.9.x, the VFX rework): the game's magic-circle shrine idea rebuilt as a clock, a ground
-/// decal with nothing inside it. Bottom to top (all with depth test on, so players and enemies draw over them):
+/// The shrine BORDER of Last Grain (0.9.x VFX rework), a ground decal at the bubble's rim, drawn with the depth test
+/// on so players and enemies draw over it. 0.9.2 (Stefan): it frames the 0.8.x brass dial (the inside stays as it
+/// was; <see cref="BrassDialVisual"/> owns one and hides its own frame), or stands alone as DialStyle Shrine. Parts:
 ///  1. a gold glow band under the plates, showing through the gaps between them, pulsing;
-///  2. ONE ring of 24 brass plates (procedural trapezoids with a seeded jitter and a notch in every third), drawn with
-///     a copy of the game's lit "Shader Graphs/MagicCircle" material on the mod's own plate maps: warm light brass,
-///     its edges glowing gold through the material's own emission, pulsed via _IntensityOverWrite;
+///  2. ONE ring of 24 painted brass plates (procedural trapezoids: width jitter ±15 %, angle ±1°, a notch in every
+///     third), drawn with a copy of the game's lit "Shader Graphs/MagicCircle" material whose albedo is the game's own
+///     MagicCircle_b in memory (each plate shows a window of its stone detail; the mod ships no game art), tinted dark
+///     brass so the gold pops; over them a shading layer (darker bevels along the inner and outer edges, a light top
+///     edge, each plate ±10 % brightness) and a gold glowing rim;
 ///  3. the game's MagicGlow edge plane (MagicCircleEdge) at the rim, alpha 0.5;
 ///  4. the game shrine's MagicCone wall (its MagicCircleVfxWall mesh and gradient), low (0.35 m) and gold;
-///  5. 12 brushed brass ticks with a gold glow (12, 3, 6, 9 twice as long) and one tapered brass hand with a round
-///     hub and a gold glow, sweeping BACKWARDS once over the duration.
-/// At the end the wall drops, the ring flashes and the wounds' ripple pops (WoundSystem). Everything is in metres,
-/// scaled from the live radius. Game parts that aren't in memory are skipped and logged.
+///  5. (Visual.ShrineStrokes, off) the 0.9.1 brushed ticks and hand, only when the shrine stands alone.
+/// At the end the wall drops and the ring flashes (the wounds' ripple is WoundSystem's).
 /// </summary>
 internal sealed class ShrineVisual : IGrainVisual
 {
-    private static readonly Color PlateBrass = new(1.0f, 0.92f, 0.78f, 1f);   // multiplies the plate map's own brass
-    private static readonly Color PlateGlow = new(4.0f, 2.6f, 0.5f, 1f);
+    private static readonly Color StoneTint = new(1.1f, 0.78f, 0.38f, 1f);     // the game's grey-green stone -> about (0.62, 0.45, 0.20)
+    private static readonly Color OwnTint = new(0.65f, 0.58f, 0.43f, 1f);      // the fallback ShrinePlate.png brass -> the same
+    private static readonly Color RimGold = new(3.2f, 2.1f, 0.42f, 1f);
     private static readonly Color GapTint = new(1.0f, 0.78f, 0.3f, 1f);
     private static readonly Color GapGlow = new(3.2f, 2.1f, 0.4f, 1f);
     private static readonly Color EdgeTint = new(1.0f, 0.80f, 0.36f, 1f);
@@ -37,38 +39,44 @@ internal sealed class ShrineVisual : IGrainVisual
     private static readonly Color HaloTint = new(1.0f, 0.74f, 0.25f, 1f);
     private static readonly Color HaloGlow = new(3.0f, 2.0f, 0.4f, 1f);
 
-    // the plate ring (fractions of R)
+    // the plate ring (fractions of R): just outside the brass dial's markers (they end at 0.955 R)
     private const int Plates = 24;
-    private const float PlateIn = 0.904f, PlateOut = 0.97f;
+    private const float PlateIn = 0.958f, PlateOut = 1.024f;
     private const float Notch = 0.4f, NotchHalf = 0.08f;
+
+    // windows into the game's MagicCircle_b where its big plain stones are (UV centre), 0.13 x 0.045 of the texture
+    private static readonly Vector2[] StoneWindows = { new(0.40f, 0.63f), new(0.69f, 0.55f), new(0.42f, 0.35f), new(0.70f, 0.38f) };
+    private const float WinU = 0.13f, WinV = 0.045f;
 
     // the vanilla shrine's proportions (crawl): stones 7.14 m, edge plane 7.98 m, wall 3.034 x a 1.025 m mesh radius, 0.891 m tall
     private const float EdgeOverStones = 7.98f / 7.14f;
-    private const float WallMeshRadius = 1.025f, WallMeshHeight = 0.891f, WallRadius = 0.86f, WallHeight = 0.35f;
+    private const float WallMeshRadius = 1.025f, WallMeshHeight = 0.891f, WallRadius = 0.95f, WallHeight = 0.35f;
     private const float Intro = 0.3f, EndTime = 0.5f;
-
-    // the hand's hub centre sits 11 % up its texture (tools/make_shrine_masks.py)
     private const float HandLen = 0.62f, HandWidth = 0.2f, HubAt = 0.11f;
 
+    /// <summary>Your own bubble (shake, rumble, full volume) or someone else's; set by LastGrainSystem or the brass dial.</summary>
     public bool Local = true;
 
+    private readonly bool _border;  // framing the brass dial: no sounds or shake of its own, no strokes
     private readonly GameObject _root;
-    private readonly Transform? _plates, _gap, _edge, _wall, _hand, _ticks;
-    private readonly Material? _plateMat, _gapMat, _edgeMat, _wallMat, _tickMat, _tickHalo, _handMat, _handHalo;
+    private readonly Transform? _plates, _shade, _rim, _gap, _edge, _wall, _hand, _ticks;
+    private readonly Material? _plateMat, _shadeMat, _rimMat, _gapMat, _edgeMat, _wallMat, _tickMat, _tickHalo, _handMat, _handHalo;
     private bool _playing, _loggedWall;
     private int _ticksDone;
     private float _lastT, _radius = 1f, _endAt = -1f, _tickAt = -10f;
 
     private static readonly List<ShrineVisual> Ending = new();
-    private static Mesh? _plateMesh, _gapMesh;
+    private static Mesh? _gameUvPlates, _ownUvPlates, _shadeMesh, _rimMesh, _gapMesh;
     private static Texture2D? _band;
     private static bool _loggedParts;
 
     public bool Alive => _root != null;
 
-    public ShrineVisual()
+    /// <param name="border">true: the frame of the brass dial (silent, no strokes); false: Last Grain's whole look.</param>
+    public ShrineVisual(bool border = false)
     {
-        _root = new GameObject("HourglassMage_LastGrainShrine");
+        _border = border;
+        _root = new GameObject(border ? "HourglassMage_LastGrainBorder" : "HourglassMage_LastGrainShrine");
         UObject.DontDestroyOnLoad(_root);
 
         // 1. the gold band under the plates (MagicGlow on a soft band mask), seen through the gaps
@@ -77,25 +85,37 @@ internal sealed class ShrineVisual : IGrainVisual
         _gapMesh ??= Annulus(PlateIn - 0.02f, PlateOut + 0.015f);
         if (_gapMat != null) _gap = MeshBuild.Part(_root.transform, "Gap", _gapMesh, _gapMat, new Vector3(0f, 0.02f, 0f));
 
-        // 2. the plate ring: the game's lit MagicCircle material on the mod's plate maps (else a plain textured brass)
-        var plate = TextureFiles.Texture("ShrinePlate.png");
-        var plateEm = TextureFiles.Texture("ShrinePlate_em.png");
+        // 2. the plates: the game's lit MagicCircle material, its own in-memory albedo (MagicCircle_b) by window
         var stones = GameVfx.FindMaterial("Shader Graphs/MagicCircle", "MagicCircle_");
-        if (stones != null)
+        Texture? albedo = stones != null && stones.HasProperty("_BaseMap") ? stones.GetTexture("_BaseMap") : null;
+        string plateSource;
+        if (stones != null && albedo != null)
         {
             _plateMat = new Material(stones) { name = "HourglassMage_ShrinePlates" };
             _plateMat.hideFlags = HideFlags.HideAndDontSave;
-            SetTex(_plateMat, "_BaseMap", plate);
-            SetTex(_plateMat, "_EmmisionMap", plateEm);
-            SetColor(_plateMat, "_BaseColor", PlateBrass);
-            SetColor(_plateMat, "_Color", PlateBrass);
-            SetColor(_plateMat, "_EmissionColor", PlateGlow);
-            SetFloat(_plateMat, "_NormalStrenght", 0f); // the game's stone normals don't fit our UVs
+            SetColor(_plateMat, "_BaseColor", StoneTint);
+            SetColor(_plateMat, "_Color", StoneTint);
+            SetColor(_plateMat, "_EmissionColor", Color.black); // the glow is the rim layer's and the gap band's
+            SetFloat(_plateMat, "_IntensityOverWrite", 0f);
+            _gameUvPlates ??= PlateGrid("HourglassMage_ShrinePlates", gameUv: true, out _);
+            _plates = MeshBuild.Part(_root.transform, "Plates", _gameUvPlates, _plateMat, new Vector3(0f, 0.035f, 0f));
+            plateSource = $"the game's MagicCircle material, albedo '{albedo.name}' from memory";
         }
-        else _plateMat = Fx.TexturedMaterial("HourglassMage_ShrinePlatesFallback", plate, PlateBrass, 2000);
+        else
+        {
+            _plateMat = Fx.TexturedMaterial("HourglassMage_ShrinePlatesFallback", TextureFiles.Texture("ShrinePlate.png"), OwnTint, 2000);
+            _ownUvPlates ??= PlateGrid("HourglassMage_ShrinePlatesOwn", gameUv: false, out _);
+            _plates = MeshBuild.Part(_root.transform, "Plates", _ownUvPlates, _plateMat, new Vector3(0f, 0.035f, 0f));
+            plateSource = "FALLBACK ShrinePlate.png (no MagicCircle material or albedo in memory)";
+        }
 
-        _plateMesh ??= PlateRing();
-        _plates = MeshBuild.Part(_root.transform, "Plates", _plateMesh, _plateMat, new Vector3(0f, 0.035f, 0f));
+        // the shading (bevels, light top edge, per-plate brightness) and the gold rim: vertex colours on UI/Default
+        _shadeMesh ??= PlateGrid("HourglassMage_ShrineShade", gameUv: false, out _, Shading);
+        _shadeMat = Fx.TexturedMaterial("HourglassMage_ShrineShade", null, Color.white, 2503);
+        if (_shadeMat != null) _shade = MeshBuild.Part(_root.transform, "Shade", _shadeMesh, _shadeMat, new Vector3(0f, 0.04f, 0f));
+        _rimMesh ??= PlateGrid("HourglassMage_ShrineRim", gameUv: false, out _, Rim);
+        _rimMat = Fx.TexturedMaterial("HourglassMage_ShrineRim", null, RimGold, 2504);
+        if (_rimMat != null) _rim = MeshBuild.Part(_root.transform, "Rim", _rimMesh, _rimMat, new Vector3(0f, 0.045f, 0f));
 
         // 3. the edge plane (the game's magiccircle_edge material: MagicCircleEdge on MagicGlow)
         _edgeMat = GameVfx.Glow("ShrineEdge", GameVfx.Texture("MagicCircleEdge"), EdgeTint, EdgeGlow, 2502, edge: true);
@@ -119,39 +139,42 @@ internal sealed class ShrineVisual : IGrainVisual
             _wall = MeshBuild.Part(_root.transform, "Wall", wallMesh, _wallMat, Vector3.zero);
         }
 
-        // 5. ticks and the hand: a gold glow under a brass brush stroke
-        _tickHalo = GameVfx.Glow("ShrineTickHalo", TextureFiles.Texture("ShrineTickGlow.png"), HaloTint, HaloGlow, 2503);
-        _tickMat = GameVfx.Glow("ShrineTick", TextureFiles.Texture("ShrineTick.png"), CoreTint, CoreGlow, 2504);
-        _handHalo = GameVfx.Glow("ShrineHandHalo", TextureFiles.Texture("ShrineHandGlow.png"), HaloTint, HaloGlow, 2505);
-        _handMat = GameVfx.Glow("ShrineHand", TextureFiles.Texture("ShrineHand.png"), CoreTint, CoreGlow, 2506);
-        if (_tickMat != null)
+        // 5. the 0.9.1 strokes, only alone and only when asked for
+        if (!border && ModConfig.ShrineStrokes.Value)
         {
-            _ticks = new GameObject("Ticks").transform;
-            _ticks.SetParent(_root.transform, false);
-            for (int i = 0; i < 12; i++)
+            _tickHalo = GameVfx.Glow("ShrineTickHalo", TextureFiles.Texture("ShrineTickGlow.png"), HaloTint, HaloGlow, 2505);
+            _tickMat = GameVfx.Glow("ShrineTick", TextureFiles.Texture("ShrineTick.png"), CoreTint, CoreGlow, 2506);
+            _handHalo = GameVfx.Glow("ShrineHandHalo", TextureFiles.Texture("ShrineHandGlow.png"), HaloTint, HaloGlow, 2507);
+            _handMat = GameVfx.Glow("ShrineHand", TextureFiles.Texture("ShrineHand.png"), CoreTint, CoreGlow, 2508);
+            if (_tickMat != null)
             {
-                var pivot = new GameObject("Tick" + i).transform;
-                pivot.SetParent(_ticks, false);
-                pivot.localRotation = Quaternion.Euler(0f, i * 30f, 0f);
-                FlatQuad(pivot, "Halo", _tickHalo, 0.055f);
-                FlatQuad(pivot, "Stroke", _tickMat, 0.065f);
+                _ticks = new GameObject("Ticks").transform;
+                _ticks.SetParent(_root.transform, false);
+                for (int i = 0; i < 12; i++)
+                {
+                    var pivot = new GameObject("Tick" + i).transform;
+                    pivot.SetParent(_ticks, false);
+                    pivot.localRotation = Quaternion.Euler(0f, i * 30f, 0f);
+                    FlatQuad(pivot, "Halo", _tickHalo, 0.055f);
+                    FlatQuad(pivot, "Stroke", _tickMat, 0.065f);
+                }
             }
-        }
 
-        if (_handMat != null)
-        {
-            _hand = new GameObject("Hand").transform;
-            _hand.SetParent(_root.transform, false);
-            FlatQuad(_hand, "Halo", _handHalo, 0.075f);
-            FlatQuad(_hand, "Stroke", _handMat, 0.085f);
+            if (_handMat != null)
+            {
+                _hand = new GameObject("Hand").transform;
+                _hand.SetParent(_root.transform, false);
+                FlatQuad(_hand, "Halo", _handHalo, 0.075f);
+                FlatQuad(_hand, "Stroke", _handMat, 0.085f);
+            }
         }
 
         if (!_loggedParts)
         {
             _loggedParts = true;
-            ModLog.Info($"Last Grain shrine: plates {(stones != null ? "game MagicCircle material on the mod's plate maps" : "FALLBACK unlit brass (no MagicCircle material in memory)")}, " +
-                        $"gap glow {(_gap != null ? "yes" : "MISSING")}, edge {(_edge != null ? "yes" : "MISSING")}, wall {(_wall != null ? "game MagicCone" : "MISSING")}, " +
-                        $"ticks {(_ticks != null ? "yes" : "MISSING")}, hand {(_hand != null ? "yes" : "MISSING")}.");
+            ModLog.Info($"Last Grain shrine {(border ? "border (around the brass dial)" : "(alone)")}: plates {plateSource}, shading {(_shade != null ? "yes" : "MISSING")}, " +
+                        $"rim {(_rim != null ? "yes" : "MISSING")}, gap glow {(_gap != null ? "yes" : "MISSING")}, edge {(_edge != null ? "yes" : "MISSING")}, " +
+                        $"wall {(_wall != null ? "game MagicCone" : "MISSING")}, strokes {(_ticks != null ? "yes" : "no")}.");
         }
 
         _root.SetActive(false);
@@ -171,9 +194,12 @@ internal sealed class ShrineVisual : IGrainVisual
         {
             _playing = true;
             _ticksDone = 0;
-            GrainFeel.Activation(pos, Local);
-            GrainFeel.Shake(0.3f, 25f, 0.25f, pos, Local);
-            if (Local) GrainFeel.Snapshot(true);
+            if (!_border)
+            {
+                GrainFeel.Activation(pos, Local);
+                GrainFeel.Shake(0.3f, 25f, 0.25f, pos, Local);
+                if (Local) GrainFeel.Snapshot(true);
+            }
         }
 
         int ticks = BrassTiming.Ticks(t, duration);
@@ -181,29 +207,30 @@ internal sealed class ShrineVisual : IGrainVisual
         {
             _ticksDone++;
             _tickAt = now;
-            GrainFeel.Tick(pos, Local, BrassTiming.FinalTick(rem));
+            if (!_border) GrainFeel.Tick(pos, Local, BrassTiming.FinalTick(rem));
         }
 
         float k = ModConfig.BubbleIntensity.Value * (Local ? 1f : 0.8f);
-        float intro = BrassTiming.EaseOut(t / Intro);
+        // with the brass dial the border arrives with the dial's pop (its impact at 0.3 s)
+        float intro = _border ? BrassTiming.EaseOut((t - BrassTiming.Impact) / Intro) : BrassTiming.EaseOut(t / Intro);
+        _root.SetActive(intro > 0.001f);
         Layout(radius, intro, 1f);
 
         // gold pulses once a second (the shrine's Active clip: 0.5 -> 1 -> 0.5), brighter on each tick
         float tickPulse = Mathf.Exp(-(now - _tickAt) * 6f);
-        float pulse = 0.5f + 0.5f * (0.5f + 0.5f * Mathf.Sin(t * Mathf.PI * 2f));
-        SetFloat(_plateMat, "_IntensityOverWrite", (0.6f + 0.6f * pulse + 0.8f * tickPulse) * intro * k);
+        float pulse = 0.5f + 0.5f * Mathf.Sin(t * Mathf.PI * 2f);
         GameVfx.SetGlow(_gapMat, GapTint, GapGlow, (0.45f + 0.35f * pulse + 0.2f * tickPulse) * intro * k);
+        Fx.SetColor(_rimMat, RimGold * (0.55f + 0.45f * pulse + 0.6f * tickPulse) * intro * k);
+        Fx.SetColor(_shadeMat, new Color(1f, 1f, 1f, intro));
         GameVfx.SetGlow(_edgeMat, EdgeTint, EdgeGlow, (0.5f + 0.1f * pulse + 0.2f * tickPulse) * intro * k);
         SetFloat(_wallMat, "_alpha", intro * k);
         GameVfx.SetGlow(_tickHalo, HaloTint, HaloGlow, (0.45f + 0.25f * pulse + 0.3f * tickPulse) * intro * k);
         GameVfx.SetGlow(_tickMat, CoreTint, CoreGlow, intro * k);
         GameVfx.SetGlow(_handHalo, HaloTint, HaloGlow, (0.55f + 0.25f * pulse) * intro * k);
         GameVfx.SetGlow(_handMat, CoreTint, CoreGlow, intro * k);
-
-        // the hand sweeps backwards (anticlockwise seen from above) once from 12 over the whole duration
         if (_hand != null) _hand.localRotation = Quaternion.Euler(0f, -360f * Mathf.Clamp01(t / Mathf.Max(0.01f, duration)), 0f);
 
-        if (!_loggedWall && t > 0.5f)
+        if (!_loggedWall && t > 0.8f)
         {
             _loggedWall = true;
             var wr = _wall != null ? _wall.GetComponent<MeshRenderer>() : null;
@@ -218,8 +245,9 @@ internal sealed class ShrineVisual : IGrainVisual
     private void Layout(float radius, float grow, float wall)
     {
         float s = radius * (0.92f + 0.08f * grow);
-        if (_plates != null) _plates.localScale = new Vector3(s, 1f, s);
-        if (_gap != null) _gap.localScale = new Vector3(s, 1f, s);
+        foreach (var p in new[] { _plates, _shade, _rim, _gap })
+            if (p != null)
+                p.localScale = new Vector3(s, 1f, s);
         if (_edge != null)
         {
             // the vanilla edge plane is 7.98 m for 7.14 m of stones: the same over our plate ring's outer edge
@@ -234,7 +262,6 @@ internal sealed class ShrineVisual : IGrainVisual
         }
 
         if (_ticks != null)
-        {
             for (int i = 0; i < _ticks.childCount; i++)
             {
                 var pivot = _ticks.GetChild(i);
@@ -249,7 +276,6 @@ internal sealed class ShrineVisual : IGrainVisual
                     q.localScale = new Vector3(wid * pop, len * pop, 1f);
                 }
             }
-        }
 
         if (_hand != null)
         {
@@ -257,7 +283,7 @@ internal sealed class ShrineVisual : IGrainVisual
             for (int c = 0; c < _hand.childCount; c++)
             {
                 var q = _hand.GetChild(c);
-                q.localPosition = new Vector3(0f, q.localPosition.y, len * (0.5f - HubAt)); // the hub on the centre
+                q.localPosition = new Vector3(0f, q.localPosition.y, len * (0.5f - HubAt));
                 q.localScale = new Vector3(HandWidth * radius, Mathf.Max(0.001f, len), 1f);
             }
         }
@@ -266,9 +292,13 @@ internal sealed class ShrineVisual : IGrainVisual
     /// <summary>The bubble closed: the wall drops, the ring flashes (the wounds' ripple is WoundSystem's).</summary>
     public void Ended(Vector3 pos)
     {
-        GrainFeel.End(pos, Local);
-        GrainFeel.Shake(0.3f, 25f, 0.25f, pos, Local);
-        if (Local) GrainFeel.Snapshot(false);
+        if (!_border)
+        {
+            GrainFeel.End(pos, Local);
+            GrainFeel.Shake(0.3f, 25f, 0.25f, pos, Local);
+            if (Local) GrainFeel.Snapshot(false);
+        }
+
         _endAt = Time.time;
         if (!Ending.Contains(this)) Ending.Add(this);
     }
@@ -279,7 +309,7 @@ internal sealed class ShrineVisual : IGrainVisual
         if (_playing)
         {
             _playing = false;
-            if (Local) GrainFeel.Snapshot(false);
+            if (Local && !_border) GrainFeel.Snapshot(false);
         }
 
         if (_endAt >= 0f) return; // the end animation hides it (TickEnding)
@@ -319,11 +349,13 @@ internal sealed class ShrineVisual : IGrainVisual
                 continue;
             }
 
+            if (!v._root.activeSelf) v._root.SetActive(true);
             float k = ModConfig.BubbleIntensity.Value * (v.Local ? 1f : 0.8f);
             float drop = 1f - BrassTiming.EaseOut(u / 0.5f);        // the wall drops in the first 0.25 s
             v.Layout(v._radius, 1f, drop);
             float flash = u < 0.15f ? u / 0.15f : 1f - (u - 0.15f) / 0.85f;
-            SetFloat(v._plateMat, "_IntensityOverWrite", (1.2f + 3f * flash) * (1f - u) * k);
+            Fx.SetColor(v._rimMat, RimGold * (1f + 2.5f * flash) * (1f - u) * k);
+            Fx.SetColor(v._shadeMat, new Color(1f, 1f, 1f, 1f - u));
             GameVfx.SetGlow(v._gapMat, Color.white, GapGlow * 2f, Mathf.Clamp01(0.6f + 0.4f * flash) * (1f - u) * k);
             GameVfx.SetGlow(v._edgeMat, Color.white, EdgeGlow * 2.5f, Mathf.Clamp01(0.5f + 0.5f * flash) * (1f - u * u) * k);
             GameVfx.SetGlow(v._tickHalo, HaloTint, HaloGlow, (0.6f + 0.4f * flash) * (1f - u) * k);
@@ -331,7 +363,106 @@ internal sealed class ShrineVisual : IGrainVisual
             GameVfx.SetGlow(v._handHalo, HaloTint, HaloGlow, (1f - u) * k);
             GameVfx.SetGlow(v._handMat, CoreTint, CoreGlow, (1f - u) * k);
             SetFloat(v._wallMat, "_alpha", drop * k);
+            // the plates themselves sink away at the very end (the opaque stones can't fade)
+            float sink = u < 0.7f ? 1f : 1f - (u - 0.7f) / 0.3f;
+            if (v._plates != null) v._plates.localScale = new Vector3(v._plates.localScale.x, Mathf.Max(0.001f, sink), v._plates.localScale.z);
         }
+    }
+
+    // ---------------------------------------------------------------- the plate ring
+
+    private static readonly float[] Cols = { 0f, 0.04f, 0.5f - NotchHalf, 0.5f, 0.5f + NotchHalf, 0.96f, 1f };
+    private static readonly float[] Rows = { 0f, 0.07f, 0.16f, 0.78f, 0.85f, 0.9f, 0.94f, 1f };
+
+    /// <summary>Per-vertex colour of the shading layer at (u, v) of plate p with brightness b (-0.1..0.1).</summary>
+    private static Color32 Shading(int p, float b, float u, float v)
+    {
+        // darker bevels along the inner and outer edges, a light top edge just inside the outer bevel, the plate's tone in between
+        if (v <= 0.0001f) return new Color32(0, 0, 0, 140);
+        if (v < 0.1f) return new Color32(0, 0, 0, 70);
+        if (Math.Abs(v - 0.85f) < 0.03f) return new Color32(255, 246, 214, 110);
+        if (v > 0.99f) return new Color32(0, 0, 0, 150);
+        if (v > 0.88f) return new Color32(0, 0, 0, 90);
+        bool side = u < 0.05f || u > 0.95f;
+        if (side) return new Color32(0, 0, 0, 60);
+        return b < 0f ? new Color32(0, 0, 0, (byte)(255f * -b)) : new Color32(255, 240, 200, (byte)(255f * b));
+    }
+
+    /// <summary>Per-vertex colour of the gold rim layer: bright on the plate's outline, nothing inside.</summary>
+    private static Color32 Rim(int p, float b, float u, float v)
+    {
+        bool edge = v <= 0.0001f || v >= 0.9999f || u <= 0.0001f || u >= 0.9999f;
+        return new Color32(255, 255, 255, (byte)(edge ? 255 : 0));
+    }
+
+    /// <summary>
+    /// 24 trapezoid plates on one ring (radius 1 = R) as small grids (<see cref="Cols"/> x <see cref="Rows"/>), seeded
+    /// width (±15 %) and angle (±1°) jitter and a notch in the outer edge of every third plate. UVs: a window into the
+    /// game's MagicCircle_b per plate (<paramref name="gameUv"/>) or 0..1 across the plate; optional vertex colours.
+    /// </summary>
+    private static Mesh PlateGrid(string name, bool gameUv, out int vertices, Func<int, float, float, float, Color32>? colour = null)
+    {
+        var rnd = new System.Random(1907);
+        int nc = Cols.Length, nr = Rows.Length, per = nc * nr;
+        var v = new Il2CppStructArray<Vector3>(Plates * per);
+        var nor = new Il2CppStructArray<Vector3>(Plates * per);
+        var tan = new Il2CppStructArray<Vector4>(Plates * per);
+        var uv = new Il2CppStructArray<Vector2>(Plates * per);
+        var col = colour != null ? new Il2CppStructArray<Color32>(Plates * per) : null;
+        var tris = new Il2CppStructArray<int>(Plates * (nc - 1) * (nr - 1) * 6);
+        float slot = 360f / Plates;
+        int vi = 0, ti = 0;
+        for (int p = 0; p < Plates; p++)
+        {
+            float share = 0.78f * (1f + (float)(rnd.NextDouble() * 0.3 - 0.15));
+            float centre = p * slot + slot / 2f + (float)(rnd.NextDouble() * 2.0 - 1.0);
+            float bright = (float)(rnd.NextDouble() * 0.2 - 0.1);
+            var win = StoneWindows[p % StoneWindows.Length] + new Vector2((float)(rnd.NextDouble() * 0.04 - 0.02), (float)(rnd.NextDouble() * 0.03 - 0.015));
+            float a0 = centre - slot * share / 2f, a1 = centre + slot * share / 2f;
+            bool notched = p % 3 == 0;
+            int b = vi;
+            for (int c = 0; c < nc; c++)
+            {
+                float a = (a0 + (a1 - a0) * Cols[c]) * Mathf.Deg2Rad;
+                float sx = Mathf.Sin(a), cz = Mathf.Cos(a);
+                float rOut = notched && c == 3 ? PlateOut - (PlateOut - PlateIn) * Notch : PlateOut;
+                var tangent = new Vector4(cz, 0f, -sx, 1f);
+                for (int r = 0; r < nr; r++)
+                {
+                    float rr = PlateIn + (rOut - PlateIn) * Rows[r];
+                    float vv = (rr - PlateIn) / (PlateOut - PlateIn);
+                    v[vi] = new Vector3(sx * rr, 0f, cz * rr);
+                    uv[vi] = gameUv ? new Vector2(win.x + (Cols[c] - 0.5f) * WinU, win.y + (vv - 0.5f) * WinV) : new Vector2(Cols[c], vv);
+                    nor[vi] = Vector3.up;
+                    tan[vi] = tangent;
+                    if (col != null) col[vi] = colour!(p, bright, Cols[c], Rows[r]);
+                    vi++;
+                }
+            }
+
+            for (int c = 0; c < nc - 1; c++)
+                for (int r = 0; r < nr - 1; r++)
+                {
+                    int i0 = b + c * nr + r, i1 = i0 + 1, j0 = i0 + nr, j1 = j0 + 1; // angle grows clockwise seen from above
+                    tris[ti++] = i0;
+                    tris[ti++] = i1;
+                    tris[ti++] = j0;
+                    tris[ti++] = j0;
+                    tris[ti++] = i1;
+                    tris[ti++] = j1;
+                }
+        }
+
+        var m = MeshBuild.New(name);
+        m.vertices = v;
+        m.normals = nor;
+        m.tangents = tan;
+        m.uv = uv;
+        if (col != null) m.colors32 = col;
+        m.triangles = tris;
+        m.RecalculateBounds();
+        vertices = vi;
+        return m;
     }
 
     private static void FlatQuad(Transform parent, string name, Material? m, float y)
@@ -339,7 +470,7 @@ internal sealed class ShrineVisual : IGrainVisual
         if (m == null) return;
         var q = Fx.Primitive(PrimitiveType.Quad, name, parent, m);
         q.transform.localPosition = new Vector3(0f, y, 0f);
-        q.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // flat, facing up, the texture's top outwards (+Z)
+        q.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
     }
 
     private static void SetFloat(Material? m, string p, float v)
@@ -350,74 +481,6 @@ internal sealed class ShrineVisual : IGrainVisual
     private static void SetColor(Material? m, string p, Color c)
     {
         if (m != null && m.HasProperty(p)) m.SetColor(p, c);
-    }
-
-    private static void SetTex(Material? m, string p, Texture? t)
-    {
-        if (m != null && t != null && m.HasProperty(p)) m.SetTexture(p, t);
-    }
-
-    /// <summary>
-    /// 24 trapezoid plates on one ring (radius 1 = R), seeded jitter in width and angle, a notch in the outer edge of
-    /// every third plate. Each plate: 5 columns (u 0, 0.42, 0.5, 0.58, 1) of inner/outer vertices; UV u across the
-    /// plate, v from its inner (0) to its outer (1) edge; normals up.
-    /// </summary>
-    private static Mesh PlateRing()
-    {
-        var rnd = new System.Random(1907);
-        float[] cols = { 0f, 0.5f - NotchHalf, 0.5f, 0.5f + NotchHalf, 1f };
-        int nc = cols.Length;
-        var v = new Il2CppStructArray<Vector3>(Plates * nc * 2);
-        var nor = new Il2CppStructArray<Vector3>(Plates * nc * 2);
-        var tan = new Il2CppStructArray<Vector4>(Plates * nc * 2);
-        var uv = new Il2CppStructArray<Vector2>(Plates * nc * 2);
-        var tris = new Il2CppStructArray<int>(Plates * (nc - 1) * 6);
-        float slot = 360f / Plates;
-        int vi = 0, ti = 0;
-        for (int p = 0; p < Plates; p++)
-        {
-            float share = 0.8f + (float)(rnd.NextDouble() * 0.16 - 0.08);
-            float centre = p * slot + slot / 2f + (float)(rnd.NextDouble() * 2.0 - 1.0);
-            float a0 = centre - slot * share / 2f, a1 = centre + slot * share / 2f;
-            bool notched = p % 3 == 0;
-            int b = vi;
-            for (int c = 0; c < nc; c++)
-            {
-                float a = (a0 + (a1 - a0) * cols[c]) * Mathf.Deg2Rad;
-                float sx = Mathf.Sin(a), cz = Mathf.Cos(a);
-                float rOut = notched && c == 2 ? PlateOut - (PlateOut - PlateIn) * Notch : PlateOut;
-                float vOut = (rOut - PlateIn) / (PlateOut - PlateIn);
-                var tangent = new Vector4(cz, 0f, -sx, 1f);
-                v[vi] = new Vector3(sx * PlateIn, 0f, cz * PlateIn);
-                uv[vi] = new Vector2(cols[c], 0f);
-                nor[vi] = Vector3.up;
-                tan[vi++] = tangent;
-                v[vi] = new Vector3(sx * rOut, 0f, cz * rOut);
-                uv[vi] = new Vector2(cols[c], vOut);
-                nor[vi] = Vector3.up;
-                tan[vi++] = tangent;
-            }
-
-            for (int c = 0; c < nc - 1; c++)
-            {
-                int i0 = b + c * 2; // inner c, outer c, inner c+1, outer c+1 (angle grows clockwise seen from above)
-                tris[ti++] = i0;
-                tris[ti++] = i0 + 1;
-                tris[ti++] = i0 + 2;
-                tris[ti++] = i0 + 2;
-                tris[ti++] = i0 + 1;
-                tris[ti++] = i0 + 3;
-            }
-        }
-
-        var m = MeshBuild.New("HourglassMage_ShrinePlates");
-        m.vertices = v;
-        m.normals = nor;
-        m.tangents = tan;
-        m.uv = uv;
-        m.triangles = tris;
-        m.RecalculateBounds();
-        return m;
     }
 
     /// <summary>A flat ring (radius 1 = R) from <paramref name="r0"/> to <paramref name="r1"/>, UV v across it, facing up.</summary>

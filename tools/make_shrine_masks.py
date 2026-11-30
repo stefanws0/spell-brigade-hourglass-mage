@@ -2,8 +2,8 @@
 
 - ShrineTick.png / ShrineTickGlow.png: one brushed tick stroke (white in alpha) and its soft glow;
 - ShrineHand.png / ShrineHandGlow.png: the hand, a tapered brushed stroke with a round hub, and its soft glow;
-- ShrinePlate.png / ShrinePlate_em.png: one brass plate (u across the plate, v from its inner to its outer edge),
-  warm light brass with a painted bevel, and its emission: the plate's edges glowing.
+- ShrinePlate.png: one brass plate (u across the plate, v from its inner to its outer edge), warm brass with a
+  painted bevel: the plates' fallback when the game's own stone albedo isn't in memory.
 
 The strokes are drawn with the game's MagicGlow shader (it reads the mask's alpha); the plate with a copy of the game's
 lit MagicCircle shader (base + emission maps).
@@ -111,9 +111,3 @@ img[..., :3] = (np.clip(base, 0, 1) * 255).astype(np.uint8)[::-1]
 img[..., 3] = 255
 Image.fromarray(img, 'RGBA').save('assets/ShrinePlate.png')
 print('assets/ShrinePlate.png', W, H)
-em = np.clip(1 - edge / 0.35, 0, 1) ** 1.5
-emi = np.zeros((H, W, 4), np.uint8)
-emi[..., :3] = (em[..., None] * 255).astype(np.uint8)[::-1]
-emi[..., 3] = 255
-Image.fromarray(emi, 'RGBA').save('assets/ShrinePlate_em.png')
-print('assets/ShrinePlate_em.png', W, H)

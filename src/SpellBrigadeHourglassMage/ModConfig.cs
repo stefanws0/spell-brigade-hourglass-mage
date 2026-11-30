@@ -65,6 +65,7 @@ internal static class ModConfig
 
     /// <summary>True when this start moved the old default DialStyle (Game) to BrassSepia.</summary>
     public static bool DialStyleMigrated;
+    public static ConfigEntry<bool> ShrineBorder = null!, ShrineStrokes = null!, TimeGhosts = null!;
     public static ConfigEntry<float> SepiaStrength = null!;
     public static ConfigEntry<bool> FeelShake = null!, FeelSounds = null!, FeelHaptics = null!, FeelSnapshot = null!;
     public static ConfigEntry<string> SoundActivation = null!, SoundTick = null!, SoundFinalTick = null!, SoundEnd = null!, SoundSnapshot = null!;
@@ -113,17 +114,23 @@ internal static class ModConfig
             "if the model looks wrong in game (too dark, glowing, flat), try White or Black.");
         SlowedEnemyEffect = cfg.Bind("Visual", "SlowedEnemyEffect", true,
             "Sand around every enemy the bubble is slowing (visual only, shown on every player's screen).");
-        DialStyle = cfg.Bind("Visual", "DialStyle", DialStyleMode.Shrine,
-            "Shrine (0.9.0): the game's magic-circle shrine as a clock (its outer plate ring, edge and wall, brushed ticks, one hand sweeping backwards), " +
-            "and time ghosts behind slowed enemies. BrassSepia (0.8.0): a painted brass clock frame with chunky markers and one long hand over an old-photo sepia interior. " +
+        DialStyle = cfg.Bind("Visual", "DialStyle", DialStyleMode.BrassSepia,
+            "BrassSepia (0.8.0): a painted brass clock with chunky markers and one long hand over an old-photo sepia interior (framed by the shrine border, " +
+            "Visual.ShrineBorder). Shrine (0.9.x): the shrine border alone. " +
             "Classic: the glowing game-shader dial of 0.5-0.7.11 (Game is the same). Painted: the 0.4.x painted dial.");
         // 0.8.0: Stefan picked look D. A config still on the old default (Game) moves to it; Classic or Painted stay.
-        // 0.9.0: the VFX rework replaces look D; a config on Game or BrassSepia (the old defaults) moves to Shrine
-        if (DialStyle.Value == DialStyleMode.Game || DialStyle.Value == DialStyleMode.BrassSepia)
+        // 0.9.2 (Stefan): the brass dial inside, the shrine border around it; a config moved to Shrine by 0.9.0/0.9.1 (or on Game) comes back
+        if (DialStyle.Value == DialStyleMode.Game || DialStyle.Value == DialStyleMode.Shrine)
         {
-            DialStyle.Value = DialStyleMode.Shrine;
+            DialStyle.Value = DialStyleMode.BrassSepia;
             DialStyleMigrated = true;
         }
+
+        ShrineBorder = cfg.Bind("Visual", "ShrineBorder", true,
+            "0.9.2: the shrine border around Last Grain's dial: one ring of painted brass plates with gold glowing gaps, the game's magic-circle edge and a low gold wall.");
+        ShrineStrokes = cfg.Bind("Visual", "ShrineStrokes", false, "DialStyle Shrine only: the 0.9.1 brushed ticks and hand.");
+        TimeGhosts = cfg.Bind("Visual", "TimeGhosts", false,
+            "Gold afterimages behind slowed enemies instead of the sand (0.9.1 experiment, off: a replacement for the sand is being designed).");
         SepiaStrength = cfg.Bind("Visual", "SepiaStrength", 0.7f,
             new ConfigDescription("BrassSepia: how strongly the ground inside the dial turns old-photo sepia (0 = not at all).", new AcceptableValueRange<float>(0f, 1f)));
         FeelShake = cfg.Bind("Feel", "ScreenShake", true, "A small screen shake when your Last Grain opens and closes (never for other players' bubbles).");

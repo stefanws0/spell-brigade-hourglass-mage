@@ -32,7 +32,20 @@ internal sealed class BrassDialVisual : IGrainVisual
     private const float Thick = 0.003f; // frame thickness at radius 1 (about 2 cm at 7.8 m): a near-flat ring
 
     /// <summary>Set by LastGrainSystem: your own bubble (shake, rumble, full volume) or someone else's.</summary>
-    public bool Local = true;
+    public bool Local
+    {
+        get => _local;
+        set
+        {
+            _local = value;
+            if (_border != null) _border.Local = value;
+        }
+    }
+
+    private bool _local = true;
+
+    /// <summary>0.9.2: the shrine border around the dial (Visual.ShrineBorder); the dial's own frame and edge are hidden for it.</summary>
+    private readonly ShrineVisual? _border;
 
     private readonly GameObject _root;       // at the centre, unscaled
     private readonly Transform _dial;        // flat, scaled by the radius: everything built at radius 1
@@ -195,6 +208,26 @@ internal sealed class BrassDialVisual : IGrainVisual
             _orbitRate = 30f;
         }
 
+        if (ModConfig.ShrineBorder.Value)
+        {
+            try
+            {
+                _border = new ShrineVisual(border: true);
+                // the border replaces the painted frame ring and its brushy edge; the inside (sepia, inner ring,
+                // markers, hand, sand) stays exactly as it was
+                foreach (var n in new[] { "FrameOutline", "FrameBase", "Frame", "FrameWarm", "FrameLight", "FrameShade", "Edge" })
+                {
+                    var part = _dial.Find(n);
+                    if (part != null) part.gameObject.SetActive(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                ModLog.Error($"Shrine border failed ({ex.Message}); the brass frame stays.");
+                _border = null;
+            }
+        }
+
         StopFx();
         _root.SetActive(false);
         ModLog.InfoOnce("brass-dial", $"Last Grain dial: BrassSepia (painted frame {(paint != null && paint.shader != null ? paint.shader.name : "none")}, " +
@@ -206,6 +239,7 @@ internal sealed class BrassDialVisual : IGrainVisual
     public void Show(Vector3 pos, float radius, float elapsed, float remaining, float now)
     {
         if (!_root.activeSelf) _root.SetActive(true);
+        _border?.Show(pos, radius, elapsed, remaining, now);
         _lastPos = pos;
         float t = elapsed, rem = remaining, duration = t + rem;
         float intensity = ModConfig.BubbleIntensity.Value * (Local ? 1f : 0.8f);
@@ -330,10 +364,12 @@ internal sealed class BrassDialVisual : IGrainVisual
         GrainFeel.Shake(0.3f, 25f, 0.25f, pos, Local);
         if (Local) GrainFeel.Snapshot(false);
         EndFlashes.Add((pos + Vector3.up * 2.0f, Time.time, Local ? 1f : 0.8f));
+        _border?.Ended(pos);
     }
 
     public void Hide()
     {
+        _border?.Hide();
         if (_root == null) return;
         if (_playing)
         {
@@ -347,6 +383,7 @@ internal sealed class BrassDialVisual : IGrainVisual
 
     public void Destroy()
     {
+        _border?.Destroy();
         if (_root != null) UObject.Destroy(_root);
     }
 
