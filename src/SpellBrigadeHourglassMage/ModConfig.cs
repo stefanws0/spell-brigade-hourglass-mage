@@ -88,6 +88,7 @@ internal static class ModConfig
     public static ConfigEntry<bool> VisualSelfTest = null!, SelfTestAutoRun = null!;
     public static ConfigEntry<int> SelfTestWatchdogMinutes = null!, SelfTestCharacter = null!, SelfTestStartLevel = null!, SelfTestSkin = null!;
     public static ConfigEntry<bool> SelfTestSingleTarget = null!;
+    public static ConfigEntry<string> SelfTestGrants = null!;
     public static ConfigEntry<bool> SkinCaptures = null!;
     public static ConfigEntry<string> SkinCaptureTour = null!;
     public static ConfigEntry<RigMode> Rig = null!;
@@ -235,6 +236,8 @@ internal static class ModConfig
         SelfTestSkin = cfg.Bind("Debug", "SelfTestSkin", -1,
             "Developer check (balance), with SelfTestCharacter: the vanilla wizard's skin for the run (a SkinId; a Prestige skin starts with the prestige spell). " +
             "-1 = the save's. The save's skin is put back.");
+        SelfTestGrants = cfg.Bind("Debug", "SelfTestGrants", "",
+            "Developer check (balance), Soak scope: Borrowed Time's red upgrades granted for the soak, comma-separated (204 Overkill, 205 Chain, 206 Haste, 207 +1 cog). Empty = none.");
         SelfTestSingleTarget = cfg.Bind("Debug", "SelfTestSingleTarget", false,
             "Developer check (balance), Soak scope: during the 75 s soak only one enemy is kept (the nearest; the others are despawned as they come), " +
             "so the damage log measures single-target damage. Off: the Test Kit's horde, a pack fight.");

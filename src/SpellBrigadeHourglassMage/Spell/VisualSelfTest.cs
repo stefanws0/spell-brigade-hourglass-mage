@@ -448,6 +448,8 @@ internal static partial class VisualSelfTest
                     break;
                 }
 
+                foreach (var g in ModConfig.SelfTestGrants.Value.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                    if (int.TryParse(g.Trim(), out var gv)) WoundUpgrades.Grant(gv);
                 ModLog.Info($"Visual self-test: scope Soak: 75 s from run time {Time.timeSinceLevelLoad:0} s at party level {WoundSystem.PartyLevel()} " +
                             $"as character {(ModConfig.SelfTestCharacter.Value >= 0 ? ModConfig.SelfTestCharacter.Value.ToString() : "Horatio")} (PopMinTicks {SpellConfig.PopMinTicks.Value}, " +
                             $"Cooldown {SpellConfig.Cooldown.Value}, BoltDamageFactor {SpellConfig.BoltDamageFactor.Value}, DotFraction {SpellConfig.DotFraction.Value}).");
@@ -455,7 +457,7 @@ internal static partial class VisualSelfTest
                 _waitUntil = real + 75f;
                 break;
             case 301:
-                ModLog.Info($"Visual self-test: Soak done: {WoundSystem.DebugPopStats()}.");
+                ModLog.Info($"Visual self-test: Soak done: {WoundSystem.DebugPopStats()} (grants '{ModConfig.SelfTestGrants.Value}').");
                 _step = 999;
                 break;
 
