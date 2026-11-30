@@ -93,7 +93,9 @@ internal static partial class VisualSelfTest
         if (_recording && Time.frameCount - DebugCapture.LastShotFrame > 1) Frames.Add(Time.unscaledDeltaTime * 1000f);
         if (!_started)
         {
-            bool inRun = WoundSystem.IsHost && Horatios.LocalHoratio != null && Enemy.AllEnemies != null && Enemy.AllEnemies.Count > 0;
+            // 0.9.21: a balance run as a vanilla wizard (Debug.SelfTestCharacter) starts with any wizard in the run
+            bool vanillaRun = ModConfig.SelfTestCharacter.Value >= 0 && ModConfig.SelfTestScope.Value == SelfTestScopeMode.Soak;
+            bool inRun = (vanillaRun ? IsServer() : WoundSystem.IsHost && Horatios.LocalHoratio != null) && Enemy.AllEnemies != null && Enemy.AllEnemies.Count > 0;
             if (!inRun)
             {
                 _inRunSince = -1f;
@@ -358,7 +360,16 @@ internal static partial class VisualSelfTest
 
             // ---- 0.9.17: Soak: the run plays on its own for 75 s (early-game damage for the Test Kit's log)
             case 300:
-                ModLog.Info($"Visual self-test: scope Soak: 75 s of the run as it plays (PopMinTicks {SpellConfig.PopMinTicks.Value}, " +
+                // 0.9.21 balance: first up to the start level (XP, as the Test Kit's +1 level hotkey; StoreWatch picks)
+                if (ModConfig.SelfTestStartLevel.Value > 0 && WoundSystem.PartyLevel() < ModConfig.SelfTestStartLevel.Value)
+                {
+                    AddLevel();
+                    _waitUntil = real + 0.6f;
+                    break;
+                }
+
+                ModLog.Info($"Visual self-test: scope Soak: 75 s from run time {Time.timeSinceLevelLoad:0} s at party level {WoundSystem.PartyLevel()} " +
+                            $"as character {(ModConfig.SelfTestCharacter.Value >= 0 ? ModConfig.SelfTestCharacter.Value.ToString() : "Horatio")} (PopMinTicks {SpellConfig.PopMinTicks.Value}, " +
                             $"Cooldown {SpellConfig.Cooldown.Value}, BoltDamageFactor {SpellConfig.BoltDamageFactor.Value}, DotFraction {SpellConfig.DotFraction.Value}).");
                 _step = 301;
                 _waitUntil = real + 75f;
@@ -775,6 +786,40 @@ internal static partial class VisualSelfTest
     /// (StoreCard.ConfirmChoice), else StoreManager.ChooseShopItem with the first non-red item, and looks again every
     /// 3 s (stores can queue up).
     /// </summary>
+    /// <summary>0.9.21: true once the self-test has started in a run.</summary>
+    public static bool Started => _started;
+
+    private static bool IsServer()
+    {
+        try
+        {
+            var nm = Unity.Netcode.NetworkManager.Singleton;
+            return nm != null && nm.IsServer;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>0.9.21 balance: one party level's worth of XP (what the Test Kit's Ctrl+Shift+L does).</summary>
+    private static void AddLevel()
+    {
+        try
+        {
+            var party = NetworkSingleton<PartyLevelManager>.Instance;
+            if (party == null) return;
+            var st = party.GetState();
+            float need = st.RequiredExperience - st.CurrentExperience;
+            if (need <= 0f) need = st.RequiredExperience;
+            party.TryAddExperience(need + 0.5f);
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("st-level", $"Visual self-test: couldn't add a level ({ex.Message}).");
+        }
+    }
+
     public static void StoreWatch(float real)
     {
         if (_done || !ModConfig.VisualSelfTest.Value) return;

@@ -20,7 +20,7 @@ internal static class SelfTestAutoRun
     {
         if (!ModConfig.VisualSelfTest.Value || !ModConfig.SelfTestAutoRun.Value || real < _nextLook) return;
         _nextLook = real + (_outfitStep >= 0 && _outfitStep < 99 ? 0.25f : 1f); // the object search is slow: once a second
-        if (SpellBrigadeHourglassMage.Spell.Horatios.LocalHoratio != null)
+        if (SpellBrigadeHourglassMage.Spell.Horatios.LocalHoratio != null || SpellBrigadeHourglassMage.Spell.VisualSelfTest.Started)
         {
             if (!_inRunLogged)
             {
@@ -92,6 +92,7 @@ internal static class SelfTestAutoRun
         {
             if (_lobbySeen < 0f) _lobbySeen = real;
             // 0.9.20: first the outfit menu with Horatio, each skin clicked and shot WITH the UI (steps a second apart)
+            if (ModConfig.SelfTestCharacter.Value >= 0) _outfitStep = 99; // a vanilla wizard's balance run: no outfit shots
             if (real - _lobbySeen > 5f && _outfitStep < 99)
             {
                 if (_outfitStep < 0) SelectHoratio();
@@ -211,6 +212,17 @@ internal static class SelfTestAutoRun
         try { skin = lp.selectedSkinPerCharacter[CharacterSetup.Id]; } catch { skin = CharacterSetup.SkinIdValue; }
         _origChar ??= cur;
         _origSkin ??= skin;
+        int vanilla = ModConfig.SelfTestCharacter.Value;
+        if (vanilla >= 0)
+        {
+            // a balance run as a vanilla wizard, in its own selected skin
+            var vc = (CharacterId)vanilla;
+            if (cur != vc) lp.SetSelectedCharacter(vc);
+            MainMenuManager.Instance?.SyncCharacter(vc, lp.GetSelectedSkin(vc));
+            ModLog.Info($"Self-test auto-run: lobby: the save had character {(int)cur}; character {vanilla} for this balance run, put back at the end.");
+            return;
+        }
+
         // 0.9.18: always Horatio in his first skin (Sandglass) for the test, synced to the lobby: two rounds ran as
         // Reginald, once with Horatio already selected in skin 1003 (the outfit-menu bug)
         if (cur != CharacterSetup.Id) lp.SetSelectedCharacter(CharacterSetup.Id);

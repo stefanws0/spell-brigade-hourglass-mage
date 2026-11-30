@@ -86,7 +86,7 @@ internal static class ModConfig
     public static ConfigEntry<bool> DebugHotkey = null!;
     public static ConfigEntry<bool> CaptureOnHotkey = null!;
     public static ConfigEntry<bool> VisualSelfTest = null!, SelfTestAutoRun = null!;
-    public static ConfigEntry<int> SelfTestWatchdogMinutes = null!;
+    public static ConfigEntry<int> SelfTestWatchdogMinutes = null!, SelfTestCharacter = null!, SelfTestStartLevel = null!;
     public static ConfigEntry<bool> SkinCaptures = null!;
     public static ConfigEntry<string> SkinCaptureTour = null!;
     public static ConfigEntry<RigMode> Rig = null!;
@@ -223,6 +223,10 @@ internal static class ModConfig
         SelfTestWatchdogMinutes = cfg.Bind("Debug", "SelfTestWatchdogMinutes", 4,
             new ConfigDescription("With VisualSelfTest on: if the self-test hasn't finished this many minutes after the game started, it logs it and quits the game (0 = never).",
                 new AcceptableValueRange<int>(0, 120)));
+        SelfTestCharacter = cfg.Bind("Debug", "SelfTestCharacter", -1,
+            "Developer check (balance), with SelfTestAutoRun: the wizard the run is played as (a vanilla CharacterId: 0 Reginald, 6 Hatty, 9 Smithy, ...); -1 = Horatio. The save's selection is put back.");
+        SelfTestStartLevel = cfg.Bind("Debug", "SelfTestStartLevel", 0,
+            "Developer check (balance), Soak scope: raises the party to this level first (XP, as the Test Kit's +1 level does; level-ups auto-picked), then soaks 75 s. 0 = from the start.");
         SelfTestScope = cfg.Bind("Debug", "SelfTestScope", SelfTestScopeMode.Full,
             "What the visual self-test covers: Full (Last Grain, every Borrowed Time element and combo, the red upgrades), LastGrainOnly (about 30 s: Last Grain's shots, then it quits) " +
             "TickProcs (one wound per element and combo for 3.5 s each, logging the tick procs; no captures) " +
