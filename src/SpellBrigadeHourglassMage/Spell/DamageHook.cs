@@ -100,9 +100,10 @@ internal static class DamageHook
         }
     }
 
-    private static void PropPostfix(HealthContainer __instance, float amount, DamageInfo damageSource, float __state)
+    // the base method names its parameter damageInfo (the enemy override: damageSource); Harmony binds by name
+    private static void PropPostfix(HealthContainer __instance, float amount, DamageInfo damageInfo, float __state)
     {
-        if (__state >= 0f) PostfixCore(__instance, amount, damageSource, __state);
+        if (__state >= 0f) PostfixCore(__instance, amount, damageInfo, __state);
     }
 
     private static void Prefix(EnemyHealthContainer __instance, out float __state) => PrefixCore(__instance, out __state);
