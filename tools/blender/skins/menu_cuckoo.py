@@ -32,38 +32,47 @@ def menu_idle(f):
 
 
 # --- the bird dance: four phases of 0.55 s, blended ---
+def snappy(x):
+    """-1..1 wave -> 0..1 with quick moves and short holds (reads at game size better than a sine)."""
+    return 0.5 + 0.5 * math.tanh(3.0 * x) / math.tanh(3.0)
+
+
 def beaks(t):
-    snap = 0.5 + 0.5 * math.cos(2 * math.pi * t / 0.1375)          # 4 snaps in 0.55 s
-    h = lambda sg: Vector((sg * 0.17, -0.25, 0.90))
-    return dict(hand_L=h(1), hand_R=h(-1), pole_L=Vector((0.8, 0.3, -1)), pole_R=Vector((-0.8, 0.3, -1)),
-                bend_L=(-30 + 45 * snap, 0, 0), bend_R=(-30 + 45 * snap, 0, 0), chest=(3, 0, 0))
+    snap = snappy(math.cos(2 * math.pi * t / 0.1375))                  # 4 snaps in 0.55 s, beaks open/shut
+    h = lambda sg: Vector((sg * 0.19, -0.27, 0.90))                     # chest height, well in front
+    return dict(hand_L=h(1), hand_R=h(-1), pole_L=Vector((0.9, 0.3, -1)), pole_R=Vector((-0.9, 0.3, -1)),
+                bend_L=(-45 + 75 * snap, 0, 0), bend_R=(-45 + 75 * snap, 0, 0), chest=(4, 0, 0), head=(3 * snap, 0, 0))
 
 
-def wings(t):
-    up = abs(math.sin(math.pi * t / 0.1375))                         # 4 flaps
-    h = lambda sg: Vector((sg * 0.33, -0.17, 0.88))
-    return dict(hand_L=h(1), hand_R=h(-1),
-                pole_L=Vector((1.0, 0.2, -0.9 + 0.75 * up)), pole_R=Vector((-1.0, 0.2, -0.9 + 0.75 * up)),
-                bend_L=(0, 0, 30), bend_R=(0, 0, -30), chest=(-2 * up, 0, 0), head=(4 * up, 0, 0))
+def wings(t, drop=0.0):
+    up = snappy(-math.cos(2 * math.pi * t / 0.1375))                   # 4 flaps: elbows out to the sides and back in
+    h = lambda sg: Vector((sg * (0.30 + 0.15 * up), -0.09 + 0.06 * up, 0.83 + 0.03 * up - drop))   # fists at the armpits, flung out on each flap
+    pole = lambda sg: Vector((sg * (0.2 + 0.8 * up), 0.35 * (1 - up) + 0.1 * up, -1.0 + 0.85 * up))
+    return dict(hand_L=h(1), hand_R=h(-1), pole_L=pole(1), pole_R=pole(-1),
+                bend_L=(30, 0, 20 + 30 * up), bend_R=(30, 0, -20 - 30 * up), chest=(-3 * up, 0, 0), head=(6 * up, 0, 0),
+                pelvis_off=Vector((0, 0, 0.02 * up)))
 
 
 def knees(t):
-    d = abs(math.sin(math.pi * t / 0.1375))                          # down 4x
-    w = math.sin(2 * math.pi * t / 0.275)
-    s = wings(0)
-    s.update(pelvis_off=Vector((0.02 * w, 0, -0.055 * d)), pelvis=(0, 0, 9 * w), spine=(4 * d, 0, -6 * w),
-             chest=(0, 0, -3 * w), head=(0, 0, 3 * w))
+    d = snappy(-math.cos(2 * math.pi * t / 0.1375))                    # down 4x, deep
+    w = math.sin(2 * math.pi * t / 0.275)                               # hips wiggle
+    s = wings(0, drop=0.08 * d)                                         # the hands ride down with the body
+    s.update(pelvis_off=Vector((0.035 * w, 0, -0.09 * d)), pelvis=(0, 4 * w, 14 * w), spine=(2 * d, -3 * w, -9 * w),
+             chest=(0, -2 * w, -4 * w), head=(0, 3 * w, 4 * w))
     return s
 
 
 def clap(t):
-    together = bump(t, 0.0, 0.30, 0.4)
-    hop = bump(t, 0.12, 0.40, 0.5)
-    h = lambda sg: Vector((sg * (0.09 + 0.10 * (1 - together)), -0.24, 0.92))
-    up = Vector((0, 0, 0.06 * hop))
-    return dict(hand_L=h(1), hand_R=h(-1), pole_L=Vector((0.8, 0.3, -1)), pole_R=Vector((-0.8, 0.3, -1)),
-                bend_L=(-20, 0, 20), bend_R=(-20, 0, -20), pelvis_off=up,
-                foot_L=FOOT['L'] + up * 0.8, foot_R=FOOT['R'] + up * 0.8, chest=(-4 * hop, 0, 0), head=(-6 * hop, 0, 0))
+    together = bump(t, 0.0, 0.32, 0.35)
+    crouch = bump(t, 0.0, 0.16, 0.5)                                    # dip, then the hop
+    hop = bump(t, 0.12, 0.42, 0.5)
+    h = lambda sg: Vector((sg * (0.08 + 0.13 * (1 - together)), -0.27, 0.92))
+    up = Vector((0, 0, 0.10 * hop - 0.04 * crouch))
+    feet = Vector((0, 0, 0.10 * hop * 0.85))
+    return dict(hand_L=h(1), hand_R=h(-1), pole_L=Vector((0.9, 0.3, -1)), pole_R=Vector((-0.9, 0.3, -1)),
+                bend_L=(-20, 0, 25), bend_R=(-20, 0, -25), pelvis_off=up,
+                foot_L=FOOT['L'] + feet, foot_R=FOOT['R'] + feet, toe_L=(-15 * hop, 0, 0), toe_R=(-15 * hop, 0, 0),
+                chest=(-6 * hop, 0, 0), head=(-8 * hop, 0, 0))
 
 
 REST_SPEC = dict(hand_L=None, hand_R=None)

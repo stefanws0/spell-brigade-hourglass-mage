@@ -126,13 +126,13 @@ def report(name, frames):
     """Elbow height below the shoulder (cm, min over the clip) per side, from the keyed clip."""
     act = bpy.data.actions[name]; rig.animation_data.action = act
     if act.slots: rig.animation_data.action_slot = act.slots[0]
-    worst = {'L': 9.0, 'R': 9.0}
+    worst = {'L': (9.0, -1), 'R': (9.0, -1)}
     for f in range(frames):
         bpy.context.scene.frame_set(f)
         for s in 'LR':
             u = rig.pose.bones[f'UpperArm.{s}']
-            worst[s] = min(worst[s], u.head.z - u.tail.z)
-    print('ELBOW', name, {s: round(v * 100, 1) for s, v in worst.items()}, 'cm below the shoulder at the highest')
+            if u.head.z - u.tail.z < worst[s][0]: worst[s] = (u.head.z - u.tail.z, f)
+    print('ELBOW', name, {s: (round(v * 100, 1), f) for s, (v, f) in worst.items()}, 'cm below the shoulder at the highest (frame)')
 
 
 # small helpers for timing

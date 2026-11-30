@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.4
+
+- Pocket Watch: the gold cuff rings ride wholly on the forearms. The first rig had put each ring's inner rim, which
+  lies against the coat, on the body, so a raised arm pulled the cuff out into a long gold stripe along the sleeve.
+  The watch chain over the right shoulder stays on the body, and the weights round each shoulder are smoothed, so
+  no gold shard opens there either (tools/blender/skins/weight_cleanup.py rules `cuff` and `shoulder`).
+- Cuckoo Clock: a bigger, snappier bird dance on Select: beaks snapping at chest height, fists at the armpits flung
+  out to the sides on each wing flap, a deeper knee bend with a wider hip wiggle, and a dip, clap and hop at the end.
+  The elbows stay at least 2.6 cm below the shoulders.
+
 ## 0.8.3
 
 - Select screen, per skin:
