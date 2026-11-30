@@ -2,12 +2,27 @@
 
 ## 0.9.17
 
-- The stuck cog's element-coloured edge sits only on the teeth's outer faces (Stefan): the band follows each tooth's
-  top land (outline bins above 60 % of the way from the root to the tip radius, plus one bin round each outer corner)
-  and narrows to a sliver at its ends; the gaps between the teeth have none. Colours, flicker and fill scaling as
-  0.9.16. (The flying cog has no teeth edge: its ring is the vanilla rim swirl behind it, unchanged.)
-- Self-test (WoundOnly): a close-up of the full cog per element (the main camera centred on it and narrowed for one
-  frame, with its post-processing), after each element's 0 / 50 / 100 % shot.
+- One cog for the throw and the enemy (Stefan: they must be the same model and look): CogVisual builds both. Its
+  layers are the vanilla Sawblade's in the Sawblade's proportions to the body: the painted body spins; the element's
+  own Sawblade core (CenterEffect: VfxSwirl, 0.55 of the blade's radius) and rim swirl (Edge: VfxSwirlRim, 1.36x)
+  stay still while their shaders scroll, as the Sawblade's do (Earth, Air: the Default's, recoloured). Gone: the
+  Magic Missile glow, the hot centre, the smear, our own ring, the stuck cog's solid field disc. Only the size (thrown:
+  BoltSize; stuck: 0.5-1.0 m with the fill) and the fill differ; the stuck cog keeps its 70 % halo.
+- The element's edge sits only on the teeth's outer faces (Stefan): the band follows each tooth's top land (outline
+  bins above 60 % of the way from root to tip radius, plus one bin round each outer corner) and narrows to a sliver at
+  its ends; none in the gaps.
+- Edge colours (0.9.16 review): visible from a fresh cog (strength 0.4 + 0.55 fill^2, was 0.18 + 0.72 fill^2); Acid's
+  yellow-green moves to a clear green; cool edges (Ice, Air, ...) x1.25 alpha and HDR glow 1.8 (was 1.2).
+- Sparks in proportion (Stefan: far too big): the Sawblade's Ps_SparksLoop on both cogs, in world units: on the teeth,
+  sizes x (cog radius / 0.98) x 0.5, speed and noise x (cog radius / 0.98), 10 a second; the pop's burst likewise.
+- Early game (Stefan: the cogs feel weak early): Wound.PopMinTicks 7: a cog's first pop pays at least 7 ticks (Chain
+  bounces don't). Early only Borrowed Time hits an enemy, so a cog counted 1-2 ticks; with several spells hitting,
+  pops reach their ticks anyway. 0 = the old behaviour.
+- Self-test: Debug.SelfTestAutoRun walks the menus into a solo run (Play solo, ready) so the self-test runs
+  unattended; WoundOnly waits for the cogs before its first shot, shoots each element's own bolt (0.9.16: every second
+  shot showed the previous element's), adds Ice and Acid bolts, close-ups of each full cog, bolt and flicker frame,
+  and a side-by-side sheet per element (vanilla Sawblade, thrown cog, stuck cog, same zoom); scope Soak (75 s of play
+  for the Test Kit's damage log).
 
 ## 0.9.16
 

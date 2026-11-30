@@ -41,6 +41,18 @@ public static class WoundMath
     public static float Payout<T>(Wound<T> w, WoundMode mode) =>
         mode == WoundMode.HitTicks ? w.Ticks * Math.Max(0f, w.TickDamage) * w.Scale : w.Recorded;
 
+    /// <summary>
+    /// 0.9.17 (Stefan: the cogs feel weak early): what the pop pays. HitTicks: as <see cref="Payout{T}"/>, but a cog's
+    /// first pop (not a Chain bounce) counts at least <paramref name="minTicks"/> ticks. Early in a run only Borrowed
+    /// Time hits an enemy, so a cog counted 1-2 ticks and popped for about one bolt; later several spells hit the same
+    /// enemies and the pops reach their ticks on their own, so the floor changes little there. The cog's look (its
+    /// fill) still follows the real ticks.
+    /// </summary>
+    public static float PopAmount<T>(Wound<T> w, WoundMode mode, int minTicks) =>
+        mode == WoundMode.HitTicks
+            ? Math.Max(w.Ticks, w.Depth == 0 ? minTicks : 0) * Math.Max(0f, w.TickDamage) * w.Scale
+            : w.Recorded;
+
     /// <summary>The wound's fill 0..1 for the cog's look, by the mode (HitTicks: ticks / max ticks).</summary>
     public static float Fill<T>(Wound<T> w, WoundMode mode, int maxTicks, float growAt) =>
         mode == WoundMode.HitTicks ? Clamp01((float)w.Ticks / Math.Max(1, maxTicks)) : Fill(w.Recorded, w.MaxHealth, growAt);

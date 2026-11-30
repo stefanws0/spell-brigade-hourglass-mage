@@ -1,0 +1,364 @@
+namespace SpellBrigadeHourglassMage.Spell;
+
+using System;
+using System.Collections.Generic;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using SpellBrigadeHourglassMage.Game;
+using UnityEngine;
+
+/// <summary>
+/// 0.9.17 (Stefan: the thrown cog and the cog on an enemy must be the same model with the same look, and its yellow
+/// overlay must read like the buzzsaw's): ONE cog, built here for both. Its layers are the vanilla Sawblade's, in the
+/// same proportions to the body (Sawblade_Default, AssetRipper crawl): the painted body spins (the Sawblade's Blades,
+/// 1.96 across, radius 0.98); the energy core (CenterEffect: VfxSwirl mesh 2.1 across at 0.5143, a SawBlade_Core
+/// MagicCone material) and the energy swirl round the rim (Edge: VfxSwirlRim mesh 2.1 across at 1.272, a
+/// Sawblade_Swirl MagicCone material) stay still while their shaders scroll, as the Sawblade's do; both are copies of
+/// the element's own vanilla Sawblade materials (Earth, Air and other non-vanilla elements: the Default's, recoloured).
+/// On top, the element's edge on the tooth tips (<see cref="CogRim.Tips"/>). Nothing else: no Orb glow, no hot centre,
+/// no smear, no ring of our own. The root lies in its XY plane at radius 1, its front (-Z) up; the caller places and
+/// scales it (the thrown cog: <see cref="SpellConfig.BoltSize"/>; the stuck one: 0.5 to 1 m with the fill).
+/// </summary>
+internal sealed class CogVisual
+{
+    /// <summary>The vanilla Sawblade's blade radius (its Blades mesh is 1.96 across).</summary>
+    public const float BladeRadius = 0.98f;
+
+    /// <summary>The vanilla core's and rim swirl's radii in blade radii: VfxSwirl / VfxSwirlRim (1.05) x 0.5143 / 1.272.</summary>
+    public const float CoreRatio = 1.05f * 0.5143f / BladeRadius, SwirlRatio = 1.05f * 1.272f / BladeRadius;
+
+    public readonly Transform Root, Spin;
+    public float HalfDepth { get; } = 0.06f;
+    public int Element { get; private set; } = -1;
+    private readonly MeshRenderer? _coreR, _swirlR;
+    private Material? _core, _swirl;
+    private readonly Material? _edge;
+    private Color _c1, _c2;
+    private Rgb _edgeColour;
+    private bool _warm;
+    private readonly float _seed = UnityEngine.Random.value * 100f;
+    private static Mesh? _edgeMesh, _gearMesh;
+    private static Texture2D? _edgeTex;
+    private static Material? _gearBody;
+    private static readonly HashSet<string> Logged = new();
+
+    public CogVisual(Transform parent, string name)
+    {
+        var go = new GameObject(name);
+        Root = go.transform;
+        Root.SetParent(parent, false);
+        Spin = new GameObject("Spin").transform;
+        Spin.SetParent(Root, false);
+        var meshy = FrameMeshes.Get(FrameMeshes.CogName);
+        if (meshy != null)
+        {
+            MeshBuild.Part(Spin, "Body", meshy, FrameMeshes.Material(FrameMeshes.CogName), Vector3.zero);
+            HalfDepth = Mathf.Clamp(meshy.bounds.extents.z, 0.01f, 0.5f);
+            _edgeMesh ??= EdgeMesh(meshy);
+            _edgeTex ??= EdgeTexture();
+            _edge = GameVfx.Glow("CogTeethEdge", _edgeTex, Color.white, Color.white, 3003)
+                    ?? Fx.TexturedMaterial("HourglassMage_CogTeethEdge", _edgeTex, Color.white, 3003);
+            if (_edgeMesh != null && _edge != null) MeshBuild.Part(Spin, "TeethEdge", _edgeMesh, _edge, new Vector3(0f, 0f, -HalfDepth - 0.005f));
+        }
+        else
+        {
+            MeshBuild.Part(Spin, "Body", GearMesh(), GearBody(), Vector3.zero);
+        }
+
+        // the vanilla core and rim swirl: still (only the body turns), in the Sawblade's proportions
+        var coreMesh = GameVfx.FindMesh("VfxSwirl");
+        if (coreMesh != null)
+        {
+            var t = MeshBuild.Part(Root, "Core", coreMesh, null, new Vector3(0f, 0f, -0.006f));
+            float k = CoreRatio / 1.05f;
+            t.localScale = new Vector3(k, k, 1f);
+            _coreR = t.GetComponent<MeshRenderer>();
+        }
+
+        var swirlMesh = GameVfx.FindMesh("VfxSwirlRim");
+        if (swirlMesh != null)
+        {
+            var t = MeshBuild.Part(Root, "Swirl", swirlMesh, null, Vector3.zero);
+            float k = SwirlRatio / 1.05f;
+            t.localScale = new Vector3(k, k, 1f);
+            _swirlR = t.GetComponent<MeshRenderer>();
+        }
+    }
+
+    /// <summary>The element's look: copies of its vanilla Sawblade core and swirl, and its tooth-tip edge colour.</summary>
+    public void SetElement(ElementType element, ElementColors look)
+    {
+        if (Element == (int)element) return;
+        Element = (int)element;
+        int v = (int)element;
+        bool vanilla = v == 0 || ElementLook.Split(v).HasValue;
+        _core = Swap(_coreR, _core, "CenterEffect", SpellMaterials.CoreName, element, vanilla, 3001, out var coreFrom);
+        _swirl = Swap(_swirlR, _swirl, "Edge", SpellMaterials.RimSwirlName, element, vanilla, 3002, out var swirlFrom);
+        if (!vanilla)
+        {
+            // no vanilla Sawblade for this element: the Default's, in the look's colours at the vanilla HDR levels
+            var s = look.Swirl1.Normalized();
+            var s2 = look.Swirl2.Normalized();
+            var b = look.Base.Normalized();
+            SetColours(_core, new Color(s.R * 2f, s.G * 2f, s.B * 2f, 0f), new Color(b.R, b.G, b.B, 0f));
+            SetColours(_swirl, new Color(s.R * 3f, s.G * 3f, s.B * 3f, 0f), new Color(s2.R * 3f, s2.G * 3f, s2.B * 3f, 0f));
+        }
+
+        _c1 = Get(_core, "_Color1");
+        _c2 = Get(_core, "_Color2");
+        (_edgeColour, _warm) = CogRim.Tint(look.Swirl1.Normalized());
+        if (Logged.Add("el" + v))
+            ModLog.Info($"Borrowed Time: cog look for {element}: core {coreFrom}, swirl {swirlFrom}{(vanilla ? "" : " (recoloured)")}, tooth-tip edge {_edgeColour}{(_warm ? " warm" : "")}.");
+    }
+
+    /// <summary>
+    /// Every frame: the body turned to <paramref name="spin"/> degrees, the core flickering (stretched Perlin, 4 Hz,
+    /// +-30 %), the tooth-tip edge at its fill strength (flickering +-40 %, its texture's bright patch running round).
+    /// </summary>
+    public void Tick(float fill, float now, float spin, float intensity = 1f)
+    {
+        Spin.localRotation = Quaternion.Euler(0f, 0f, -spin);
+        float nz = Mathf.PerlinNoise(now * CogRim.FlickerHz, _seed);
+        float f = CogRim.Flicker(nz, CogRim.CoreFlicker);
+        SetColours(_core, new Color(_c1.r * f, _c1.g * f, _c1.b * f, _c1.a), new Color(_c2.r * f, _c2.g * f, _c2.b * f, _c2.a));
+        if (_edge == null) return;
+        var rc = _edgeColour;
+        float a = Mathf.Min(1f, CogRim.Strength(fill, nz) * (_warm ? CogRim.WarmAlpha : CogRim.CoolAlpha)) * intensity;
+        float gk = (_warm ? CogRim.WarmGlow : CogRim.CoolGlow) * CogRim.Flicker(nz, CogRim.RimFlicker);
+        GameVfx.SetGlow(_edge, new Color(rc.R, rc.G, rc.B, 1f), new Color(rc.R * gk, rc.G * gk, rc.B * gk, 1f), a);
+        if (!_edge.HasProperty("_EmmisionColor")) Fx.SetColor(_edge, new Color(rc.R, rc.G, rc.B, a));
+        foreach (var tp in new[] { "_MainTex", "_diffuse", "_Emmision" })
+            if (_edge.HasProperty(tp)) _edge.SetTextureOffset(tp, new Vector2(now * 0.35f % 1f, 0f));
+    }
+
+    /// <summary>The core's and swirl's materials (self-test checks).</summary>
+    public string Describe() => $"core '{(_core != null ? _core.name : "none")}', swirl '{(_swirl != null ? _swirl.name : "none")}'";
+
+    public void Destroy()
+    {
+        if (_core != null) UnityEngine.Object.Destroy(_core);
+        if (_swirl != null) UnityEngine.Object.Destroy(_swirl);
+        if (_edge != null) UnityEngine.Object.Destroy(_edge);
+        if (Root != null) UnityEngine.Object.Destroy(Root.gameObject);
+    }
+
+    private static Material? Swap(MeshRenderer? r, Material? old, string child, string fallbackName, ElementType element, bool vanilla, int queue, out string from)
+    {
+        from = "none";
+        if (r == null) return null;
+        var src = VanillaMaterial(vanilla ? element : ElementType.None, child) ?? SpellMaterials.FindByName(fallbackName);
+        Material? m;
+        if (src != null)
+        {
+            m = new Material(src) { name = src.name + "_HourglassCog" };
+            m.hideFlags = HideFlags.HideAndDontSave;
+            m.renderQueue = queue;
+            from = $"the game's '{src.name}'";
+        }
+        else
+        {
+            m = SpellMaterials.Energy("Cog" + child, fallbackName, queue, out _);
+            from = "the fallback";
+        }
+
+        r.sharedMaterial = m;
+        if (old != null) UnityEngine.Object.Destroy(old);
+        return m;
+    }
+
+    private static readonly Dictionary<(int, string), Material?> Vanilla = new();
+
+    /// <summary>The material on the vanilla Sawblade variant's <paramref name="child"/> renderer for an element.</summary>
+    public static Material? VanillaMaterial(ElementType element, string child)
+    {
+        var key = ((int)element, child);
+        if (Vanilla.TryGetValue(key, out var hit) && hit != null && !hit.WasCollected) return hit;
+        Material? found = null;
+        try
+        {
+            var box = CharacterInfoDisplay.GetSpellData(SpellType.Sawblade)?.Configuration?.PrefabContainer;
+            GameObject? prefab = null;
+            try
+            {
+                prefab = box != null ? box.GetPrefab(element) : null;
+            }
+            catch (Exception)
+            {
+                // an element the container doesn't know
+            }
+
+            prefab ??= box != null ? box.DefaultPrefab : null;
+            if (prefab != null)
+                foreach (var mr in prefab.GetComponentsInChildren<MeshRenderer>(true))
+                    if (mr != null && mr.gameObject.name == child && mr.sharedMaterial != null)
+                    {
+                        found = mr.sharedMaterial;
+                        break;
+                    }
+        }
+        catch (Exception)
+        {
+            found = null;
+        }
+
+        Vanilla[key] = found;
+        return found;
+    }
+
+    private static Color Get(Material? m, string p) => m != null && m.HasProperty(p) ? m.GetColor(p) : Color.white;
+
+    private static void SetColours(Material? m, Color c1, Color c2)
+    {
+        if (m == null) return;
+        if (m.HasProperty("_Color1")) m.SetColor("_Color1", c1);
+        if (m.HasProperty("_Color2")) m.SetColor("_Color2", c2);
+    }
+
+    // The code gear (no Meshy cog in the assets): the Sawblade's painted material on a procedural gear.
+    private static Mesh GearMesh()
+    {
+        if (_gearMesh != null) return _gearMesh;
+        var (pos, nor, tris) = Shapes.Gear(8, 0.72f, 1f, 0.3f, 0.3f);
+        var uvs = Shapes.GearUv(pos, 0.3f, 1f, 0.15f);
+        int n = pos.Length / 3;
+        var v = new Il2CppStructArray<Vector3>(n);
+        var nn = new Il2CppStructArray<Vector3>(n);
+        var uv = new Il2CppStructArray<Vector2>(n);
+        for (int i = 0; i < n; i++)
+        {
+            v[i] = new Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+            nn[i] = new Vector3(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]);
+            uv[i] = new Vector2(uvs[i * 2], uvs[i * 2 + 1]);
+        }
+
+        var m = new Mesh { name = "HourglassMage_Gear" };
+        m.hideFlags = HideFlags.HideAndDontSave;
+        m.vertices = v;
+        m.normals = nn;
+        m.uv = uv;
+        m.triangles = (Il2CppStructArray<int>)tris;
+        m.RecalculateBounds();
+        return _gearMesh = m;
+    }
+
+    private static Material? GearBody() => _gearBody ??= SpellMaterials.Sawblade("BT_GearBody", 2000);
+
+    /// <summary>
+    /// The teeth rim band: the cog's outline (from its own vertices) from 0.05 inside to 0.09 outside, UV u round it;
+    /// 0.9.17: only on the teeth's top lands (<see cref="CogRim.Tips"/>), each tooth's band narrowing to a sliver at its
+    /// ends, none in the gaps between the teeth.
+    /// </summary>
+    private static Mesh? EdgeMesh(Mesh cog)
+    {
+        try
+        {
+            // points along every triangle edge, not only the vertices: the long low-poly arcs between the teeth have
+            // few vertices, and the silhouette must not dip in where they are sparse
+            var verts = cog.vertices;
+            var tri = cog.triangles;
+            const int per = 6;
+            var xy = new float[tri.Length * per * 2];
+            int o = 0;
+            for (int t = 0; t + 2 < tri.Length; t += 3)
+                for (int e = 0; e < 3; e++)
+                {
+                    var a0 = verts[tri[t + e]];
+                    var a1 = verts[tri[t + (e + 1) % 3]];
+                    for (int k = 0; k < per; k++)
+                    {
+                        float f = k / (float)per;
+                        xy[o++] = a0.x + (a1.x - a0.x) * f;
+                        xy[o++] = a0.y + (a1.y - a0.y) * f;
+                    }
+                }
+
+            const int n = 240;
+            var r = CogRim.Outline(xy, n);
+            var tip = CogRim.Tips(r);
+            var v = new Il2CppStructArray<Vector3>((n + 1) * 2);
+            var uv = new Il2CppStructArray<Vector2>((n + 1) * 2);
+            for (int k = 0; k <= n; k++)
+            {
+                float a = 2f * Mathf.PI * (k + 0.5f) / n, c = Mathf.Cos(a), s = Mathf.Sin(a);
+                float rr = r[k % n];
+                // a tooth's first and last bin: the band pinched to a sliver just outside the edge, so it ends softly
+                bool end = tip[k % n] && (!tip[(k - 1 + n) % n] || !tip[(k + 1) % n]);
+                float lo = end ? 0.01f : -0.05f, hi = end ? 0.04f : 0.09f;
+                v[k * 2] = new Vector3(c * (rr + lo), s * (rr + lo), 0f);
+                v[k * 2 + 1] = new Vector3(c * (rr + hi), s * (rr + hi), 0f);
+                uv[k * 2] = new Vector2(k / (float)n * 4f, 0f);
+                uv[k * 2 + 1] = new Vector2(k / (float)n * 4f, 1f);
+            }
+
+            var tl = new List<int>();
+            int tipBins = 0;
+            for (int k = 0; k < n; k++)
+            {
+                if (tip[k]) tipBins++;
+                if (!tip[k] || !tip[(k + 1) % n]) continue; // 0.9.17: no band across a gap
+                int i0 = k * 2; // inner k, inner k+1, outer k: clockwise seen from -Z, the front faces -Z like the Quad's
+                tl.Add(i0);
+                tl.Add(i0 + 2);
+                tl.Add(i0 + 1);
+                tl.Add(i0 + 1);
+                tl.Add(i0 + 2);
+                tl.Add(i0 + 3);
+            }
+
+            var tris = new Il2CppStructArray<int>(tl.Count);
+            for (int i = 0; i < tl.Count; i++) tris[i] = tl[i];
+
+            var m = MeshBuild.New("HourglassMage_CogTeethRim");
+            m.vertices = v;
+            m.uv = uv;
+            m.triangles = tris;
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            ModLog.Info(FormattableString.Invariant($"Borrowed Time: cog teeth rim from {verts.Length} vertices: outline {Min(r):0.00}-{Max(r):0.00} (cog radius 1), on the tooth tips only ({tipBins} of {n} bins)."));
+            return m;
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Borrowed Time: no teeth rim on the cog ({ex.Message}).");
+            return null;
+        }
+    }
+
+    private static float Min(float[] a)
+    {
+        float m = float.MaxValue;
+        foreach (var x in a) m = Math.Min(m, x);
+        return m;
+    }
+
+    private static float Max(float[] a)
+    {
+        float m = 0f;
+        foreach (var x in a) m = Math.Max(m, x);
+        return m;
+    }
+
+    /// <summary>The rim's mask: white, alpha a soft band across v (brightest a little outside the teeth's edge), with bright patches along u.</summary>
+    private static Texture2D EdgeTexture()
+    {
+        const int w = 128, h = 32;
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "HourglassMage_CogRimMask" };
+        var px = new Il2CppStructArray<Color32>(w * h);
+        for (int y = 0; y < h; y++)
+        {
+            float v = (y + 0.5f) / h; // 0 = 0.05 inside the edge, 1 = 0.09 outside
+            float band = Mathf.Exp(-Mathf.Pow((v - 0.4f) / 0.22f, 2f));
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w;
+                float patch = 0.65f + 0.35f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(u * 2f * Mathf.PI), 3f);
+                px[y * w + x] = new Color32(255, 255, 255, (byte)(255f * Mathf.Clamp01(band * patch)));
+            }
+        }
+
+        t.SetPixels32(px);
+        t.wrapMode = TextureWrapMode.Repeat;
+        t.Apply();
+        t.hideFlags = HideFlags.HideAndDontSave;
+        return t;
+    }
+}

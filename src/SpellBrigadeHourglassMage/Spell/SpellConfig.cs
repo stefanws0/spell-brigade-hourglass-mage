@@ -51,7 +51,7 @@ internal static class SpellConfig
     public static ConfigEntry<float> TickProcMin = null!, TickProcMax = null!;
     public static ConfigEntry<float> DotFraction = null!, DotInterval = null!;
     public static ConfigEntry<WoundMode> WoundModeSetting = null!;
-    public static ConfigEntry<int> MaxTicks = null!;
+    public static ConfigEntry<int> MaxTicks = null!, PopMinTicks = null!;
     public static ConfigEntry<int> ChainMaxBounces = null!;
     public static ConfigEntry<float> ChainFalloff = null!;
 
@@ -102,6 +102,10 @@ internal static class SpellConfig
             "up to MaxTicks) or PercentOfDamage (Record x all the damage it takes).");
         MaxTicks = cfg.Bind(W, "MaxTicks", 10,
             new ConfigDescription("HitTicks: the most hits a wound counts.", new AcceptableValueRange<int>(1, 100)));
+        PopMinTicks = cfg.Bind(W, "PopMinTicks", 7,
+            new ConfigDescription("0.9.17 (early game): HitTicks: a cog's pop pays at least this many ticks (its Chain bounces don't), " +
+                                  "however few hits it counted. Early only Borrowed Time hits an enemy, so a cog popped for about one bolt; " +
+                                  "with several spells hitting, pops reach their ticks anyway. 0 = off (0.9.16 and before).", new AcceptableValueRange<int>(0, 100)));
         DotMode = cfg.Bind(W, "DotMode", WoundDotMode.TicksPlusPop,
             "Damage while the cog is stuck: TicksPlusPop (a small hit every DotInterval and the full pop), GrowingTicks (the small hits " +
             "grow +20 % per counted tick; the pop pays half), TicksOnly (only the growing small hits) or PopOnly (only the pop).");
@@ -148,8 +152,8 @@ internal static class SpellConfig
         FrameMaterial = cfg.Bind(V, "FrameMaterial", FrameMaterialMode.Meshy,
             "What the cog is painted with: Meshy (its own painted texture in the game's lit Sawblade shader) or Sawblade (the Sawblade's own painted gold).");
         BoltVanillaCore = cfg.Bind(V, "BoltVanillaCore", true,
-            "0.9.14: the flying cog's inside is the vanilla Sawblade's translucent energy core (its VfxSwirl mesh and the element's own " +
-            "SawBlade_Core material: a noise scrolling through a gradient, flickering a little), not the solid Dice face; sparks spray off its teeth.");
+            "Unused since 0.9.17 (kept for old configs): the thrown and the stuck cog are one cog with the vanilla Sawblade's layers " +
+            "(its energy core and rim swirl, in the element's own materials), always on.");
         FieldStyle = cfg.Bind(V, "FieldStyle", FieldStyleMode.DiceSwirl,
             "The magic inside the cog's hole: DiceSwirl (a glowing face with the Sawblade's swirl over it), Dice or Swirl.");
         Intensity = cfg.Bind(V, "Intensity", 1f,

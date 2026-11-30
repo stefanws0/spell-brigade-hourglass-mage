@@ -91,7 +91,7 @@ public static class CogRim
     public static float Strength(float fill, float noise)
     {
         float f = fill < 0f ? 0f : fill > 1f ? 1f : fill;
-        float baseA = 0.18f + 0.72f * f * f;                        // subtle fresh, strong nearly full
+        float baseA = 0.4f + 0.55f * f * f; // 0.9.17: visible from fresh (0.9.16 review: small warm cogs read brass), strong nearly full
         return Math.Clamp(baseA * Flicker(noise, RimFlicker), 0f, 1f);
     }
 
@@ -120,12 +120,22 @@ public static class CogRim
     /// 0.9.15 (0.9.13 review: a cream tint over brass still reads as brass): warm rims also glow brighter (HDR, so the
     /// bloom lifts them off the brass); a near-white glow can't hue-shift, so this stays clear of the magenta problem.
     /// </summary>
-    public const float WarmGlow = 2.4f, CoolGlow = 1.2f;
+    public const float WarmGlow = 2.4f, CoolGlow = 1.8f;
+
+    /// <summary>0.9.17 (0.9.16 review: Ice and Air edges faint): cool edges get a little more alpha too.</summary>
+    public const float CoolAlpha = 1.25f;
 
     public static (Rgb Colour, bool Warm) Tint(Rgb c)
     {
         bool warm = c.R >= 0.9f && c.B < 0.4f && c.G < 0.95f;
-        if (!warm) return (c, false);
+        if (!warm)
+        {
+            // 0.9.17 (0.9.16 review: Acid's yellow-green edge merged into the brass): a yellow-green hue, not warm,
+            // moves most of the way to a clear green
+            bool brassy = c.G >= 0.8f && c.R >= 0.45f && c.B < 0.35f;
+            return (brassy ? c.Lerp(new Rgb(0.35f, 1f, 0.25f), 0.75f) : c, false);
+        }
+
         var hot = c.Lerp(new Rgb(1f, 0.95f, 0.8f), WarmLerp); // 0.9.15: 0.85 towards (1, 0.95, 0.8) (0.9.13 review: still read as brass)
         return (new Rgb(Math.Min(1f, hot.R), Math.Min(1f, hot.G), Math.Min(1f, hot.B)), true);
     }

@@ -82,30 +82,7 @@ internal static class BoltTrail
                 }
             }
 
-            if (sparks != null)
-            {
-                var s = UObject.Instantiate(sparks, holder.transform, false);
-                s.name = "Sparks";
-                s.transform.localPosition = Vector3.zero;
-                Strip(s);
-                foreach (var ps in s.GetComponentsInChildren<ParticleSystem>(true))
-                {
-                    var em = ps.emission;
-                    em.rateOverTimeMultiplier = 12f; // vanilla 5/s (Fire 6): denser behind the cog
-                    // 0.9.14 (Stefan: the Sawblade's teeth throw small bits): the vanilla ring of sparks sits at 0.9 of a
-                    // 2 m blade; on our cog it starts at its teeth (radius BoltSize / 2), a few more, a little smaller
-                    var sh = ps.shape;
-                    float lossy = Mathf.Max(0.0001f, ps.transform.lossyScale.x);
-                    sh.radius = SpellConfig.BoltSize.Value / 2f / lossy;
-                    var main = ps.main;
-                    main.startSizeMultiplier = 0.7f;
-                    em.rateOverTimeMultiplier = 18f;
-                }
-
-                if (tint)
-                    foreach (var pr in s.GetComponentsInChildren<ParticleSystemRenderer>(true))
-                        Tint(pr, colours.Spark);
-            }
+            if (sparks != null) CogSparks(holder.transform, element, colours, SpellConfig.BoltSize.Value / 2f);
         }
         catch (Exception ex)
         {
@@ -154,6 +131,77 @@ internal static class BoltTrail
         return res;
     }
 
+    /// <summary>
+    /// 0.9.17 (Stefan: the cog's sparks were far too big): the vanilla Sawblade's Ps_SparksLoop for the element under
+    /// <paramref name="parent"/>, scaled to a cog of <paramref name="radius"/> m as the Sawblade's are to its 0.98 m
+    /// blade: on the teeth, sizes x <see cref="SparkSize"/> of that ratio (the bits read small, as the buzzsaw's do),
+    /// speed and noise x the ratio (they fly as far, in proportion). The copy's world scale is 1, so every number is in
+    /// metres. Null when the game's isn't reachable.
+    /// </summary>
+    public static GameObject? CogSparks(Transform parent, ElementType element, ElementColors colours, float radius)
+    {
+        var (_, sparks) = Template(element);
+        if (sparks == null) return null;
+        try
+        {
+            var s = UObject.Instantiate(sparks, parent, false);
+            s.name = "Sparks";
+            s.transform.localPosition = Vector3.zero;
+            Strip(s);
+            FitSparks(s, radius, sparks.transform.lossyScale.x);
+            bool tint = !ElementLook.Split((int)element).HasValue && (int)element != 0 && !colours.IsGold;
+            if (tint)
+                foreach (var pr in s.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                    Tint(pr, colours.Spark);
+            return s;
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("bt-sparks", ex, Time.unscaledTime, 30f);
+            return null;
+        }
+    }
+
+    /// <summary>How big the cog's sparks are against the Sawblade's, after scaling by the cog's size (0.5: half).</summary>
+    public const float SparkSize = 0.5f;
+
+    /// <summary>The vanilla Sawblade's blade radius (m), the sparks' reference.</summary>
+    private const float BladeRadius = 0.98f;
+
+    private static readonly Dictionary<IntPtr, float> SparkVanillaScale = new();
+
+    /// <summary>Re-fits copied sparks to a cog of <paramref name="radius"/> m (the stuck cog grows).</summary>
+    public static void FitSparks(GameObject s, float radius, float vanillaScale = -1f)
+    {
+        if (s == null) return;
+        if (vanillaScale > 0f) SparkVanillaScale[s.Pointer] = vanillaScale;
+        else if (!SparkVanillaScale.TryGetValue(s.Pointer, out vanillaScale)) vanillaScale = 1.084f;
+        // world scale 1: the copy's own scale cancels its parents'
+        var p = s.transform.parent;
+        float pl = p != null ? Mathf.Max(0.0001f, p.lossyScale.x) : 1f;
+        s.transform.localScale = Vector3.one / pl;
+        float ratio = radius / BladeRadius;
+        foreach (var ps in s.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            var main = ps.main;
+            main.startSizeMultiplier = vanillaScale * ratio * SparkSize;
+            main.startSpeedMultiplier = ratio;
+            var sh = ps.shape;
+            sh.radius = radius;
+            var em = ps.emission;
+            em.rateOverTimeMultiplier = 10f; // vanilla 5/s on a blade that throws them from its whole 2 m rim
+            try
+            {
+                var nz = ps.noise;
+                nz.strengthMultiplier = ratio;
+            }
+            catch (Exception)
+            {
+                // a setter the build may have stripped: the noise stays the vanilla's
+            }
+        }
+    }
+
     private static readonly Dictionary<int, GameObject?> SparkTemplates = new();
 
     /// <summary>
@@ -161,7 +209,7 @@ internal static class BoltTrail
     /// build strips the renderer's stretch setters, so ours can't be made to stretch), emitting <paramref name="count"/>.
     /// False if the game's isn't reachable (the caller keeps its round sparks).
     /// </summary>
-    public static bool SparkBurst(Vector3 at, ElementType element, int count)
+    public static bool SparkBurst(Vector3 at, ElementType element, int count, float radius = 0.5f)
     {
         try
         {
@@ -189,9 +237,16 @@ internal static class BoltTrail
             var go = UObject.Instantiate(tpl);
             go.name = "HourglassMage_PopSparks";
             go.transform.position = at;
+            go.transform.localScale = Vector3.one; // 0.9.17: world units, scaled to the cog like the loop's sparks
             Strip(go);
+            float ratio = radius / BladeRadius;
             foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
             {
+                var main = ps.main;
+                main.startSizeMultiplier = ratio * SparkSize;
+                main.startSpeedMultiplier = ratio;
+                var sh = ps.shape;
+                sh.radius = 0.2f * ratio;
                 ps.Play();
                 ps.Emit(count);
             }

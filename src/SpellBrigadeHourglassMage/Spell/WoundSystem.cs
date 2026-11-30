@@ -285,7 +285,7 @@ internal static class WoundSystem
         if (isNew)
         {
             w.Payload.LastPos = enemy != null ? enemy.transform.position : hc.transform.position;
-            w.Payload.Cog = StuckCog.Create(null, at, w.Payload.Look);
+            w.Payload.Cog = StuckCog.Create(null, at, w.Payload.Element, w.Payload.Look);
         }
 
         SpellSound.Stick(at);
@@ -427,8 +427,11 @@ internal static class WoundSystem
     /// <summary>The recording as one hit of the cast's element on <paramref name="target"/>.</summary>
     private static void Payout(Wound<Refs> w, EnemyHealthContainer target, Enemy? targetEnemy, Vector3 at)
     {
-        float amount = WoundMath.Payout(w, _s.Mode) * WoundMath.PopShare(_s.DotMode);
+        float amount = WoundMath.PopAmount(w, _s.Mode, Math.Min(_s.MaxTicks, SpellConfig.PopMinTicks.Value)) * WoundMath.PopShare(_s.DotMode);
         if (amount <= 0f || !Alive(target)) return;
+        _pops++;
+        _popTicks += w.Ticks;
+        _popPaid += amount;
         var identity = Horatios.Get(w.Owner);
         var playerStats = identity?.Stats;
         var hb = targetEnemy != null ? targetEnemy.hitbox : FindEnemy(target)?.hitbox;
@@ -473,7 +476,8 @@ internal static class WoundSystem
 
     private static void Effects(Wound<Refs> w, Vector3 at)
     {
-        bool streaks = BoltTrail.SparkBurst(at + Vector3.up * 0.4f, w.Payload.Element, 14);
+        float r = w.Payload.Cog != null ? w.Payload.Cog.Radius : SpellConfig.StuckSizeMax.Value / 2f;
+        bool streaks = BoltTrail.SparkBurst(at + Vector3.up * 0.4f, w.Payload.Element, 14, r);
         BurstFx.Play(at, 1f, WoundMath.Payout(w, _s.Mode) > 0f, w.Payload.Look, sparks: !streaks);
         SpellSound.Pop(at);
         if (SpellConfig.PopShake.Value && w.Ticks >= 7)
@@ -812,6 +816,14 @@ internal static class WoundSystem
     }
 
     /// <summary>Self-test: every wound gone at once (cogs vanish, nothing pops or pays).</summary>
+    private static int _pops, _popTicks;
+    private static float _popPaid;
+
+    /// <summary>0.9.17 Soak: how many pops, their average counted ticks and payout so far.</summary>
+    public static string DebugPopStats() => _pops == 0
+        ? "no pops"
+        : FormattableString.Invariant($"{_pops} pops, {(float)_popTicks / _pops:0.0} ticks counted on average, {_popPaid / _pops:0} paid on average");
+
     /// <summary>0.9.17 self-test: the centre and radius of the live cog with the most ticks (null: none).</summary>
     public static (Vector3 Centre, float Radius)? DebugFullestCog()
     {

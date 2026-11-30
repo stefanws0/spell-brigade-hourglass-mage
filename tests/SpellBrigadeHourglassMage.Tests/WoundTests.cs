@@ -154,7 +154,8 @@ public class WoundTests
         var r = CogRim.Outline(xy.ToArray(), 64);
         Assert.InRange(r[8], 1.35f, 1.42f);     // 45 degrees: a corner
         Assert.InRange(r[0], 0.99f, 1.05f);     // 0 degrees: a side
-        Assert.True(CogRim.Strength(1f, 0.5f) > 3f * CogRim.Strength(0f, 0.5f));
+        Assert.True(CogRim.Strength(1f, 0.5f) > 2f * CogRim.Strength(0f, 0.5f)); // 0.9.17: visible from fresh (0.4), strong full (0.95)
+        Assert.InRange(CogRim.Strength(0f, 0.5f), 0.39f, 0.41f);
         Assert.InRange(CogRim.Strength(0.5f, 1f) / CogRim.Strength(0.5f, 0.5f), 1.39f, 1.41f);
         // 0.9.17: the edge only on the tooth tips: 8 teeth of 6 bins at radius 1 over a root of 0.8 (gaps 9 bins)
         var teeth = new float[120];
@@ -180,5 +181,22 @@ public class WoundTests
         Assert.False(cool);
         Assert.Equal(new Rgb(0f, 0.63f, 1f), blue);
         Assert.False(CogRim.Tint(new Rgb(0.48f, 0.22f, 1f)).Warm); // Dark+Dark stays indigo
+        var (acid, acidWarm) = CogRim.Tint(new Rgb(0.78f, 1f, 0f)); // 0.9.17: Acid's yellow-green edge goes green
+        Assert.False(acidWarm);
+        Assert.True(acid.G > 0.95f && acid.R < 0.5f);
+        Assert.Equal(new Rgb(0.83f, 1f, 0.72f), CogRim.Tint(new Rgb(0.83f, 1f, 0.72f)).Colour); // Air's pale green unchanged
+    }
+
+    [Fact]
+    public void PopPaysAtLeastTheMinimumTicksOnTheFirstPopOnly()
+    {
+        // 0.9.17 early-game floor: a fresh cog that counted 2 ticks pops for 7; a full one for its 10; a Chain bounce for its own
+        var w = new Wound<object> { Ticks = 2, TickDamage = 85f };
+        Assert.Equal(7f * 85f, WoundMath.PopAmount(w, WoundMode.HitTicks, 7), 3);
+        w.Ticks = 10;
+        Assert.Equal(10f * 85f, WoundMath.PopAmount(w, WoundMode.HitTicks, 7), 3);
+        var bounce = new Wound<object> { Ticks = 2, TickDamage = 85f, Depth = 1, Scale = 0.75f };
+        Assert.Equal(2f * 85f * 0.75f, WoundMath.PopAmount(bounce, WoundMode.HitTicks, 7), 3);
+        Assert.Equal(2f * 85f, WoundMath.PopAmount(new Wound<object> { Ticks = 2, TickDamage = 85f }, WoundMode.HitTicks, 0), 3); // off
     }
 }

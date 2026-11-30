@@ -41,6 +41,9 @@ public enum SelfTestScopeMode
 
     /// <summary>0.9.8: wounds at 0 / 50 / 100 % for ten elements (one shot each), 3 frames of a full cog's flicker, then quit.</summary>
     WoundOnly,
+
+    /// <summary>0.9.17: no captures: 75 s of the run as it plays (the Test Kit's damage log measures), then quit.</summary>
+    Soak,
 }
 
 /// <summary>How the enemies a Last Grain bubble slows look (0.9.3).</summary>
@@ -82,7 +85,7 @@ internal static class ModConfig
     public static ConfigEntry<bool> SlowedEnemyEffect = null!;
     public static ConfigEntry<bool> DebugHotkey = null!;
     public static ConfigEntry<bool> CaptureOnHotkey = null!;
-    public static ConfigEntry<bool> VisualSelfTest = null!;
+    public static ConfigEntry<bool> VisualSelfTest = null!, SelfTestAutoRun = null!;
     public static ConfigEntry<RigMode> Rig = null!;
     public static ConfigEntry<bool> PocketWatchSkin = null!, CandleSkin = null!, CuckooSkin = null!;
 
@@ -212,10 +215,13 @@ internal static class ModConfig
         VisualSelfTest = cfg.Bind("Debug", "VisualSelfTest", false,
             "Developer check: once you're in a run as Horatio (solo or host), plays a scripted look at Last Grain and every " +
             "Borrowed Time element, saves captures into BepInEx/HourglassCaptures/selftest_<time>, logs frame times, then QUITS the game. Leave off.");
+        SelfTestAutoRun = cfg.Bind("Debug", "SelfTestAutoRun", false,
+            "Developer check, with VisualSelfTest on: walks the menus into a solo run by itself (Play solo, then ready with the selected character), so the self-test runs unattended. Leave off.");
         SelfTestScope = cfg.Bind("Debug", "SelfTestScope", SelfTestScopeMode.Full,
             "What the visual self-test covers: Full (Last Grain, every Borrowed Time element and combo, the red upgrades), LastGrainOnly (about 30 s: Last Grain's shots, then it quits) " +
             "TickProcs (one wound per element and combo for 3.5 s each, logging the tick procs; no captures) " +
-            "or WoundOnly (about 30 s: cogs at 0 / 50 / 100 % for ten elements, and a full cog's flicker over 3 frames).");
+            "or WoundOnly (about 30 s: cogs at 0 / 50 / 100 % for ten elements, and a full cog's flicker over 3 frames) " +
+            "or Soak (no captures: 75 s of the run as it plays, for the Test Kit's damage log, then it quits).");
         CaptureOnHotkey = cfg.Bind("Debug", "CaptureOnHotkey", false,
             "With Hotkey on: Ctrl+G (Last Grain) and Ctrl+B (Borrowed Time) also save ONE screenshot (2 s into the bubble, " +
             "1.5 s after the pin). Off by default: the game build has no ScreenCapture, so a shot re-renders the cameras " +

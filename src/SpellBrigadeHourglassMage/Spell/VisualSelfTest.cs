@@ -48,8 +48,18 @@ internal static class VisualSelfTest
     private static bool _shotRicochet, _shotFire, _shotEnd;
     private static float _closedAt = -1f, _lastReal;
     private static int _flick;
-    private static readonly int[] BoltElements = { 0, 1, 3, 15, 16, 101, 103, 5 };
-    private static readonly string[] BoltNames = { "Default", "Fire", "Lightning", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
+    private static readonly int[] BoltElements = { 0, 1, 10, 3, 6, 15, 16, 101, 103, 5 };
+    private static readonly string[] BoltNames = { "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
+
+    // 0.9.17: the side-by-side sheet: the vanilla Sawblade, our thrown cog and our stuck cog, same zoom, per element
+    private static readonly int[] LineupElements = { 0, 1, 3, 6 };
+    private static readonly string[] LineupNames = { "Default", "Fire", "Lightning", "Acid" };
+    private static GameObject? _lineup;
+    private static CogVisual? _lineThrown;
+    private static Transform? _lineThrownHolder;
+    private static StuckCog? _lineStuck;
+    private static Vector3 _lineCentre, _lineStuckAt;
+    private static float _lineSpin;
     private static readonly int[] WoundElements = { 0, 1, 10, 3, 6, 15, 16, 101, 103, 5 };
     private static readonly string[] WoundNames = { "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
     private static bool _pauseLogged, _kitLogged;
@@ -111,6 +121,7 @@ internal static class VisualSelfTest
             ModLog.Info(TestKitBlocks(out var kit) ? $"Visual self-test: {kit}; Chain and Haste will be skipped." : "Visual self-test: no Test Kit health change; Chain and Haste will run.");
         }
 
+        TickLineup();
         try
         {
             Run(real);
@@ -137,6 +148,7 @@ internal static class VisualSelfTest
         float now = Time.time;
         if (ModConfig.SelfTestScope.Value == SelfTestScopeMode.TickProcs && _step < 100) _step = 100;
         if (ModConfig.SelfTestScope.Value == SelfTestScopeMode.WoundOnly && _step < 200) _step = 200;
+        if (ModConfig.SelfTestScope.Value == SelfTestScopeMode.Soak && _step < 300) _step = 300;
         switch (_step)
         {
             // ---- 0.9.8: WoundOnly scope: 0 / 50 / 100 % cogs per element (the teeth glow), then a full cog's flicker
@@ -144,7 +156,7 @@ internal static class VisualSelfTest
                 VariantDetailsGuard.Check(); // 0.9.12: the escape menu's details rows for our red upgrades
                 _el = 0;
                 ModLog.Info("Visual self-test: scope WoundOnly: cogs at 0 / 50 / 100 % for ten elements, then the flicker.");
-                Next(real, 0f);
+                Next(real, 1.5f); // 0.9.17 (0.9.16 review: the Default shot had no cogs): let the run settle first
                 break;
             case 201:
                 if (_el >= WoundElements.Length)
@@ -160,8 +172,16 @@ internal static class VisualSelfTest
                 WoundSystem.DebugSetTicks(0, WoundSystem.MaxTicks / 2, WoundSystem.MaxTicks);
                 _step = 202;
                 _waitUntil = real + 0.7f;
+                _deadline = real + 3f;
                 break;
             case 202:
+                // 0.9.17: only once the cogs are there (the first wounds can take a moment to stick)
+                if (WoundSystem.DebugFullestCog() == null && real < _deadline)
+                {
+                    _waitUntil = real + 0.1f;
+                    break;
+                }
+
                 Shot($"woundonly_{WoundNames[_el]}");
                 // 0.9.17: and a close-up of the full cog (the teeth edge on the tooth tips only)
                 var full = WoundSystem.DebugFullestCog();
@@ -187,6 +207,8 @@ internal static class VisualSelfTest
                 break;
             case 204:
                 Shot($"woundonly_flicker_{_flick}");
+                var fc = WoundSystem.DebugFullestCog(); // 0.9.17: and a close-up, the edge wide enough to measure
+                if (fc.HasValue) DebugCapture.CloseUp(_dir, $"flicker_close_{_flick}", fc.Value.Centre, fc.Value.Radius * 1.8f);
                 _flick++;
                 _waitUntil = real + 0.1f;
                 if (_flick >= 3)
@@ -214,9 +236,13 @@ internal static class VisualSelfTest
                 _step = 211;
                 break;
             case 211:
-                if (ProjectileLook.BoltInFlight(0.12f, 0.3f) || real > _deadline)
+                // 0.9.17 (0.9.16 review: every second shot showed the previous element's bolt): a bolt of this element
+                var bolt = ProjectileLook.BoltOf(BoltElements[_el], 0.12f, 0.4f);
+                if (bolt != null || real > _deadline)
                 {
                     Shot($"boltcore_{BoltNames[_el]}");
+                    if (bolt != null) DebugCapture.CloseUp(_dir, $"boltclose_{BoltNames[_el]}", bolt.position, SpellConfig.BoltSize.Value * 1.4f);
+                    else ModLog.Info($"Visual self-test: no {BoltNames[_el]} bolt in flight within 6 s.");
                     _el++;
                     _step = 210;
                     _waitUntil = real + 0.1f;
@@ -231,6 +257,39 @@ internal static class VisualSelfTest
             case 213:
                 Shot("vanilla_sawblade_orb");
                 if (_ref != null) UnityEngine.Object.Destroy(_ref);
+                _el = 0;
+                DebugElement = null;
+                _step = 214;
+                break;
+            case 214: // 0.9.17: the side-by-side sheet per element
+                if (_el >= LineupElements.Length)
+                {
+                    ClearLineup();
+                    _step = 999;
+                    break;
+                }
+
+                ModLog.Info($"Visual self-test: side by side ({LineupNames[_el]}): {ShowLineup(LineupElements[_el])}.");
+                _step = 215;
+                _waitUntil = real + 1.0f;
+                break;
+            case 215:
+                if (_lineup != null) DebugCapture.CloseUp(_dir, $"lineup_{LineupNames[_el]}", _lineCentre, 1.7f);
+                if (_lineup != null) DebugCapture.CloseUp(_dir, $"lineup_ours_{LineupNames[_el]}", (_lineCentre + _lineStuckAt) / 2f, 0.85f);
+                _el++;
+                _step = 214;
+                _waitUntil = real + 0.1f;
+                break;
+
+            // ---- 0.9.17: Soak: the run plays on its own for 75 s (early-game damage for the Test Kit's log)
+            case 300:
+                ModLog.Info($"Visual self-test: scope Soak: 75 s of the run as it plays (PopMinTicks {SpellConfig.PopMinTicks.Value}, " +
+                            $"Cooldown {SpellConfig.Cooldown.Value}, BoltDamageFactor {SpellConfig.BoltDamageFactor.Value}, DotFraction {SpellConfig.DotFraction.Value}).");
+                _step = 301;
+                _waitUntil = real + 75f;
+                break;
+            case 301:
+                ModLog.Info($"Visual self-test: Soak done: {WoundSystem.DebugPopStats()}.");
                 _step = 999;
                 break;
 
@@ -652,6 +711,109 @@ internal static class VisualSelfTest
     /// The vanilla Sawblade and Orb (Magic Missile, Default) beside Horatio, their Visuals only (scripts stripped, nothing networked),
     /// for a side-by-side shot with the flying cog.
     /// </summary>
+    /// <summary>
+    /// 0.9.17: in a row in front of Horatio, 0.8 m up, lying flat: the element's vanilla Sawblade (its Visuals, spinning
+    /// by its own animator), our thrown cog (the shared CogVisual at BoltSize, spinning, with its sparks) and our stuck
+    /// cog (a real StuckCog, full). Ticked every frame by <see cref="TickLineup"/>.
+    /// </summary>
+    private static string ShowLineup(int element)
+    {
+        try
+        {
+            ClearLineup();
+            var me = Horatios.LocalHoratio != null ? Horatios.LocalHoratio.currentGameplayPlayer : null;
+            var cam = Camera.main;
+            if (me == null || cam == null) return "no Horatio or camera";
+            var right = cam.transform.right;
+            right.y = 0f;
+            right.Normalize();
+            var toCam = -cam.transform.forward;
+            toCam.y = 0f;
+            toCam.Normalize();
+            _lineCentre = me.transform.position + toCam * 2.6f + Vector3.up * 0.8f;
+            _lineup = new GameObject("HourglassMage_SelfTestLineup");
+            _lineup.transform.position = _lineCentre;
+            var el = (ElementType)element;
+            var look = ElementColorsGame.For(el);
+            string done = "";
+
+            // the vanilla Sawblade of this element
+            var box = CharacterInfoDisplay.GetSpellData(SpellType.Sawblade)?.Configuration?.PrefabContainer;
+            GameObject? prefab = null;
+            try
+            {
+                prefab = box != null ? box.GetPrefab(el) : null;
+            }
+            catch (Exception)
+            {
+                // not a Sawblade element
+            }
+
+            prefab ??= box != null ? box.DefaultPrefab : null;
+            if (prefab != null)
+            {
+                Transform? visuals = null;
+                for (int i = 0; i < prefab.transform.childCount; i++)
+                    if (prefab.transform.GetChild(i).name.StartsWith("Visual"))
+                        visuals = prefab.transform.GetChild(i);
+                var copy = UnityEngine.Object.Instantiate((visuals ?? prefab.transform).gameObject, _lineup.transform, false);
+                foreach (var mb in copy.GetComponentsInChildren<MonoBehaviour>(true))
+                    if (mb != null)
+                        UnityEngine.Object.Destroy(mb);
+                copy.transform.position = _lineCentre - right * 2.5f;
+                copy.SetActive(true);
+                done += $"vanilla '{prefab.name}' left";
+            }
+
+            // our thrown cog
+            _lineThrownHolder = new GameObject("Thrown").transform;
+            _lineThrownHolder.SetParent(_lineup.transform, false);
+            _lineThrownHolder.position = _lineCentre;
+            _lineThrownHolder.localScale = Vector3.one * (SpellConfig.BoltSize.Value / 2f);
+            _lineThrown = new CogVisual(_lineThrownHolder, "Cog");
+            _lineThrown.SetElement(el, look);
+            var sparkAt = new GameObject("ThrownSparks").transform;
+            sparkAt.SetParent(_lineup.transform, false);
+            sparkAt.position = _lineCentre;
+            BoltTrail.CogSparks(sparkAt, el, look, SpellConfig.BoltSize.Value / 2f);
+            done += $", thrown ({_lineThrown.Describe()}) middle";
+
+            // our stuck cog, full
+            _lineStuckAt = _lineCentre + right * 1.9f;
+            _lineStuck = StuckCog.Create(null, _lineStuckAt, el, look);
+            done += _lineStuck != null ? ", stuck (full) right" : ", no stuck cog";
+            return done;
+        }
+        catch (Exception ex)
+        {
+            return $"failed ({ex.Message})";
+        }
+    }
+
+    private static void TickLineup()
+    {
+        if (_lineup == null) return;
+        float now = Time.time;
+        _lineSpin = (_lineSpin + SpellConfig.BoltSpin.Value * Time.deltaTime) % 360f;
+        if (_lineThrown != null && _lineThrownHolder != null)
+        {
+            _lineThrownHolder.rotation = Quaternion.Euler(90f, 0f, 0f);
+            _lineThrown.Tick(0f, now, _lineSpin);
+        }
+
+        _lineStuck?.Update(1f, now, Time.deltaTime, _lineStuckAt);
+    }
+
+    private static void ClearLineup()
+    {
+        _lineThrown?.Destroy();
+        _lineThrown = null;
+        _lineStuck?.Vanish();
+        _lineStuck = null;
+        if (_lineup != null) UnityEngine.Object.Destroy(_lineup);
+        _lineup = null;
+    }
+
     private static string ShowVanillaPair()
     {
         try
