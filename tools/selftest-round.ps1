@@ -105,7 +105,9 @@ $started = Get-Date
 $env:SteamAppId = $AppId
 $env:SteamGameId = $AppId
 $target = Join-Path $BepInEx 'core\BepInEx.Unity.IL2CPP.dll'
-$proc = Start-Process -FilePath $Game -ArgumentList @('--doorstop-enabled', 'true', '--doorstop-target-assembly', "`"$target`"") -PassThru
+# the primary monitor, a fixed 1600x900 window (a test game on the second, vertical monitor got stuck)
+$proc = Start-Process -FilePath $Game -ArgumentList @('--doorstop-enabled', 'true', '--doorstop-target-assembly', "`"$target`"",
+    '-monitor', '1', '-screen-fullscreen', '0', '-screen-width', '1600', '-screen-height', '900') -PassThru
 Write-Output "Launched the game (pid $($proc.Id))."
 Write-Lock $proc.Id
 $deadline = $started.AddSeconds($TimeoutSeconds)
