@@ -62,7 +62,8 @@ internal static class SpellConfig
     public static ConfigEntry<FrameMaterialMode> FrameMaterial = null!;
     public static ConfigEntry<FieldStyleMode> FieldStyle = null!;
     public static ConfigEntry<bool> BoltVanillaCore = null!;
-    public static ConfigEntry<float> EarthTickCooldown = null!;
+    public static ConfigEntry<float> EarthTickCooldown = null!, TickNearFullAt = null!;
+    public static ConfigEntry<int> LightningTickBounces = null!;
     public static ConfigEntry<bool> Sounds = null!;
     public static ConfigEntry<bool> PopShake = null!;
     public static ConfigEntry<string> SoundStick = null!, SoundHit = null!, SoundPop = null!;
@@ -123,6 +124,10 @@ internal static class SpellConfig
             "freeze, its immunity respected). Always: no Dark cap, the 8 % freeze from any fill.");
         EarthTickCooldown = cfg.Bind(W, "EarthTickCooldown", 1.5f,
             new ConfigDescription("0.9.14: the least time between two Earth tick cracks on the same enemy, in seconds (0.9.7-0.9.13: 1.0).", new AcceptableValueRange<float>(0.5f, 10f)));
+        TickNearFullAt = cfg.Bind(W, "TickNearFullAt", 0.7f,
+            new ConfigDescription("0.9.21: TickFinishMode NearFull's threshold: from this fill Dark ticks may corrupt fully and Ice ticks may freeze.", new AcceptableValueRange<float>(0f, 1f)));
+        LightningTickBounces = cfg.Bind(W, "LightningTickBounces", 1,
+            new ConfigDescription("0.9.21: how many enemies a Lightning tick's arc reaches (1 = the arc alone, 2 = one bounce on; the proc tagging stops any chain beyond).", new AcceptableValueRange<int>(1, 4)));
         TickProcMin = cfg.Bind(W, "TickProcMin", 0.5f,
             new ConfigDescription("The tick procs' strength at an empty cog (x the small hit's damage).", new AcceptableValueRange<float>(0f, 3f)));
         TickProcMax = cfg.Bind(W, "TickProcMax", 1.0f,

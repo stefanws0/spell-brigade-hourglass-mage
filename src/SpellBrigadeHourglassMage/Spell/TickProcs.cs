@@ -116,7 +116,7 @@ internal static class TickProcs
                 WoundSystem.WithPaying(() => ih.Chill(dur, chill, info, hc));
                 Count(w, "Ice chill");
                 // 0.9.10 (TickFinishMode): near full (or Always) a small freeze chance, half the vanilla freeze, its immunity respected
-                if (TickFinish.Unlocked(SpellConfig.TickFinish.Value, st.Fill))
+                if (TickFinish.Unlocked(SpellConfig.TickFinish.Value, st.Fill, SpellConfig.TickNearFullAt.Value))
                 {
                     var dc = cfg?.IceDoubleEffectConfiguration;
                     float fdur = (dc != null ? dc.FreezeDuration : 1.5f) * 0.5f;
@@ -152,7 +152,7 @@ internal static class TickProcs
                 // enemy's own calculator, and none is sent once the next would pass half
                 float before = calc.CorruptionValue;
                 // 0.9.10 (TickFinishMode): near full (or Always) the ticks may corrupt fully; otherwise half the threshold at most
-                bool finish = TickFinish.Unlocked(SpellConfig.TickFinish.Value, st.Fill);
+                bool finish = TickFinish.Unlocked(SpellConfig.TickFinish.Value, st.Fill, SpellConfig.TickNearFullAt.Value);
                 if (!finish && (st.Corruption + st.LastDarkStep > 0.5f * threshold || before + st.LastDarkStep >= threshold))
                 {
                     Count(w, "Dark capped");
@@ -191,7 +191,7 @@ internal static class TickProcs
                     }
                 }
 
-                WoundSystem.WithPaying(() => lh.StartLightningChain(hc, dmg, 1, info, onBounce!));
+                WoundSystem.WithPaying(() => lh.StartLightningChain(hc, dmg, SpellConfig.LightningTickBounces.Value, info, onBounce!));
                 Count(w, partner != 0 ? "Lightning arc (+partner)" : "Lightning arc");
                 break;
             }

@@ -30,8 +30,11 @@ public static class TickFinish
 {
     public const float NearFull = 0.7f, FreezeChance = 0.08f;
 
-    public static bool Unlocked(TickFinishMode mode, float fill) =>
-        mode == TickFinishMode.Always || mode == TickFinishMode.NearFull && fill >= NearFull;
+    public static bool Unlocked(TickFinishMode mode, float fill) => Unlocked(mode, fill, NearFull);
+
+    /// <summary>0.9.21: with the NearFull threshold from the config (Wound.TickNearFullAt).</summary>
+    public static bool Unlocked(TickFinishMode mode, float fill, float nearFull) =>
+        mode == TickFinishMode.Always || mode == TickFinishMode.NearFull && fill >= nearFull;
 }
 
 public enum WoundDotMode
