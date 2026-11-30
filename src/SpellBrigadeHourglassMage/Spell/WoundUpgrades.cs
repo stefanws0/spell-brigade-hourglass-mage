@@ -294,7 +294,7 @@ internal static class WoundUpgrades
         private sealed class Flight
         {
             public Transform T = null!;
-            public EnemyHealthContainer Target = null!;
+            public HealthContainer Target = null!;
             public Vector3 From, Side;
             public float Start;
             public ulong Owner;
@@ -331,7 +331,7 @@ internal static class WoundUpgrades
         }
 
         /// <summary>A cog flying from <paramref name="from"/> to <paramref name="target"/> for show only (Chain bounces, Overkill jumps).</summary>
-        public static void FlyVisual(Vector3 from, EnemyHealthContainer target)
+        public static void FlyVisual(Vector3 from, HealthContainer target)
         {
             var go = new GameObject("HourglassMage_BounceCog");
             var cog = FrameMeshes.Get(FrameMeshes.CogName);

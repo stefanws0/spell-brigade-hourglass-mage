@@ -15,6 +15,13 @@
 - Fix (Stefan): the end-of-run stats showed Borrowed Time as "Astral Orbs" with the Orb's picture (the run is over,
   so the in-run swaps were off). The end screen's spell rows now show Borrowed Time's name and icon on a Horatio's
   row; other players' Orbs stay Astral Orbs (EndScreenTests). Untested on a live end screen.
+- Cogs on scroll boxes and other structures (Stefan; their dot too): breakable props have the plain HealthContainer,
+  which the damage hook didn't watch, so the bolt hit them but no cog stuck. The hook now also watches that (not
+  enemies' or players' health): the cog sticks and floats above the structure, its small hits and its pop damage it
+  (through its hitbox, else straight off its health), and the pop burst, Chain, Overkill and the +1 cog can reach
+  structures, enemies first. A structure destroyed under a cog is handled like a dying enemy. The WoundOnly self-test
+  puts a cog on the nearest structure and checks that it took damage or broke. Clients don't see cogs on structures
+  (the cog sync goes by enemy id).
 - Hardening after a native FMOD crash right after a pop (round 28): every mod sound plays only at a captured, finite
   position and while FMOD runs; pop and hit sounds are limited to one per 0.05 s (Chain fan-out and Last Grain's
   ripple can pop many cogs in one frame); Last Grain's snapshot is stopped and released only while its handle is

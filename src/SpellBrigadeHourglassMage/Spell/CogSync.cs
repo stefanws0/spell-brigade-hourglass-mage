@@ -54,7 +54,7 @@ internal static class CogSync
     }
 
     /// <summary>A show-only flight: <paramref name="kind"/> 0 Chain, 1 Overkill, 2 +1 cog.</summary>
-    public static void HostFlight(Vector3 from, EnemyHealthContainer? target, byte kind)
+    public static void HostFlight(Vector3 from, HealthContainer? target, byte kind)
     {
         if (target == null || ModClients.Count == 0) return;
         var e = WoundSystem.EnemyOf(target);

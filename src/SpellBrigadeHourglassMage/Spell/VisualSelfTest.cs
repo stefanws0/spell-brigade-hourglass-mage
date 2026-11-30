@@ -431,12 +431,44 @@ internal static partial class VisualSelfTest
                     WoundUpgrades.Grant(-1);
                     WoundSystem.DebugClearWounds();
                     DebugElement = null;
-                    _step = 999;
+                    _step = 240; // 0.9.23: then a cog on a scroll box / structure
                     break;
                 }
 
                 _waitUntil = real + 0.03f;
                 break;
+
+            // ---- 0.9.23 (Stefan: cogs on scroll boxes and other structures, their dot too): one cog on the nearest
+            // structure; after its life it must have taken damage (dot ticks and the pop) or be broken
+            case 240:
+            {
+                var (sh, before, name) = WoundSystem.DebugWoundStructure(now, LocalPlayerPos());
+                _structure = sh;
+                _structureBefore = before;
+                _structureName = name;
+                ModLog.Info($"Visual self-test: structure: {(sh != null ? $"cog on '{name}' ({before:0} health)" : name)}.");
+                if (sh == null)
+                {
+                    _step = 999;
+                    break;
+                }
+
+                var sc = WoundSystem.DebugFullestCog();
+                if (sc.HasValue) DebugCapture.CloseUp(_dir, "structure_cog", sc.Value.Centre, 1.4f);
+                _step = 241;
+                _waitUntil = real + SpellConfig.WoundDuration.Value + 1.2f;
+                break;
+            }
+            case 241:
+            {
+                bool gone = _structure == null || _structure.WasCollected || !_structure.gameObject.activeInHierarchy || _structure.CurrentHealth <= 0f;
+                float after = gone ? 0f : _structure!.CurrentHealth;
+                bool pass = gone || after < _structureBefore;
+                ModLog.Info($"Visual self-test: structure check {(pass ? "PASS" : "FAIL")}: '{_structureName}' {_structureBefore:0} -> {(gone ? "broken" : after.ToString("0"))}.");
+                _structure = null;
+                _step = 999;
+                break;
+            }
 
             // ---- 0.9.17: Soak: the run plays on its own for 75 s (early-game damage for the Test Kit's log)
             case 300:
@@ -887,7 +919,9 @@ internal static partial class VisualSelfTest
         return Vector3.zero;
     }
 
-    private static float _bounceSeen = -10f;
+    private static float _bounceSeen = -10f, _structureBefore;
+    private static HealthContainer? _structure;
+    private static string _structureName = "";
     private static Enemy? _dummy;
     private static int _despawned, _loggedDummy;
 

@@ -55,6 +55,15 @@ public class WoundTargetTests
     }
 
     [Fact]
+    public void ChainPrefersAnEnemyOverACloserStructure()
+    {
+        float enemyFar = WoundTarget.Preference(25f, true);  // an enemy 5 m away
+        float boxNear = WoundTarget.Preference(1f, false);   // a scroll box 1 m away
+        Assert.True(enemyFar < boxNear);
+        Assert.True(WoundTarget.Preference(1f, false) < WoundTarget.Preference(4f, false)); // among structures, the nearer
+    }
+
+    [Fact]
     public void ThenParentsThenChildrenThenNothing()
     {
         var parent = new Hb();

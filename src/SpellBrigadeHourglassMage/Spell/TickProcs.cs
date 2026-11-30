@@ -188,7 +188,7 @@ internal static class TickProcs
                         onBounce = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<SpellTarget>>(new Action<SpellTarget>(t =>
                         {
                             if (p0 != 0) OnBounce(w, t, p0, pAmt, owner, stats);
-                            var thc = t != null ? t._HealthContainer_k__BackingField?.TryCast<EnemyHealthContainer>() : null;
+                            var thc = t != null ? t._HealthContainer_k__BackingField?.TryCast<HealthContainer>() : null;
                             if (thc != null) WoundSystem.OnArcBounce(w, thc, Time.time);
                         }));
                     }

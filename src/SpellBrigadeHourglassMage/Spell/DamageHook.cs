@@ -48,6 +48,7 @@ internal static class DamageHook
                 postfix: new HarmonyMethod(AccessTools.Method(typeof(DamageHook), nameof(Postfix))));
             _installed = true;
             ModLog.Info($"Borrowed Time: damage hook on {Label} ({why}).");
+            InstallProps(harmony, flags);
         }
         catch (Exception ex)
         {
@@ -55,7 +56,61 @@ internal static class DamageHook
         }
     }
 
-    private static void Prefix(EnemyHealthContainer __instance, out float __state)
+    /// <summary>
+    /// 0.9.23 (Stefan: cogs on scroll boxes and other structures): breakable props (BreakableProp) and other targets
+    /// have the base HealthContainer, whose RemoveHealthOnOwner the enemy hook doesn't see. The same hook on the base
+    /// method, for anything that is neither an enemy's nor a player's health (those have their own overrides).
+    /// </summary>
+    private static void InstallProps(Harmony harmony, BindingFlags flags)
+    {
+        const string label = "HealthContainer.RemoveHealthOnOwner(float, DamageInfo)";
+        try
+        {
+            var method = typeof(HealthContainer).GetMethod(nameof(HealthContainer.RemoveHealthOnOwner), flags, null, new[] { typeof(float), typeof(DamageInfo) }, null);
+            if (method == null || !NativeCode.CanPatch(method, label, out var why))
+            {
+                ModLog.Warn($"Borrowed Time: not patching {label}; cogs don't stick to scroll boxes and other structures.");
+                return;
+            }
+
+            harmony.Patch(method,
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(DamageHook), nameof(PropPrefix))),
+                postfix: new HarmonyMethod(AccessTools.Method(typeof(DamageHook), nameof(PropPostfix))));
+            ModLog.Info($"Borrowed Time: damage hook on {label} ({why}): structures take cogs too.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn($"Borrowed Time: could not patch {label}: {ex.Message}; structures take no cogs.");
+        }
+    }
+
+    private static bool IsStructure(HealthContainer hc) =>
+        hc.TryCast<EnemyHealthContainer>() == null && hc.TryCast<PlayerHealthContainer>() == null;
+
+    private static void PropPrefix(HealthContainer __instance, out float __state)
+    {
+        __state = -1f;
+        try
+        {
+            if (__instance != null && IsStructure(__instance)) PrefixCore(__instance, out __state);
+        }
+        catch (Exception ex)
+        {
+            Fail(ex);
+        }
+    }
+
+    private static void PropPostfix(HealthContainer __instance, float amount, DamageInfo damageSource, float __state)
+    {
+        if (__state >= 0f) PostfixCore(__instance, amount, damageSource, __state);
+    }
+
+    private static void Prefix(EnemyHealthContainer __instance, out float __state) => PrefixCore(__instance, out __state);
+
+    private static void Postfix(EnemyHealthContainer __instance, float amount, DamageInfo damageSource, float __state) =>
+        PostfixCore(__instance, amount, damageSource, __state);
+
+    private static void PrefixCore(HealthContainer __instance, out float __state)
     {
         __state = -1f;
         if (!WoundSystem.IsHost || _errors >= 5) return;
@@ -69,7 +124,7 @@ internal static class DamageHook
         }
     }
 
-    private static void Postfix(EnemyHealthContainer __instance, float amount, DamageInfo damageSource, float __state)
+    private static void PostfixCore(HealthContainer __instance, float amount, DamageInfo damageSource, float __state)
     {
         if (__state < 0f || __instance == null) return;
         try

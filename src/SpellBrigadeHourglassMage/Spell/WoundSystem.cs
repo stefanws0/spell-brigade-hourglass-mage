@@ -22,7 +22,7 @@ internal static class WoundSystem
 {
     internal sealed class Refs
     {
-        public EnemyHealthContainer Health = null!;
+        public HealthContainer Health = null!;
         public Enemy? Enemy;
         public ElementColors Look = ElementLook.Gold;
         public ElementType Element;
@@ -89,7 +89,7 @@ internal static class WoundSystem
     public static bool IsWoundHit(PlayerSpellDamageInfo? info) => info != null && info.SpellId == WoundTag;
 
     /// <summary>From the damage hook: a wound-originated proc landed on a wounded enemy and was not counted.</summary>
-    public static void OnSuppressed(EnemyHealthContainer hc, string what)
+    public static void OnSuppressed(HealthContainer hc, string what)
     {
         var w = Book.Get(Key(hc));
         if (w == null) return;
@@ -170,7 +170,7 @@ internal static class WoundSystem
     }
 
     /// <summary>Has a cog of cast <paramref name="cast"/> already been in this enemy?</summary>
-    public static bool WasVisited(long cast, EnemyHealthContainer hc) => Visited.Contains((cast, Key(hc)));
+    public static bool WasVisited(long cast, HealthContainer hc) => Visited.Contains((cast, Key(hc)));
 
     public static long CastOf(ulong owner) => CurrentCast.TryGetValue(owner, out var c) ? c : NewCast(owner);
 
@@ -185,9 +185,9 @@ internal static class WoundSystem
 
     public static float LastPopAt = -10f;
 
-    public static bool HasWound(EnemyHealthContainer hc) => Book.Has(Key(hc));
+    public static bool HasWound(HealthContainer hc) => Book.Has(Key(hc));
 
-    public static long Key(EnemyHealthContainer hc) => hc.Pointer.ToInt64();
+    public static long Key(HealthContainer hc) => hc.Pointer.ToInt64();
 
     public static void Tick(float now)
     {
@@ -264,7 +264,7 @@ internal static class WoundSystem
     // ------------------------------------------------------------------ from the damage hook
 
     /// <summary>A Borrowed Time cog of <paramref name="owner"/> hit <paramref name="hc"/>: stick a wound (or extend it).</summary>
-    public static void OnCogHit(EnemyHealthContainer hc, ulong owner, float now, ElementType element = ElementType.None, long cast = 0, int depth = 0, bool arcCog = false)
+    public static void OnCogHit(HealthContainer hc, ulong owner, float now, ElementType element = ElementType.None, long cast = 0, int depth = 0, bool arcCog = false)
     {
         if (!Alive(hc)) return;
         if (cast == 0) cast = CastOf(owner);
@@ -324,7 +324,7 @@ internal static class WoundSystem
     /// From the damage hook: <paramref name="hc"/> lost <paramref name="lost"/> health from <paramref name="source"/>
     /// (not a damage-over-time tick). Each source adds at most one tick per 0.1 s.
     /// </summary>
-    public static void OnDamage(EnemyHealthContainer hc, float lost, long source, string kind = "?", ulong? player = null)
+    public static void OnDamage(HealthContainer hc, float lost, long source, string kind = "?", ulong? player = null)
     {
         var w = Book.Get(Key(hc));
         if (w == null) return;
@@ -373,12 +373,12 @@ internal static class WoundSystem
         var hc = w.Payload.Health;
         var hb = w.Payload.Hitbox ?? HitboxOf(hc, w.Payload.Enemy);
         var id = Horatios.Get(w.Owner);
-        if (dmg <= 0f || hb == null || id?.Stats == null || !Alive(hc)) return;
+        if (dmg <= 0f || id?.Stats == null || !Alive(hc)) return;
         Paying = true;
         try
         {
             // 0.9.3 (balance): the small hits set off no element effect (Element None) and never roll a crit
-            hb.Hit(WoundInfo(w.Owner, id.Stats, dmg, ElementType.None, rollCrit: false));
+            Strike(hb, hc, WoundInfo(w.Owner, id.Stats, dmg, ElementType.None, rollCrit: false));
             w.Payload.LastTick = dmg;
             // 0.9.6: and the tick's mini element effect, growing with the fill (TickProcs)
             if (SpellConfig.TickProcs.Value && Alive(hc)) TickProcs.Run(w, dmg, w.Owner, id.Stats, _s.MaxTicks, Time.time);
@@ -450,7 +450,7 @@ internal static class WoundSystem
     }
 
     /// <summary>The recording as one hit of the cast's element on <paramref name="target"/>.</summary>
-    private static void Payout(Wound<Refs> w, EnemyHealthContainer target, Enemy? targetEnemy, Vector3 at)
+    private static void Payout(Wound<Refs> w, HealthContainer target, Enemy? targetEnemy, Vector3 at)
     {
         int floor = WoundMath.FloorAt(Math.Min(_s.MaxTicks, SpellConfig.PopMinTicks.Value), PartyLevel(),
             SpellConfig.PopFloorFullUntilLevel.Value, SpellConfig.PopFloorGoneAtLevel.Value);
@@ -462,7 +462,7 @@ internal static class WoundSystem
         var identity = Horatios.Get(w.Owner);
         var playerStats = identity?.Stats;
         var hb = HitboxOf(target, targetEnemy ?? FindEnemy(target));
-        if (playerStats == null || hb == null) return;
+        if (playerStats == null) return;
         Paying = true;
         try
         {
@@ -484,7 +484,7 @@ internal static class WoundSystem
             }
             else info.CriticalChance = 0f; // a plain number: no second roll on top of the recorded hits
 
-            hb.Hit(info);
+            Strike(hb, target, info);
         }
         finally
         {
@@ -512,17 +512,16 @@ internal static class WoundSystem
     /// counts a tick from it, and no proc chains), and a wounded one gains 1 tick directly. Pops only come from timers,
     /// so a burst never sets off another pop.
     /// </summary>
-    private static void PopBurst(Wound<Refs> w, EnemyHealthContainer target, Vector3 at, float damage, IPlayerStats stats)
+    private static void PopBurst(Wound<Refs> w, HealthContainer target, Vector3 at, float damage, IPlayerStats stats)
     {
         if (damage <= 0f) return;
         float r = SpellConfig.PopBurstRadius.Value;
-        var hits = new List<(Hitbox Hb, EnemyHealthContainer H)>();
+        var hits = new List<(Hitbox? Hb, HealthContainer H)>();
         foreach (var (h, e, _) in Around(at, r))
         {
             if (h.Pointer == target.Pointer || !Alive(h)) continue;
             if (e != null && !e.gameObject.activeInHierarchy) continue;
-            var hb = HitboxOf(h, e);
-            if (hb != null) hits.Add((hb, h)); // 0.9.23: statues too
+            hits.Add((HitboxOf(h, e), h)); // 0.9.23: statues and structures too
         }
 
         if (hits.Count == 0) return;
@@ -532,7 +531,7 @@ internal static class WoundSystem
             foreach (var (hb, h) in hits)
             {
                 var info = WoundInfo(w.Owner, stats, damage, w.Payload.Element, rollCrit: false);
-                hb.Hit(info);
+                Strike(hb, h, info);
                 BurstHits++;
                 if (Book.Record(Key(h), damage, _s.Mode, _s.WoundRecord, _s.MaxTicks))
                 {
@@ -603,7 +602,7 @@ internal static class WoundSystem
     }
 
     /// <summary>0.9.23 option B: a Lightning tick arc reached <paramref name="hc"/>: plant a small cog there (see <see cref="WoundVariants.ArcPlants"/>).</summary>
-    public static void OnArcBounce(Wound<Refs> source, EnemyHealthContainer hc, float now)
+    public static void OnArcBounce(Wound<Refs> source, HealthContainer hc, float now)
     {
         if (!WoundVariants.ArcPlants(SpellConfig.LightningArcCogs.Value, source.Payload.ArcCog, Book.Has(Key(hc))) || !Alive(hc)) return;
         OnCogHit(hc, source.Owner, now, source.Payload.Element, source.CastId, 0, arcCog: true);
@@ -661,7 +660,7 @@ internal static class WoundSystem
     private static Vector3 Pos(Refs r) => r.Enemy != null ? r.Enemy.transform.position : r.LastPos;
 
     /// <summary>0.9.22 cog sync: the enemy behind a health container (for its NetworkObjectId).</summary>
-    public static Enemy? EnemyOf(EnemyHealthContainer hc) => FindEnemy(hc);
+    public static Enemy? EnemyOf(HealthContainer hc) => FindEnemy(hc);
 
     /// <summary>0.9.22 cog sync: every stuck cog as it is now (enemy id, element, fill, where it floats and its offset).</summary>
     public static void Snapshot(List<CogEvent> into)
@@ -779,19 +778,19 @@ internal static class WoundSystem
     /// PetrifiedEnemy: health and a hitbox but no Enemy), so Chain, Overkill, the transfer and the pop burst reach statues
     /// as vanilla area damage does. A statue's Enemy is null.
     /// </summary>
-    private static IEnumerable<(EnemyHealthContainer h, Enemy? e, float d)> Around(Vector3 at, float range)
+    private static IEnumerable<(HealthContainer h, Enemy? e, float d)> Around(Vector3 at, float range)
     {
-        var enemies = new List<(EnemyHealthContainer H, Enemy? E)>();
+        var enemies = new List<(HealthContainer H, Enemy? E)>();
         var all = Enemy.AllEnemies;
         if (all != null)
             foreach (var e in all)
             {
                 var hb = e != null ? e.hitbox : null;
-                var h = hb != null ? hb.HealthContainer?.TryCast<EnemyHealthContainer>() : null;
+                var h = hb != null ? hb.HealthContainer?.TryCast<HealthContainer>() : null;
                 if (h != null) enemies.Add((h, e));
             }
 
-        var statues = new List<(EnemyHealthContainer H, Enemy? E)>();
+        var statues = new List<(HealthContainer H, Enemy? E)>();
         foreach (var h in Statues.Live()) statues.Add((h, null));
         foreach (var (t, d) in WoundTarget.Around(enemies, statues, t => Key(t.H),
                      t => { var p = t.E != null ? t.E.transform.position : t.H.transform.position; return (p.x, p.z); },
@@ -799,14 +798,15 @@ internal static class WoundSystem
             yield return (t.H, t.E, d);
     }
 
-    private static (EnemyHealthContainer? h, Enemy? e) Nearest(Vector3 at, float range, long except, bool skipWounded, long cast)
+    private static (HealthContainer? h, Enemy? e) Nearest(Vector3 at, float range, long except, bool skipWounded, long cast)
     {
-        EnemyHealthContainer? best = null;
+        HealthContainer? best = null;
         Enemy? bestE = null;
         float bestD = float.MaxValue;
-        foreach (var (h, e, d) in Around(at, range))
+        foreach (var (h, e, d0) in Around(at, range))
         {
             long k = Key(h);
+            float d = WoundTarget.Preference(d0, e != null); // 0.9.23: enemies before statues and structures
             if (k == except || skipWounded && Book.Has(k) || cast != 0 && Visited.Contains((cast, k)) || d >= bestD) continue;
             bestD = d;
             best = h;
@@ -817,26 +817,43 @@ internal static class WoundSystem
     }
 
     /// <summary>The (<paramref name="skip"/>+1)-th nearest enemy within <paramref name="range"/> no cog of <paramref name="cast"/> has been in.</summary>
-    public static EnemyHealthContainer? NearestFor(Vector3 from, float range, long cast, int skip)
+    public static HealthContainer? NearestFor(Vector3 from, float range, long cast, int skip)
     {
-        var list = new List<(float d, EnemyHealthContainer h)>();
-        foreach (var (h, _, d) in Around(from, range))
+        var list = new List<(float d, HealthContainer h)>();
+        foreach (var (h, e, d) in Around(from, range))
             if (!Visited.Contains((cast, Key(h))))
-                list.Add((d, h));
+                list.Add((WoundTarget.Preference(d, e != null), h)); // 0.9.23: enemies first
         list.Sort((a, b) => a.d.CompareTo(b.d));
         return list.Count > skip ? list[skip].h : list.Count > 0 ? list[list.Count - 1].h : null;
     }
 
-    private static int _loggedStatue;
+    private static int _loggedStatue, _loggedStrike;
+
+    /// <summary>
+    /// 0.9.23: a wound's hit: through the target's hitbox (the game's own hit: element, crits, popups, kill credit),
+    /// else, for a structure with no hitbox, straight off its health. A target destroyed meanwhile is skipped.
+    /// </summary>
+    private static void Strike(Hitbox? hb, HealthContainer? hc, PlayerSpellDamageInfo info)
+    {
+        if (hb != null && !hb.WasCollected)
+        {
+            hb.Hit(info);
+            return;
+        }
+
+        if (!Alive(hc)) return;
+        hc!.RemoveHealth(info.Damage, info, false);
+        if (_loggedStrike++ < 3) ModLog.Info($"Borrowed Time: '{hc.gameObject.name}' has no hitbox (a structure); its wound takes the health off directly.");
+    }
 
     /// <summary>0.9.23: the objective statues (PetrifiedEnemy) standing now, by their health containers; looked up once a second.</summary>
     private static class Statues
     {
-        private static readonly List<EnemyHealthContainer> Found = new();
+        private static readonly List<HealthContainer> Found = new();
         private static float _next = -1f;
         private static int _logged;
 
-        public static List<EnemyHealthContainer> Live()
+        public static List<HealthContainer> Live()
         {
             float now = Time.unscaledTime;
             if (now < _next) return Found;
@@ -848,8 +865,17 @@ internal static class WoundSystem
                 {
                     var p = o != null ? o.TryCast<PetrifiedEnemy>() : null;
                     if (p == null || !p.isActiveAndEnabled) continue;
-                    var h = p.GetComponent<EnemyHealthContainer>() ?? p.GetComponentInChildren<EnemyHealthContainer>();
+                    var h = p.GetComponent<HealthContainer>() ?? p.GetComponentInChildren<HealthContainer>();
                     if (h != null && h.CurrentHealth > 0f) Found.Add(h);
+                }
+
+                // 0.9.23 (Stefan): scroll boxes and other breakable structures
+                foreach (var o in UnityEngine.Object.FindObjectsOfType(Il2CppInterop.Runtime.Il2CppType.Of<BreakableProp>()))
+                {
+                    var p = o != null ? o.TryCast<BreakableProp>() : null;
+                    if (p == null || !p.isActiveAndEnabled) continue;
+                    var h = p.GetComponent<HealthContainer>() ?? p.GetComponentInParent<HealthContainer>() ?? p.GetComponentInChildren<HealthContainer>();
+                    if (h != null && h.CurrentHealth > 0f && !Found.Contains(h)) Found.Add(h);
                 }
             }
             catch (Exception ex)
@@ -863,7 +889,7 @@ internal static class WoundSystem
     }
 
     /// <summary>0.9.23: the hitbox a wound hits through: the Enemy's, else a statue's own (see <see cref="WoundTarget"/>).</summary>
-    private static Hitbox? HitboxOf(EnemyHealthContainer? hc, Enemy? enemy)
+    private static Hitbox? HitboxOf(HealthContainer? hc, Enemy? enemy)
     {
         if (enemy != null && enemy.hitbox != null) return enemy.hitbox;
         if (hc == null) return null;
@@ -881,7 +907,7 @@ internal static class WoundSystem
         }
     }
 
-    private static Enemy? FindEnemy(EnemyHealthContainer hc)
+    private static Enemy? FindEnemy(HealthContainer hc)
     {
         var all = Enemy.AllEnemies;
         if (all == null) return null;
@@ -895,7 +921,7 @@ internal static class WoundSystem
         return null;
     }
 
-    private static bool Alive(EnemyHealthContainer? hc)
+    private static bool Alive(HealthContainer? hc)
     {
         try
         {
@@ -918,7 +944,7 @@ internal static class WoundSystem
         var body = me != null ? me.currentGameplayPlayer : null;
         var stats = Horatios.Get(me != null ? me.OwnerClientId : 0UL)?.Stats;
         if (me == null || body == null || stats == null) return "nobody (no Horatio)";
-        var list = new List<(float d, EnemyHealthContainer h)>();
+        var list = new List<(float d, HealthContainer h)>();
         foreach (var (h, _, d) in Around(body.transform.position, 60f))
             if (!wounded || Book.Has(Key(h)))
                 list.Add((d, h));
@@ -955,7 +981,7 @@ internal static class WoundSystem
             return 0;
         }
 
-        var list = new List<(float d, EnemyHealthContainer h)>();
+        var list = new List<(float d, HealthContainer h)>();
         foreach (var (h, _, d) in Around(body.transform.position, 60f)) list.Add((d, h));
         list.Sort((a, b) => a.d.CompareTo(b.d));
         int n = 0;
@@ -979,7 +1005,7 @@ internal static class WoundSystem
         var body = me != null ? me.currentGameplayPlayer : null;
         var cam = Camera.main;
         if (me == null || body == null || cam == null) return DebugWoundNearest(now, count);
-        var list = new List<(float d, EnemyHealthContainer h)>();
+        var list = new List<(float d, HealthContainer h)>();
         foreach (var (h, e, d) in Around(body.transform.position, 40f))
         {
             var vp = cam.WorldToViewportPoint(h.transform.position + Vector3.up);
@@ -1031,6 +1057,35 @@ internal static class WoundSystem
             }
 
         return best != null ? (best.Centre, best.Radius) : null;
+    }
+
+    /// <summary>
+    /// 0.9.23 self-test: a cog on the nearest structure (a scroll box or other breakable, not a statue), full ticks.
+    /// Returns its health container (null: none in range) and its health before.
+    /// </summary>
+    public static (HealthContainer? H, float Before, string Name) DebugWoundStructure(float now, Vector3 near)
+    {
+        var me = Horatios.LocalHoratio;
+        if (me == null) return (null, 0f, "no Horatio");
+        HealthContainer? best = null;
+        float bestD = 40f * 40f;
+        foreach (var h in Statues.Live())
+        {
+            if (h == null || h.GetComponentInParent<PetrifiedEnemy>() != null) continue;
+            float d = (h.transform.position - near).sqrMagnitude;
+            if (d < bestD)
+            {
+                bestD = d;
+                best = h;
+            }
+        }
+
+        if (best == null) return (null, 0f, "no structure within 40 m");
+        float before = best.CurrentHealth;
+        OnCogHit(best, me.OwnerClientId, now);
+        var w = Book.Get(Key(best));
+        if (w != null) w.Ticks = _s.MaxTicks;
+        return (best, before, best.gameObject.name);
     }
 
     public static void DebugClearWounds()

@@ -11,6 +11,9 @@ using System.Collections.Generic;
 /// </summary>
 public static class WoundTarget
 {
+    /// <summary>0.9.23: Chain, Overkill and the transfer go to an enemy before a statue or structure in range.</summary>
+    public static float Preference(float sqrDistance, bool isEnemy) => isEnemy ? sqrDistance : sqrDistance + 10000f;
+
     public static T? Pick<T>(T? fromEnemy, T? onObject, T? inParent, T? inChildren) where T : class =>
         fromEnemy ?? onObject ?? inParent ?? inChildren;
 
