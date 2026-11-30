@@ -78,6 +78,7 @@ internal static partial class VisualSelfTest
             SpinSteps.Clear();
             SpinRs.Clear();
             mine.ShowOnly(layer == "sparks" ? "none" : layer);
+            if (layer == "swirl") mine.DebugSwirlBoost(4f); // Default's swirl is faint at this size
             if (mySparks != null) mySparks.SetActive(layer == "sparks");
             _spinPhase = 1;
             _waitUntil = real + 0.15f;
@@ -111,6 +112,7 @@ internal static partial class VisualSelfTest
         SpinMeans[$"{cog}.{layer}"] = mean;
         ModLog.Info(FormattableString.Invariant(
             $"Visual self-test: spin check {cog} {layer}: steps {string.Join(", ", SpinSteps)} deg (counter-clockwise +), r {string.Join(", ", SpinRs.ConvertAll(x => x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))}; mean {mean:0.0} deg/step."));
+        if (layer == "swirl") mine.DebugSwirlBoost(1f);
         _spinJob++;
         _spinPhase = 0;
         _waitUntil = real + 0.05f;

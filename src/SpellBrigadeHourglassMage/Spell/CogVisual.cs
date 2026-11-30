@@ -232,6 +232,22 @@ internal sealed class CogVisual
         if (_swirlR != null) _swirlR.enabled = layer == null || layer == "swirl";
     }
 
+    private Color? _swirlKeep1, _swirlKeep2;
+
+    /// <summary>Spin check: the swirl drawn <paramref name="k"/> x brighter (1 puts it back), so a faint one can be tracked.</summary>
+    public void DebugSwirlBoost(float k)
+    {
+        if (_swirl == null) return;
+        _swirlKeep1 ??= Get(_swirl, "_Color1");
+        _swirlKeep2 ??= Get(_swirl, "_Color2");
+        SetColours(_swirl, _swirlKeep1.Value * k, _swirlKeep2.Value * k);
+        if (Mathf.Approximately(k, 1f))
+        {
+            _swirlKeep1 = null;
+            _swirlKeep2 = null;
+        }
+    }
+
     /// <summary>The core's and swirl's materials (self-test checks).</summary>
     public string Describe() => $"core '{(_core != null ? _core.name : "none")}', swirl '{(_swirl != null ? _swirl.name : "none")}'";
 
