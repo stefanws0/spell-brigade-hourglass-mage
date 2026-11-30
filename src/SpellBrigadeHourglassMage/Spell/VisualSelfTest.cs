@@ -944,7 +944,7 @@ internal static partial class VisualSelfTest
     {
         if (_lineup == null) return;
         float now = Time.time;
-        _lineSpin = (_lineSpin + SpellConfig.BoltSpin.Value * Time.deltaTime * SpinScale) % 360f;
+        _lineSpin = (_lineSpin - SpellConfig.BoltSpin.Value * Time.deltaTime * SpinScale) % 360f; // as ProjectileLook: counter-clockwise
         if (_lineThrown != null && _lineThrownHolder != null)
         {
             _lineThrownHolder.rotation = Quaternion.Euler(90f, 0f, 0f);

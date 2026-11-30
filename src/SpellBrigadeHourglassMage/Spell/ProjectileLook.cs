@@ -219,7 +219,9 @@ internal static class ProjectileLook
                 look.ClearTrail = false;
                 BoltTrail.Clear(look.Trails);
             }
-            look.Spin = (look.Spin + SpellConfig.BoltSpin.Value * dt) % 360f;
+            // 0.9.18 spin check (thrown -8.3 deg/step clockwise, stuck +10.7 counter-clockwise; Stefan: thrown = stuck):
+            // the thrown cog turns the stuck cog's way, counter-clockwise on screen
+            look.Spin = (look.Spin - SpellConfig.BoltSpin.Value * dt) % 360f;
             // flat to the ground like the flying Sawblade; the body turns inside it (CogVisual), the core and swirl stay
             look.Gear.rotation = Quaternion.Euler(90f, 0f, 0f);
             look.Cog.Tick(0f, Time.time, look.Spin);

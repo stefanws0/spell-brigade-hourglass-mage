@@ -133,6 +133,14 @@ internal static partial class VisualSelfTest
             }
         }
 
+        // thrown = stuck: both bodies must turn the same way on screen
+        if (SpinMeans.TryGetValue("thrown.body", out var tb) && SpinMeans.TryGetValue("stuck.body", out var sb))
+        {
+            bool same = Math.Sign(tb) == Math.Sign(sb) && Math.Abs(tb) >= 1.5f && Math.Abs(sb) >= 1.5f;
+            if (!same) pass = false;
+            verdicts.Insert(0, FormattableString.Invariant($"bodies {(same ? "same way" : "OPPOSITE")} (thrown {tb:0.0}, stuck {sb:0.0})"));
+        }
+
         ModLog.Info($"Visual self-test: spin check {(pass ? "PASS" : "FAIL")}: {string.Join("; ", verdicts)}.");
         SpinScale = 1f;
         HideHalos = false;
