@@ -39,10 +39,10 @@ internal static partial class VisualSelfTest
                 SpinJobs.Add((cog, l));
         _spinJob = 0;
         _spinPhase = 0;
-        SpinScale = 0.35f;
+        SpinScale = 0.15f; // round 5: at 35 % a step reached 15-19 deg, past the 12 teeth's 15 deg alias
         HideHalos = true;
         if (_lineVanilla != null) _lineVanilla.SetActive(false);
-        ModLog.Info("Visual self-test: spin check: each layer of the thrown and the stuck cog alone, 4 frames 0.03 s apart at 35 % spin.");
+        ModLog.Info("Visual self-test: spin check: each layer of the thrown and the stuck cog alone, 6 frames 0.03 s apart at 15 % spin.");
     }
 
     /// <summary>One step of the spin check; true when it's done.</summary>
@@ -59,7 +59,7 @@ internal static partial class VisualSelfTest
         float radius = thrown ? SpellConfig.BoltSize.Value / 2f : _lineStuck.Radius;
         var (r0, r1) = layer switch
         {
-            "body" => (0.8f, 1.02f),
+            "body" => (0.25f, 1.02f), // with the 3 spokes (120 deg period), so the teeth's 30 deg can't alias
             "core" => (0.15f, 0.66f),
             "swirl" => (1.08f, 1.4f),
             _ => (0.95f, 1.7f),
@@ -104,14 +104,15 @@ internal static partial class VisualSelfTest
 
         _spinPhase++;
         _waitUntil = real + 0.03f; // a step stays under the swirl's fast scroll alias
-        if (_spinPhase <= 4) return false;
+        if (_spinPhase <= 6) return false;
 
-        float mean = 0f;
-        foreach (var st in SpinSteps) mean += st;
-        mean = SpinSteps.Count > 0 ? mean / SpinSteps.Count : 0f;
+        // the median step (one odd frame, e.g. a slow render, doesn't swing it)
+        var sorted = new List<int>(SpinSteps);
+        sorted.Sort();
+        float mean = sorted.Count == 0 ? 0f : sorted.Count % 2 == 1 ? sorted[sorted.Count / 2] : 0.5f * (sorted[sorted.Count / 2 - 1] + sorted[sorted.Count / 2]);
         SpinMeans[$"{cog}.{layer}"] = mean;
         ModLog.Info(FormattableString.Invariant(
-            $"Visual self-test: spin check {cog} {layer}: steps {string.Join(", ", SpinSteps)} deg (counter-clockwise +), r {string.Join(", ", SpinRs.ConvertAll(x => x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))}; mean {mean:0.0} deg/step."));
+            $"Visual self-test: spin check {cog} {layer}: steps {string.Join(", ", SpinSteps)} deg (counter-clockwise +), r {string.Join(", ", SpinRs.ConvertAll(x => x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))}; median {mean:0.0} deg/step."));
         if (layer == "swirl") mine.DebugSwirlBoost(1f);
         _spinJob++;
         _spinPhase = 0;
