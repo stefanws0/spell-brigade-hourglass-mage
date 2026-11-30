@@ -22,25 +22,31 @@ internal static class NetworkSetup
     {
         var nm = NetworkManager.Singleton;
         if (nm == null || Registered(nm)) return;
-        if (!CharacterSetup.Ensure() || CharacterSetup.Prefab == null) return;
+        if (!CharacterSetup.Ensure() || CharacterSetup.Built.Count == 0) return;
         if (nm.IsListening)
             ModLog.WarnOnce("late", "The network was already running when the Hourglass Mage was registered; co-op joins may be refused until the game restarts.");
         try
         {
             ModLog.Step("NetworkSetup: AddNetworkPrefab");
-            var no = CharacterSetup.Prefab.GetComponent<NetworkObject>();
             var taken = TakenHashes(nm);
-            var hash = Ids.PickFreeHash(taken);
-            if (hash != Ids.PrefabHash) ModLog.Warn($"Prefab hash {Ids.PrefabHash} is used by the game; using {hash} instead.");
-            no.GlobalObjectIdHash = hash;
-            nm.AddNetworkPrefab(CharacterSetup.Prefab);
+            int game = taken.Count;
+            foreach (var (info, _, prefab) in CharacterSetup.Built)
+            {
+                var no = prefab.GetComponent<NetworkObject>();
+                var hash = Ids.PickFreeHash(taken, info.HashSeed);
+                if (hash != Ids.Fnv1a(info.HashSeed)) ModLog.Warn($"Prefab hash of {info.Key} is used by the game; using {hash} instead.");
+                no.GlobalObjectIdHash = hash;
+                nm.AddNetworkPrefab(prefab);
+                taken.Add(hash); // the next skin's prefab can't take it either
+                ModLog.Info($"Gameplay prefab {info.PrefabName} registered with Netcode ({when}), GlobalObjectIdHash {hash}, checked against {game} game prefabs.");
+            }
+
             _registeredOn = nm.Pointer;
-            ModLog.Info($"Gameplay prefab registered with Netcode ({when}), GlobalObjectIdHash {hash}, checked against {taken.Count} game prefabs. " +
-                        "Every player in a co-op lobby needs this mod, or joining fails.");
+            ModLog.Info("Every player in a co-op lobby needs this mod (same version, same PocketWatchSkin setting), or joining fails.");
         }
         catch (Exception ex)
         {
-            ModLog.Error($"Could not register the gameplay prefab with Netcode: {ex}");
+            ModLog.Error($"Could not register the gameplay prefabs with Netcode: {ex}");
             _registeredOn = nm.Pointer; // don't retry every frame
         }
     }

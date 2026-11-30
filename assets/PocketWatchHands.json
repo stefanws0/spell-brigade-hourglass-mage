@@ -1,0 +1,19 @@
+{
+ "pivot": [
+  0.004512101411819458,
+  1.371503859758377,
+  0.23787535727024078
+ ],
+ "normal": [
+  0.0,
+  0.0,
+  1.0
+ ],
+ "up": [
+  0.0,
+  1.0,
+  0.0
+ ],
+ "faceRadius": 0.29373848309692085,
+ "note": "Unity model space (x, y, z) = Blender (-x, z, -y); hands point to 12 o'clock at rest; a positive angle about normal turns them clockwise as seen from the front"
+}

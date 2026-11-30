@@ -1,58 +1,91 @@
 namespace SpellBrigadeHourglassMage.Game;
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SpellBrigadeHourglassMage.Core;
 using UnityEngine;
 
+/// <summary>One skin's own-rig files, read once: skeleton + clips (HGA), skinned mesh (HGM), optional clock hands.</summary>
+internal sealed class SkinModel
+{
+    public SkinInfo Info = null!;
+    public HgaFile Hga = null!;
+    public HgmMesh Hgm = null!;
+    public Mesh? Mesh;
+    public HgmMesh? Hands;
+    public ClockHandsLayout? Layout;
+    public Mesh? HourMesh, MinuteMesh;
+}
+
 /// <summary>
-/// The Hourglass Mage's own skeleton (rig v6): builds the bone hierarchy from HourglassMage.hga next to the game's model,
-/// skins HourglassMage_own.hgm to it and hides Eugenie's body. Her Animator keeps running (hidden) as the source of
-/// the movement parameters and the footstep events; <see cref="HourglassAnimator"/> plays our clips on our bones.
+/// Horatio's own skeleton (rig v6): builds the bone hierarchy from a skin's .hga next to the game's model, skins the
+/// skin's .hgm to it and hides Eugenie's body. Her Animator keeps running (hidden) as the source of the movement
+/// parameters and the footstep events; <see cref="HourglassAnimator"/> plays our clips on our bones. Every skin has
+/// the same bone names and clips (the Pocket Watch's are Horatio's, fitted to its proportions).
 /// </summary>
 internal static class OwnRig
 {
-    public const string AnimFile = "HourglassMage.hga";
-    public const string MeshFile = "HourglassMage_own.hgm";
     public const string ModelName = "HourglassModel";
+    public const string BodyName = "HourglassBody";
+    public const string HandsName = "ClockHands";
+    public const string HourHandName = "HandHour";
+    public const string MinuteHandName = "HandMinute";
 
-    private static HgaFile? _hga;
-    private static HgmMesh? _hgm;
-    private static Mesh? _mesh;
-    private static bool _failed;
+    private static readonly Dictionary<int, SkinModel?> Models = new();
 
-    public static HgaFile? Anim => Load() ? _hga : null;
+    /// <summary>Sandglass (skin 0) animation, for code that doesn't know the skin.</summary>
+    public static HgaFile? Anim => Load(Skins.Sandglass)?.Hga;
 
-    public static bool Load()
+    public static SkinModel? Load(SkinInfo skin)
     {
-        if (_hga != null && _hgm != null) return true;
-        if (_failed) return false;
+        if (Models.TryGetValue(skin.SkinId, out var cached)) return cached;
+        SkinModel? m = null;
         try
         {
-            _hga = HgaFile.Read(File.ReadAllBytes(Path.Combine(TextureFiles.Folder, AnimFile)));
-            _hgm = HgmMesh.Read(File.ReadAllBytes(Path.Combine(TextureFiles.Folder, MeshFile)));
-            ModLog.Info($"Own rig: {_hga.BoneCount} bones, clips {string.Join(", ", _hga.Clips.Keys)}; mesh {_hgm.VertexCount} vertices.");
-            return true;
+            m = new SkinModel
+            {
+                Info = skin,
+                Hga = HgaFile.Read(File.ReadAllBytes(Path.Combine(TextureFiles.Folder, skin.AnimFile))),
+                Hgm = HgmMesh.Read(File.ReadAllBytes(Path.Combine(TextureFiles.Folder, skin.MeshFile))),
+            };
+            ModLog.Info($"Own rig {skin.Key}: {m.Hga.BoneCount} bones, clips {string.Join(", ", m.Hga.Clips.Keys)}; mesh {m.Hgm.VertexCount} vertices.");
+            if (skin.HandsMesh != null && skin.HandsLayout != null)
+            {
+                try
+                {
+                    m.Hands = HgmMesh.Read(File.ReadAllBytes(Path.Combine(TextureFiles.Folder, skin.HandsMesh)));
+                    m.Layout = ClockHandsLayout.Parse(File.ReadAllText(Path.Combine(TextureFiles.Folder, skin.HandsLayout)));
+                    if (m.Layout == null) throw new InvalidDataException(skin.HandsLayout + " is not valid");
+                }
+                catch (Exception ex)
+                {
+                    m.Hands = null;
+                    m.Layout = null;
+                    ModLog.Warn($"{skin.Key}: clock hands not loaded ({ex.Message}); the face stays blank.");
+                }
+            }
         }
         catch (Exception ex)
         {
-            _failed = true;
-            ModLog.Error($"Own rig files ({AnimFile}, {MeshFile}) could not be read: {ex.Message}. Falling back to Eugenie's skeleton.");
-            return false;
+            m = null;
+            ModLog.Error($"Own rig files of {skin.Key} ({skin.AnimFile}, {skin.MeshFile}) could not be read: {ex.Message}.");
         }
+
+        Models[skin.SkinId] = m;
+        return m;
     }
 
-    private static Mesh BuildMesh()
+    private static Mesh BuildMesh(SkinModel sm)
     {
-        if (_mesh != null) return _mesh;
-        var h = _hgm!;
-        var a = _hga!;
-        ModLog.Step("OwnRig: BuildMesh");
+        if (sm.Mesh != null) return sm.Mesh;
+        var h = sm.Hgm;
+        var a = sm.Hga;
+        ModLog.Step($"OwnRig: BuildMesh {sm.Info.Key}");
         var names = new string[a.BoneCount];
         for (int i = 0; i < names.Length; i++) names[i] = a.Bones[i].Name;
-        var remap = h.RemapBones(names);
-        var mesh = ModelAssets.MeshFrom(h, remap, "HourglassMage_own");
+        var mesh = ModelAssets.MeshFrom(h, h.RemapBones(names), "HourglassMage_" + sm.Info.Key);
         var bp = new Il2CppStructArray<Matrix4x4>(a.BoneCount);
         for (int i = 0; i < a.BoneCount; i++)
         {
@@ -66,7 +99,23 @@ internal static class OwnRig
 
         mesh.bindposes = bp;
         mesh.RecalculateBounds();
-        return _mesh = mesh;
+        return sm.Mesh = mesh;
+    }
+
+    /// <summary>The skin a built model belongs to, from its body's name ("HourglassBody" or "HourglassBody.&lt;Key&gt;").</summary>
+    public static SkinInfo SkinOf(Transform model)
+    {
+        for (int i = 0; i < model.childCount; i++)
+        {
+            var n = model.GetChild(i).name;
+            if (!n.StartsWith(BodyName + ".", StringComparison.Ordinal)) continue;
+            var key = n.Substring(BodyName.Length + 1);
+            foreach (var s in Skins.All)
+                if (s.Key == key)
+                    return s;
+        }
+
+        return Skins.Sandglass;
     }
 
     /// <summary>
@@ -86,15 +135,16 @@ internal static class OwnRig
     }
 
     /// <summary>
-    /// Builds our model next to Eugenie's body renderer (same parent, same local transform) and adds the animator.
+    /// Builds a skin's model next to Eugenie's body renderer (same parent, same local transform) and adds the animator.
     /// Returns false (and leaves everything as it was) if the files are missing.
     /// </summary>
-    public static bool Attach(SkinnedMeshRenderer donor, string what)
+    public static bool Attach(SkinnedMeshRenderer donor, string what, SkinInfo skin)
     {
-        if (!Load()) return false;
+        var sm = Load(skin);
+        if (sm == null) return false;
         try
         {
-            var a = _hga!;
+            var a = sm.Hga;
             var parent = donor.transform.parent;
             var animator = FindAnimatorAbove(donor.transform);
             if (animator == null)
@@ -103,7 +153,7 @@ internal static class OwnRig
                 return false;
             }
 
-            ModLog.Step($"OwnRig: Attach {what}");
+            ModLog.Step($"OwnRig: Attach {what} ({skin.Key})");
             var model = new GameObject(ModelName);
             model.layer = donor.gameObject.layer;
             model.transform.SetParent(parent, false);
@@ -123,12 +173,12 @@ internal static class OwnRig
                 bones[i] = go.transform;
             }
 
-            var body = new GameObject("HourglassBody");
+            var body = new GameObject(skin == Skins.Sandglass ? BodyName : BodyName + "." + skin.Key);
             body.layer = model.layer;
             body.transform.SetParent(model.transform, false);
             var smr = body.AddComponent<SkinnedMeshRenderer>();
-            smr.sharedMesh = BuildMesh();
-            var mat = ModelAssets.MaterialFor(donor);
+            smr.sharedMesh = BuildMesh(sm);
+            var mat = ModelAssets.MaterialFor(donor, skin.TextureFile);
             if (mat != null) smr.sharedMaterial = mat;
             smr.bones = bones;
             smr.rootBone = model.transform; // bounds below are in the model's space
@@ -139,6 +189,8 @@ internal static class OwnRig
             smr.localBounds = bounds;
             smr.updateWhenOffscreen = false;
 
+            if (sm.Hands != null && sm.Layout != null) AttachHands(sm, bones, donor, model.layer);
+
             donor.enabled = false; // Eugenie's body stays (her Animator drives it, unseen)
             animator.gameObject.AddComponent<HourglassAnimator>();
             return true;
@@ -148,5 +200,89 @@ internal static class OwnRig
             ModLog.Error($"{what}: own rig failed ({ex}); using Eugenie's skeleton instead.");
             return false;
         }
+    }
+
+    /// <summary>
+    /// The clock hands: a "ClockHands" child of the Head bone placed so that mesh coordinates land where the skinned
+    /// face has them, and under it one child per hand at the pivot, which <see cref="HourglassAnimator"/> turns.
+    /// </summary>
+    private static void AttachHands(SkinModel sm, Il2CppReferenceArray<Transform> bones, SkinnedMeshRenderer donor, int layer)
+    {
+        int head = sm.Hga.IndexOf("Head");
+        if (head < 0) return;
+        var mat = ModelAssets.MaterialFor(donor, sm.Info.HandsTexture!);
+        var l = sm.Layout!;
+        var pivot = new Vector3(l.Pivot[0], l.Pivot[1], l.Pivot[2]);
+        sm.HourMesh ??= HandMesh(sm.Hands!, HourHandName, pivot);
+        sm.MinuteMesh ??= HandMesh(sm.Hands!, MinuteHandName, pivot);
+
+        var m2b = sm.Hga.ModelToBone(head);
+        var root = new GameObject(HandsName);
+        root.layer = layer;
+        root.transform.SetParent(bones[head], false);
+        root.transform.localPosition = new Vector3(m2b.Pos.X, m2b.Pos.Y, m2b.Pos.Z);
+        root.transform.localRotation = new Quaternion(m2b.Rot.X, m2b.Rot.Y, m2b.Rot.Z, m2b.Rot.W);
+        foreach (var (name, mesh) in new[] { (HourHandName, sm.HourMesh), (MinuteHandName, sm.MinuteMesh) })
+        {
+            if (mesh == null) continue;
+            var go = new GameObject(name);
+            go.layer = layer;
+            go.transform.SetParent(root.transform, false);
+            go.transform.localPosition = pivot;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            if (mat != null) mr.sharedMaterial = mat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = donor.receiveShadows;
+        }
+    }
+
+    /// <summary>One hand's triangles (by its vertex group) as a plain mesh, around the pivot.</summary>
+    private static Mesh? HandMesh(HgmMesh h, string group, Vector3 pivot)
+    {
+        int g = Array.IndexOf(h.BoneNames, group);
+        if (g < 0) return null;
+        var map = new Dictionary<int, int>();
+        var tris = new List<int>();
+        for (int t = 0; t < h.Triangles.Length; t += 3)
+        {
+            if (h.BoneIndices[h.Triangles[t] * 4] != g) continue;
+            for (int k = 0; k < 3; k++)
+            {
+                int v = h.Triangles[t + k];
+                if (!map.TryGetValue(v, out int n)) map[v] = n = map.Count;
+                tris.Add(n);
+            }
+        }
+
+        var verts = new Il2CppStructArray<Vector3>(map.Count);
+        var normals = new Il2CppStructArray<Vector3>(map.Count);
+        var uvs = new Il2CppStructArray<Vector2>(map.Count);
+        foreach (var kv in map)
+        {
+            var p = h.Positions[kv.Key];
+            var q = h.Normals[kv.Key];
+            verts[kv.Value] = new Vector3(p.X - pivot.x, p.Y - pivot.y, p.Z - pivot.z);
+            normals[kv.Value] = new Vector3(q.X, q.Y, q.Z);
+            uvs[kv.Value] = new Vector2(h.Uvs[kv.Key * 2], h.Uvs[kv.Key * 2 + 1]);
+        }
+
+        var mesh = new Mesh { name = "PocketWatch_" + group };
+        mesh.hideFlags = HideFlags.HideAndDontSave;
+        mesh.vertices = verts;
+        mesh.normals = normals;
+        mesh.uv = uvs;
+        mesh.triangles = (Il2CppStructArray<int>)tris.ToArray();
+        var mode = ModConfig.VertexColors.Value;
+        if (mode != VertexColorMode.None)
+        {
+            var c = mode == VertexColorMode.White ? new Color32(255, 255, 255, 255) : new Color32(0, 0, 0, 255);
+            var colors = new Il2CppStructArray<Color32>(map.Count);
+            for (int i = 0; i < map.Count; i++) colors[i] = c;
+            mesh.colors32 = colors;
+        }
+
+        mesh.RecalculateBounds();
+        return mesh;
     }
 }

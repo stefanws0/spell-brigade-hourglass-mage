@@ -50,6 +50,7 @@ internal static class ModConfig
     public static ConfigEntry<bool> SlowedEnemyEffect = null!;
     public static ConfigEntry<bool> DebugHotkey = null!;
     public static ConfigEntry<RigMode> Rig = null!;
+    public static ConfigEntry<bool> PocketWatchSkin = null!;
     public static ConfigEntry<DialStyleMode> DialStyle = null!;
     public static ConfigEntry<bool> UseVfxBundle = null!;
     public static ConfigEntry<DialPaletteName> DialPalette = null!;
@@ -107,6 +108,10 @@ internal static class ModConfig
         Rig = cfg.Bind("Model", "Rig", RigMode.Own,
             "Own: the Hourglass Mage's own skeleton with its own Idle, Run and Flip animations. Eugenie: the 0.2.0 fallback, " +
             "the hourglass mesh on Eugenie's skeleton with her animations (use it if the own rig misbehaves). Restart the game after changing.");
+        PocketWatchSkin = cfg.Bind("Model", "PocketWatchSkin", true,
+            "Offer Horatio's second skin, the Pocket Watch (ticking clock hands that rewind on Last Grain). Off = only the Sandglass " +
+            "(a saved Pocket Watch choice falls back to it). Everyone in a co-op lobby needs the same setting, like the same mod version. " +
+            "Restart the game after changing.");
         HeadSpring = cfg.Bind("Model", "HeadSpring", true,
             "The heavy glass leans and wobbles with Horatio's real movement (starting, stopping, turning) and settles.");
         HeadStiffness = cfg.Bind("Model", "HeadSpringStiffness", 90f, "Spring constant: higher = quicker, snappier wobble.");

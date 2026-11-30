@@ -31,6 +31,9 @@ public class HourglassAnimator : MonoBehaviour
     /// <summary>The base's rim lifts by radius·sin(tilt): past ~4 degrees it would show a gap on one side.</summary>
     private const float MaxSeatedTilt = 4f;
     private Transform? _model;
+    private Transform? _hourHand, _minuteHand;
+    private Vector3 _faceNormal = Vector3.forward;
+    private readonly ClockHandsMotion _hands = new();
     private readonly MotionTracker _motion = new();
     private bool _broken, _hasMoving, _hasSpeed, _menu;
 
@@ -48,6 +51,13 @@ public class HourglassAnimator : MonoBehaviour
         _mixer.PlayFlip();
     }
 
+    /// <summary>Last Grain on a clock-faced skin: the hands spin back, then stand still for <paramref name="hold"/> s.</summary>
+    public void PlayRewind(float hold)
+    {
+        if (!Init() || _minuteHand == null) return;
+        _hands.Rewind(hold);
+    }
+
     /// <summary>The "selected / ready" hop with the glass spin (menu models only).</summary>
     public void PlaySelect()
     {
@@ -62,13 +72,6 @@ public class HourglassAnimator : MonoBehaviour
         if (_broken) return false;
         try
         {
-            _anim = OwnRig.Anim;
-            if (_anim == null)
-            {
-                _broken = true;
-                return false;
-            }
-
             _animator = GetComponent<Animator>();
             var model = FindDeep(transform, OwnRig.ModelName);
             if (_animator == null || model == null)
@@ -77,6 +80,19 @@ public class HourglassAnimator : MonoBehaviour
                 ModLog.WarnOnce("anim-init", $"HourglassAnimator on '{name}': no Animator or no {OwnRig.ModelName}; not animating.");
                 return false;
             }
+
+            // each skin has its own skeleton proportions (same bones, same clips)
+            var skin = OwnRig.Load(OwnRig.SkinOf(model));
+            _anim = skin?.Hga;
+            if (_anim == null)
+            {
+                _broken = true;
+                return false;
+            }
+
+            _hourHand = FindDeep(model, OwnRig.HourHandName);
+            _minuteHand = FindDeep(model, OwnRig.MinuteHandName);
+            if (skin!.Layout is { } l) _faceNormal = new Vector3(l.Normal[0], l.Normal[1], l.Normal[2]);
 
             var bones = new Transform[_anim.BoneCount];
             for (int i = 0; i < bones.Length; i++)
@@ -232,6 +248,12 @@ public class HourglassAnimator : MonoBehaviour
             }
 
             if (!_menu) ApplyHeadSpring(Time.deltaTime);
+            if (_minuteHand != null)
+            {
+                _hands.Update(Time.deltaTime);
+                _minuteHand.localRotation = Quaternion.AngleAxis(_hands.Minute, _faceNormal);
+                if (_hourHand != null) _hourHand.localRotation = Quaternion.AngleAxis(_hands.Hour, _faceNormal);
+            }
         }
         catch (Exception ex)
         {

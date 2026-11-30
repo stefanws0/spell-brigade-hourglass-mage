@@ -136,7 +136,11 @@ internal static class LastGrainSystem
         {
             // the glass turns over on every peer (each one sees the same health)
             var anim = OwnRig.FindAnimatorBelow(t.Player.transform);
-            if (anim != null) anim.PlayFlip();
+            if (anim != null)
+            {
+                anim.PlayFlip();
+                anim.PlayRewind(_settings.Duration); // the Pocket Watch's hands spin back and stand still while it lasts
+            }
         }
 
         if (t.State.State != GrainState.Active || t.Player == null)

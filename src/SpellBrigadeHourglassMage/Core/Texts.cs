@@ -40,6 +40,8 @@ public static class Texts
         (CharacterKey("_Description"), Description(s)),
         (SkinNameKey, SkinName),
         (SkinDescriptionKey, SkinDescription),
+        (Skins.PocketWatch.NameKey, Skins.PocketWatch.Name),
+        (Skins.PocketWatch.DescriptionKey, Skins.PocketWatch.Description),
         (TraitKey, Trait(s)),
     };
 

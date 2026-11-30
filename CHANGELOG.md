@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.8.0
+
+- Horatio's second skin, **Pocket Watch** (SkinId 1001), from Stefan's Meshy model: a gold pocket watch for a head
+  (blank cream face, hour dots, hole eyes, an "o" mouth, a navy case behind it, a chain from the crown down the chest),
+  navy coat with cape tails, cream waistcoat, brown gloves and boots. Pick it in the outfit selector like any skin; it
+  has its own gameplay prefab and menu model, and shows Horatio's portraits for now.
+  - Model: decimated from ~1.15M to 6,200 triangles with the watch face, chain and fingers protected, base colour baked
+    to a new 2048 map, scaled to Horatio's height (tools/blender/skin_pocket_watch/, steps pw_1..pw_4).
+  - Animation: Horatio's own 20-bone rig and his five clips (Idle, Run, Flip, MenuIdle, Select), refitted to the shorter
+    body (skeleton and location keys x0.83), the head bone at the watch's centre, the arms moved to the wider shoulders
+    and the mesh's forward-reaching arms turned onto Horatio's arm direction. The watch, its case and the chain's top
+    are rigid on the head; the arms are weighted only inside a tube round each arm with a narrow band at the shoulder;
+    the gold cuffs (fused to the coat in the Meshy model) stay with the arm.
+  - Clock hands: two chunky matte-gold hands (#F0B030, orange-brown shadow edge, gold centre cap) on the face, children
+    of the head bone. The minute hand ticks once a second (6 degrees, small overshoot), the hour hand creeps along; when
+    Last Grain opens both spin backwards two turns in 0.6 s, stand still while the slow lasts, then tick on
+    (Core/ClockHandsMotion).
+  - Saves: the modded skin id stays out of the game's save like the character id; the choice is kept in the mod's
+    save.json (SelectedSkin) and restored, back to the Sandglass if the skin is switched off.
+  - Config `Model.PocketWatchSkin` (default on): off = only the Sandglass. Everyone in a co-op lobby needs the same
+    setting (the skin adds a second network prefab).
+  - Review renders (runtime skinning path, back faces culled): `Documents/SpellBrigadeRefs/meshy/skins/pocket-watch/review`.
+
 ## 0.7.14
 
 - Stefan's own icons (made in ChatGPT, sources in art/chatgpt_icons, framed like the vanilla sprites by

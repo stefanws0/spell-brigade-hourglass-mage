@@ -200,6 +200,29 @@ public sealed class HgaFile
         return pos;
     }
 
+    /// <summary>
+    /// The transform from model space into one bone's space in the rest pose (what its bind pose does), as a rotation
+    /// and an offset: boneLocal = Rot.Rotate(model) + Pos. A child of that bone with this local transform puts mesh
+    /// coordinates exactly where the skinned mesh has them (used for the clock hands under the Head bone).
+    /// </summary>
+    public BonePose ModelToBone(int bone)
+    {
+        var rot = Q.Identity;
+        var pos = new V3(0, 0, 0);
+        var chain = new List<int>();
+        for (int i = bone; i >= 0; i = Bones[i].Parent) chain.Insert(0, i);
+        foreach (var i in chain)
+        {
+            var d = rot.Rotate(Bones[i].Rest.Pos);
+            pos = new V3(pos.X + d.X, pos.Y + d.Y, pos.Z + d.Z);
+            rot = rot * Bones[i].Rest.Rot;
+        }
+
+        var inv = new Q(-rot.X, -rot.Y, -rot.Z, rot.W).Normalized();
+        var p = inv.Rotate(pos);
+        return new BonePose(new V3(-p.X, -p.Y, -p.Z), inv);
+    }
+
     public BonePose[] RestPose()
     {
         var r = new BonePose[Bones.Count];
