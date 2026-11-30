@@ -52,6 +52,7 @@ public class BorrowedTimeRunner : MonoBehaviour
         Run("bt-gears", () => ProjectileLook.Tick(Time.deltaTime), real);
         Run("bt-selftest", () => VisualSelfTest.Tick(real), real);
         Run("bt-upgrades", () => WoundUpgrades.Tick(now), real);
+        Run("bt-cogsync", () => CogSync.Tick(now), real);
     }
 
     /// <summary>The test hotkeys' message for 3 s (top centre).</summary>
@@ -66,6 +67,7 @@ public class BorrowedTimeRunner : MonoBehaviour
     {
         var real = Time.realtimeSinceStartup;
         Run("bt-cogs", () => WoundSystem.LateTick(Time.time), real);
+        Run("bt-cogsync-late", () => CogSync.LateTick(Time.time), real);
     }
 
     private static void Run(string key, Action a, float real)

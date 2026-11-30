@@ -300,6 +300,11 @@ internal static class WoundUpgrades
             public ulong Owner;
             public long Cast;
             public ElementType Element;
+
+            // 0.9.22 cog sync: a client's show-only flight follows a transform (its enemy), not a health container
+            public bool Follows;
+            public Transform? Follow;
+            public Vector3 LastTo;
         }
 
         private const float FlightTime = 0.3f;
@@ -322,6 +327,7 @@ internal static class WoundUpgrades
             to.y = 0f;
             var side = Quaternion.Euler(0f, WoundVariants.ExtraFan, 0f) * to - to; // the fan: an arc 12° off the line
             Live.Add(new Flight { T = go.transform, Target = target, From = from + Vector3.up * 0.8f, Side = side * 0.5f, Start = Time.time, Owner = owner, Cast = cast, Element = element });
+            CogSync.HostFlight(from + Vector3.up * 0.8f, target, 2);
         }
 
         /// <summary>A cog flying from <paramref name="from"/> to <paramref name="target"/> for show only (Chain bounces, Overkill jumps).</summary>
@@ -339,12 +345,47 @@ internal static class WoundUpgrades
             Live.Add(new Flight { T = go.transform, Target = target, From = from, Side = Vector3.up * 0.8f, Start = Time.time, Cast = -1 });
         }
 
+        /// <summary>0.9.22 cog sync (client): a show-only cog flying from <paramref name="from"/> to <paramref name="target"/>.</summary>
+        public static void FlyVisualTo(Vector3 from, Transform target)
+        {
+            var go = new GameObject("HourglassMage_BounceCog");
+            var cog = FrameMeshes.Get(FrameMeshes.CogName);
+            if (cog != null)
+            {
+                var body = MeshBuild.Part(go.transform, "Cog", cog, FrameMeshes.Material(FrameMeshes.CogName), Vector3.zero);
+                body.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                body.localScale = Vector3.one * (SpellConfig.StuckSizeMin.Value / 2f);
+            }
+
+            Live.Add(new Flight { T = go.transform, Follows = true, Follow = target, LastTo = target.position, From = from, Side = Vector3.up * 0.8f, Start = Time.time, Cast = -1 });
+        }
+
         public static void Tick(float now)
         {
             for (int i = Live.Count - 1; i >= 0; i--)
             {
                 var f = Live[i];
                 float u = (now - f.Start) / FlightTime;
+                if (f.Follows)
+                {
+                    if (f.Follow != null) f.LastTo = f.Follow.position;
+                    if (u >= 1f)
+                    {
+                        if (f.T != null) UObject.Destroy(f.T.gameObject);
+                        Live.RemoveAt(i);
+                        continue;
+                    }
+
+                    var dest = f.LastTo + Vector3.up * 0.8f;
+                    if (f.T != null)
+                    {
+                        f.T.position = Vector3.Lerp(f.From, dest, u) + f.Side * (4f * u * (1f - u));
+                        f.T.rotation = Quaternion.Euler(0f, now * SpellConfig.BoltSpin.Value % 360f, 0f);
+                    }
+
+                    continue;
+                }
+
                 bool gone = f.Target == null || f.Target.WasCollected || f.Target.CurrentHealth <= 0f || f.Cast < 0 && u >= 1f;
                 if (u >= 1f || gone)
                 {

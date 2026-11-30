@@ -16,7 +16,7 @@ using UnityEngine.InputSystem;
 /// Dies early: the cog pops at once and the recording goes to the nearest enemy within TransferRadius (else it's lost);
 /// with Overkill the cog jumps there instead and keeps recording. Inside Last Grain wounds don't run out; they pop when
 /// the dial ends, rippling outwards. Lightning: every recorded hit sets off the vanilla Lightning ricochet from the
-/// wounded enemy. Clients don't see the stuck cogs yet.
+/// wounded enemy. Clients see the stuck cogs, pops and show flights through CogSync (0.9.22, visual only).
 /// </summary>
 internal static class WoundSystem
 {
@@ -293,6 +293,7 @@ internal static class WoundSystem
             // in the element's look
             BurstFx.Play(at, SpellConfig.StuckSizeMin.Value * 0.7f, false, w.Payload.Look, sparks: true);
             w.Payload.Cog?.Hit();
+            CogSync.HostStick(w.Payload.Enemy, w.Payload.Element, at);
         }
 
         SpellSound.Stick(at);
@@ -415,6 +416,7 @@ internal static class WoundSystem
                 Visited.Add((w.CastId, Key(h)));
                 refs.Cog?.Reparent(null, StickPoint(nw.Payload));
                 WoundUpgrades.ExtraCogs.FlyVisual(from + Vector3.up * 0.8f, h); // the jump, for show
+                CogSync.HostFlight(from + Vector3.up * 0.8f, h, 1);
                 VisualSelfTest.LastOverkillAt = Time.time;
                 ModLog.Info(FormattableString.Invariant($"Borrowed Time: Overkill: the cog jumped to '{h.gameObject.name}' carrying {WoundMath.Payout(w, _s.Mode):0}."));
                 return;
@@ -491,6 +493,7 @@ internal static class WoundSystem
         bool streaks = BoltTrail.SparkBurst(at + Vector3.up * 0.4f, w.Payload.Element, 14, r);
         BurstFx.Play(at, 1f, WoundMath.Payout(w, _s.Mode) > 0f, w.Payload.Look, sparks: !streaks);
         SpellSound.Pop(at);
+        CogSync.HostPop(w.Payload.Enemy, w.Payload.Element, at, r, WoundMath.Payout(w, _s.Mode) > 0f, SpellConfig.PopShake.Value && w.Ticks >= 7);
         if (SpellConfig.PopShake.Value && w.Ticks >= 7)
         {
             try
@@ -519,6 +522,7 @@ internal static class WoundSystem
         }
 
         WoundUpgrades.ExtraCogs.FlyVisual(at + Vector3.up * 0.8f, h); // the bounce, for show
+        CogSync.HostFlight(at + Vector3.up * 0.8f, h, 0);
         OnCogHit(h, w.Owner, now, w.Payload.Element, w.CastId, w.Depth + 1);
         VisualSelfTest.LastBounceAt = Time.time;
         VisualSelfTest.LastBounceDepth = w.Depth + 1;
@@ -576,6 +580,29 @@ internal static class WoundSystem
     // ------------------------------------------------------------------ helpers
 
     private static Vector3 Pos(Refs r) => r.Enemy != null ? r.Enemy.transform.position : r.LastPos;
+
+    /// <summary>0.9.22 cog sync: the enemy behind a health container (for its NetworkObjectId).</summary>
+    public static Enemy? EnemyOf(EnemyHealthContainer hc) => FindEnemy(hc);
+
+    /// <summary>0.9.22 cog sync: every stuck cog as it is now (enemy id, element, fill, where it floats and its offset).</summary>
+    public static void Snapshot(List<CogEvent> into)
+    {
+        if (!IsHost) return;
+        foreach (var w in Book.All)
+        {
+            var e = w.Payload.Enemy;
+            var cog = w.Payload.Cog;
+            if (e == null || cog == null) continue;
+            var at = cog.Position;
+            var off = at - e.transform.position;
+            float fill = VisualSelfTest.DebugFill ?? WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp);
+            into.Add(new CogEvent
+            {
+                Kind = CogEventKind.State, Enemy = e.NetworkObjectId, Element = (ushort)(int)w.Payload.Element, Fill = CogEvent.FillByte(fill),
+                OffX = off.x, OffY = off.y, OffZ = off.z, X = at.x, Y = at.y, Z = at.z,
+            });
+        }
+    }
 
     /// <summary>
     /// Where the cog floats (0.8.2, Stefan: fully ABOVE the enemy): over the top of its visible model (mesh and skinned
