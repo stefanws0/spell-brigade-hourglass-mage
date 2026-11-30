@@ -55,7 +55,7 @@ internal static class SpellConfig
     public static ConfigEntry<int> ChainMaxBounces = null!;
     public static ConfigEntry<float> ChainFalloff = null!;
 
-    public static ConfigEntry<float> BoltSize = null!;
+    public static ConfigEntry<float> BoltSize = null!, BoltVisualScale = null!;
     public static ConfigEntry<float> BoltSpin = null!;
     public static ConfigEntry<float> StuckSizeMin = null!, StuckSizeMax = null!;
     public static ConfigEntry<float> CogGap = null!;
@@ -141,6 +141,9 @@ internal static class SpellConfig
         ChainFalloff = cfg.Bind("BorrowedTime.Chain", "Falloff", 0.75f,
             new ConfigDescription("Chain upgrade: each bounce records this times what the one before it did.", new AcceptableValueRange<float>(0f, 2f)));
 
+        BoltVisualScale = cfg.Bind(V, "BoltVisualScale", 1.3f,
+            new ConfigDescription("0.9.20: how much bigger the thrown cog is DRAWN than BoltSize (its hitbox and damage don't change; review: it read at 40 % of the buzzsaw's size).",
+                new AcceptableValueRange<float>(0.5f, 3f)));
         BoltSize = cfg.Bind(V, "BoltSize", 0.78f,
             new ConfigDescription("Diameter of the spinning cogwheel in metres.", new AcceptableValueRange<float>(0.2f, 2f)));
         BoltSpin = cfg.Bind(V, "BoltSpin", WoundMath.CogSpin,

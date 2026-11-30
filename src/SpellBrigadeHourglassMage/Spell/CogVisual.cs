@@ -68,6 +68,24 @@ internal sealed class CogVisual
             _cap = Fx.TexturedMaterial("HourglassMage_CogTeethCap", _edgeTex, Color.white, 3002);
             if (_edgeMesh != null && _cap != null) Keep(_bodyR, MeshBuild.Part(Spin, "TeethCap", _edgeMesh, _cap, new Vector3(0f, 0f, -HalfDepth - 0.003f)));
             if (_edgeMesh != null && _edge != null) Keep(_bodyR, MeshBuild.Part(Spin, "TeethEdge", _edgeMesh, _edge, new Vector3(0f, 0f, -HalfDepth - 0.006f)));
+
+            // 0.9.20 (review: the Default cog is gold on gold against Horatio's hat and yellow mobs): a thin dark outline
+            // just outside the whole silhouette, gaps included (the element colour stays on the tips)
+            _outlineMesh ??= OutlineMesh();
+            _outline ??= Fx.TexturedMaterial("HourglassMage_CogOutline", null, new Color(0.09f, 0.06f, 0.03f, 0.6f), 3001);
+            if (_outlineMesh != null && _outline != null) Keep(_bodyR, MeshBuild.Part(Spin, "Outline", _outlineMesh, _outline, new Vector3(0f, 0f, -HalfDepth - 0.001f)));
+
+            // 0.9.20 (review: the spin direction should read at a glance): one pale rivet on the rim ring, turning with
+            // the body, the one thing on the cog that isn't symmetric
+            _rivet ??= Fx.TexturedMaterial("HourglassMage_CogRivet", TextureFiles.Texture("Grain.png"), new Color(1f, 0.96f, 0.82f, 0.95f), 3004);
+            if (_rivet != null)
+            {
+                var rv = Fx.Primitive(PrimitiveType.Quad, "Rivet", Spin, _rivet);
+                rv.transform.localPosition = new Vector3(0f, 0.79f, -HalfDepth - 0.007f);
+                rv.transform.localScale = new Vector3(0.11f, 0.11f, 1f);
+                var mr = rv.GetComponent<MeshRenderer>();
+                if (mr != null) _cueR.Add(mr);
+            }
         }
         else
         {
@@ -213,7 +231,43 @@ internal sealed class CogVisual
         }
     }
 
-    private readonly List<Renderer> _bodyR = new();
+    private readonly List<Renderer> _bodyR = new(), _cueR = new();
+    private static Mesh? _outlineMesh;
+    private static Material? _outline, _rivet;
+    private static float[]? _outlineR;
+
+    /// <summary>0.9.20: a dark band 0.005-0.045 outside the cog's whole outline (all bins, gaps included).</summary>
+    private static Mesh? OutlineMesh()
+    {
+        var r = _outlineR;
+        if (r == null) return null;
+        int n = r.Length;
+        var v = new Il2CppStructArray<Vector3>((n + 1) * 2);
+        var uv = new Il2CppStructArray<Vector2>((n + 1) * 2);
+        var tris = new Il2CppStructArray<int>(n * 6);
+        int ti = 0;
+        for (int k = 0; k <= n; k++)
+        {
+            float a = 2f * Mathf.PI * (k + 0.5f) / n, c = Mathf.Cos(a), s = Mathf.Sin(a);
+            float rr = r[k % n];
+            v[k * 2] = new Vector3(c * (rr + 0.005f), s * (rr + 0.005f), 0f);
+            v[k * 2 + 1] = new Vector3(c * (rr + 0.045f), s * (rr + 0.045f), 0f);
+            uv[k * 2] = new Vector2(0.5f, 0.5f);
+            uv[k * 2 + 1] = new Vector2(0.5f, 0.5f);
+            if (k == n) break;
+            int i0 = k * 2;
+            tris[ti++] = i0; tris[ti++] = i0 + 2; tris[ti++] = i0 + 1;
+            tris[ti++] = i0 + 1; tris[ti++] = i0 + 2; tris[ti++] = i0 + 3;
+        }
+
+        var m = MeshBuild.New("HourglassMage_CogOutline");
+        m.vertices = v;
+        m.uv = uv;
+        m.triangles = tris;
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        return m;
+    }
 
     private static void Keep(List<Renderer> list, Transform t)
     {
@@ -228,6 +282,7 @@ internal sealed class CogVisual
     public void ShowOnly(string? layer)
     {
         foreach (var r in _bodyR) if (r != null) r.enabled = layer == null || layer == "body";
+        foreach (var r in _cueR) if (r != null) r.enabled = layer == null || layer == "cue" || layer == "body";
         foreach (var r in new[] { _coreR, _core2R }) if (r != null) r.enabled = layer == null || layer == "core";
         if (_swirlR != null) _swirlR.enabled = layer == null || layer == "swirl";
     }
@@ -392,6 +447,7 @@ internal sealed class CogVisual
 
             const int n = 240;
             var r = CogRim.Outline(xy, n);
+            _outlineR = r;
             var tip = CogRim.Tips(r);
             var v = new Il2CppStructArray<Vector3>((n + 1) * 2);
             var uv = new Il2CppStructArray<Vector2>((n + 1) * 2);

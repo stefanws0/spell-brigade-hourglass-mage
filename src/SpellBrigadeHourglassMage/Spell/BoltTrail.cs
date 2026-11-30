@@ -82,7 +82,7 @@ internal static class BoltTrail
                 }
             }
 
-            if (sparks != null) CogSparks(holder.transform, element, colours, SpellConfig.BoltSize.Value / 2f);
+            if (sparks != null) CogSparks(holder.transform, element, colours, SpellConfig.BoltSize.Value * SpellConfig.BoltVisualScale.Value / 2f);
         }
         catch (Exception ex)
         {

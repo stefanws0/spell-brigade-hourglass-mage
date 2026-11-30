@@ -19,7 +19,7 @@ internal static class SelfTestAutoRun
     public static void Tick(float real)
     {
         if (!ModConfig.VisualSelfTest.Value || !ModConfig.SelfTestAutoRun.Value || real < _nextLook) return;
-        _nextLook = real + 1f; // the object search is slow: once a second
+        _nextLook = real + (_outfitStep >= 0 && _outfitStep < 99 ? 0.25f : 1f); // the object search is slow: once a second
         if (SpellBrigadeHourglassMage.Spell.Horatios.LocalHoratio != null)
         {
             if (!_inRunLogged)
@@ -91,6 +91,14 @@ internal static class SelfTestAutoRun
         if (ready != null && ready.isActiveAndEnabled)
         {
             if (_lobbySeen < 0f) _lobbySeen = real;
+            // 0.9.20: first the outfit menu with Horatio, each skin clicked and shot WITH the UI (steps a second apart)
+            if (real - _lobbySeen > 5f && _outfitStep < 99)
+            {
+                if (_outfitStep < 0) SelectHoratio();
+                OutfitShots(real);
+                return;
+            }
+
             if (real - _lobbySeen > 5f && real >= _nextLobby)
             {
                 _nextLobby = real + 15f;
@@ -108,6 +116,81 @@ internal static class SelfTestAutoRun
         {
             _lobbySeen = -1f;
         }
+    }
+
+    private static int _outfitStep = -1;
+    private static float _outfitNext;
+    private static string _outfitDir = "";
+
+    /// <summary>
+    /// 0.9.20 (review): in the lobby, with Horatio selected, opens the outfit menu, clicks each of his skins the way a
+    /// button does (hover, then OutfitSelector.SelectOutfit) and saves a screenshot with the UI after each, then closes
+    /// it. Into HourglassCaptures\outfit_&lt;time&gt;. The skin is put back by RestoreCharacter at the end. True when done.
+    /// </summary>
+    private static bool OutfitShots(float real)
+    {
+        if (_outfitStep >= 99) return true;
+        if (real < _outfitNext) return false;
+        var panel = Find<OutfitPanel>();
+        var selector = Find<OutfitSelector>();
+        int[] skins = { 1000, 1001, 1002, 1003 };
+        try
+        {
+            if (_outfitStep < 0)
+            {
+                _outfitDir = $"outfit_{DateTime.Now:yyyyMMdd_HHmmss}";
+                if (panel == null)
+                {
+                    ModLog.Info("Self-test auto-run: outfit shots: no outfit panel in the lobby; skipped.");
+                    _outfitStep = 99;
+                    return true;
+                }
+
+                panel.Open();
+                ModLog.Info("Self-test auto-run: outfit shots: menu opened for Horatio.");
+                _outfitStep = 0;
+                _outfitNext = real + 1.5f;
+                return false;
+            }
+
+            int i = _outfitStep / 2;
+            if (i < skins.Length)
+            {
+                if (_outfitStep % 2 == 0)
+                {
+                    var button = selector != null ? selector.GetOutfitButton((SkinId)skins[i]) : null;
+                    if (button != null)
+                    {
+                        panel?.OnHighlightStarted((SkinId)skins[i]);
+                        selector!.SelectOutfit((SkinId)skins[i]);
+                    }
+
+                    var lp = SingletonPersistent<LocalPlayer>.Instance;
+                    ModLog.Info($"Self-test auto-run: outfit shots: skin {skins[i]} {(button != null ? "clicked" : "has no button")}; " +
+                                $"GetSelectedCharacter {(lp != null ? (int)lp.GetSelectedCharacter() : -1)}, GetSelectedSkin {(lp != null ? (int)lp.GetSelectedSkin() : -1)}.");
+                    _outfitNext = real + 1.3f;
+                }
+                else
+                {
+                    DebugCapture.ShootUi(_outfitDir, $"outfit_{skins[i]}");
+                    _outfitNext = real + 0.5f;
+                }
+
+                _outfitStep++;
+                return false;
+            }
+
+            panel?.Close();
+            ModLog.Info("Self-test auto-run: outfit shots: done, menu closed.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Self-test auto-run: outfit shots failed ({ex.Message}).");
+        }
+
+        _outfitStep = 99;
+        _outfitNext = real + 1f;
+        return false;
     }
 
     private static CharacterId? _origChar;

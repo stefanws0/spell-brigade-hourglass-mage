@@ -241,6 +241,45 @@ public static class DebugCapture
         }
     }
 
+    /// <summary>
+    /// 0.9.20: a screenshot WITH the UI (the outfit menu): at the end of the frame the back buffer is read whole, as the
+    /// Test Kit does (ScreenCapture is stripped). Falls back to the camera shot without UI when there's no runner.
+    /// </summary>
+    public static void ShootUi(string subdir, string tag)
+    {
+        var runner = HourglassRunner.Instance;
+        if (runner == null)
+        {
+            ShootInto(subdir, tag);
+            return;
+        }
+
+        BepInEx.Unity.IL2CPP.Utils.MonoBehaviourExtensions.StartCoroutine(runner, UiShot(subdir, tag));
+    }
+
+    private static System.Collections.IEnumerator UiShot(string subdir, string tag)
+    {
+        yield return new WaitForEndOfFrame();
+        try
+        {
+            int w = Screen.width, h = Screen.height;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            byte[] png = ImageConversion.EncodeToPNG(tex);
+            UnityEngine.Object.Destroy(tex);
+            var dir = Path.Combine(Path.Combine(Paths.BepInExRootPath, "HourglassCaptures"), subdir);
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, $"hg_{DateTime.Now:yyyyMMdd_HHmmss_fff}_{tag}.png");
+            Task.Run(() => File.WriteAllBytes(file, png));
+            ModLog.Info($"Debug capture (screen with UI) -> {file}.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Debug capture: UI shot failed ({ex.Message}).");
+        }
+    }
+
     /// <summary>Renders every active camera, lowest depth first, into one texture and saves it as PNG.</summary>
     private static bool CamerasToPng(string file)
     {

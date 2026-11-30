@@ -286,6 +286,10 @@ internal static class WoundSystem
         {
             w.Payload.LastPos = enemy != null ? enemy.transform.position : hc.transform.position;
             w.Payload.Cog = StuckCog.Create(null, at, w.Payload.Element, w.Payload.Look);
+            // 0.9.20 (review: the stick had no impact): the vanilla Sawblade's hit sparks in the element's colour, at the
+            // cog's size, and a punch on the cog (its +6 % pulse)
+            BoltTrail.SparkBurst(at, w.Payload.Element, 8, SpellConfig.StuckSizeMin.Value / 2f);
+            w.Payload.Cog?.Hit();
         }
 
         SpellSound.Stick(at);

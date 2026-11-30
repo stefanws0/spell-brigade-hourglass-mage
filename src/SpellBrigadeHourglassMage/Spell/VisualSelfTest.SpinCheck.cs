@@ -22,7 +22,7 @@ internal static partial class VisualSelfTest
     /// <summary>The spin check hides the stuck cog's halo.</summary>
     public static bool HideHalos;
 
-    private static readonly string[] SpinLayers = { "body", "core", "swirl", "sparks" };
+    private static readonly string[] SpinLayers = { "body", "cue", "core", "swirl", "sparks" };
     private static readonly List<(string Cog, string Layer)> SpinJobs = new();
     private static readonly Dictionary<string, float> SpinMeans = new();
     private static int _spinJob, _spinPhase;
@@ -56,10 +56,11 @@ internal static partial class VisualSelfTest
         var mySparks = thrown ? _lineSparks : _lineStuck.SparksObject;
         var otherSparks = thrown ? _lineStuck.SparksObject : _lineSparks;
         Vector3 at = thrown ? _lineCentre : _lineStuck.Centre;
-        float radius = thrown ? SpellConfig.BoltSize.Value / 2f : _lineStuck.Radius;
+        float radius = thrown ? SpellConfig.BoltSize.Value * SpellConfig.BoltVisualScale.Value / 2f : _lineStuck.Radius;
         var (r0, r1) = layer switch
         {
             "body" => (0.25f, 1.02f), // with the 3 spokes (120 deg period), so the teeth's 30 deg can't alias
+            "cue" => (0.68f, 0.9f), // the rivet on the rim ring
             "core" => (0.15f, 0.66f),
             "swirl" => (1.08f, 1.4f),
             _ => (0.95f, 1.7f),
@@ -127,12 +128,15 @@ internal static partial class VisualSelfTest
         foreach (var cog in new[] { "thrown", "stuck" })
         {
             if (!SpinMeans.TryGetValue(cog + ".body", out var body)) continue;
-            foreach (var l in new[] { "core", "swirl", "sparks" })
+            // 0.9.20 (review: only layers with features can be tracked): PASS/FAIL on the body and the rivet; the core,
+            // swirl and sparks (smooth glows and random particles) are reported as information
+            foreach (var l in new[] { "cue", "core", "swirl", "sparks" })
             {
                 if (!SpinMeans.TryGetValue($"{cog}.{l}", out var m)) continue;
                 var v = SpinMath.Verdict(body, m);
-                if (v == "FAIL" || (v == "NONE" && l != "sparks")) pass = false;
-                verdicts.Add(FormattableString.Invariant($"{cog} {l} {v} ({m:0.0} vs body {body:0.0})"));
+                bool counts = l == "cue";
+                if (counts && v != "PASS") pass = false;
+                verdicts.Add(FormattableString.Invariant($"{cog} {l} {v}{(counts ? "" : " (info)")} ({m:0.0} vs body {body:0.0})"));
             }
         }
 

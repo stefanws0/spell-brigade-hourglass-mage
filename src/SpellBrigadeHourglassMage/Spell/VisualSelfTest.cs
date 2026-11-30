@@ -922,13 +922,13 @@ internal static partial class VisualSelfTest
             _lineThrownHolder = new GameObject("Thrown").transform;
             _lineThrownHolder.SetParent(_lineup.transform, false);
             _lineThrownHolder.position = _lineCentre;
-            _lineThrownHolder.localScale = Vector3.one * (SpellConfig.BoltSize.Value / 2f);
+            _lineThrownHolder.localScale = Vector3.one * (SpellConfig.BoltSize.Value * SpellConfig.BoltVisualScale.Value / 2f);
             _lineThrown = new CogVisual(_lineThrownHolder, "Cog");
             _lineThrown.SetElement(el, look);
             var sparkAt = new GameObject("ThrownSparks").transform;
             sparkAt.SetParent(_lineup.transform, false);
             sparkAt.position = _lineCentre;
-            _lineSparks = BoltTrail.CogSparks(sparkAt, el, look, SpellConfig.BoltSize.Value / 2f);
+            _lineSparks = BoltTrail.CogSparks(sparkAt, el, look, SpellConfig.BoltSize.Value * SpellConfig.BoltVisualScale.Value / 2f);
             done += $", thrown ({_lineThrown.Describe()}) middle";
 
             // our stuck cog, full

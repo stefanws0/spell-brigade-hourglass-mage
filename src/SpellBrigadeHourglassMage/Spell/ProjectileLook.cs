@@ -35,6 +35,7 @@ internal static class ProjectileLook
         public float Born;
         public readonly Dictionary<int, GameObject> Trails = new(); // the vanilla Sawblade trail per element (BoltTrail)
         public CogVisual Cog = null!; // 0.9.17: the same cog as the stuck one
+        public float Offset; // 0.9.20: a volley's bolts drawn a little to the side of each other
         public int Element = -1;
         public bool ClearTrail;
         public ulong Owner; // a pooled bolt: clear its trail again once the game has placed it
@@ -84,6 +85,14 @@ internal static class ProjectileLook
                 Colour(look, element);
                 look.ClearTrail = true;
                 // Haste: one throw at a teammate per cast (a Burst's several bolts count once)
+                // 0.9.20 (review: a volley stacked into one gold blob): each bolt of a cast is drawn a little to the side
+                // (alternating 0, +0.2, -0.2, +0.4 m) and a quarter-tooth further round, so the cogs read as separate
+                // (their hitboxes and paths don't change)
+                bool newCast = Time.time - LastCastAt(look.Owner) > 0.05f;
+                int idx = newCast ? 0 : (Volley.TryGetValue(look.Owner, out var vi) ? vi + 1 : 1);
+                Volley[look.Owner] = idx;
+                look.Offset = idx == 0 ? 0f : (idx % 2 == 1 ? 1f : -1f) * 0.2f * ((idx + 1) / 2);
+                look.Spin = idx * 37f;
                 if (Time.time - LastCastAt(look.Owner) > 0.5f)
                 {
                     Casts[look.Owner] = Time.time;
@@ -102,6 +111,7 @@ internal static class ProjectileLook
     }
 
     private static readonly Dictionary<ulong, float> Casts = new();
+    private static readonly Dictionary<ulong, int> Volley = new();
 
     private static float LastCastAt(ulong owner) => Casts.TryGetValue(owner, out var t) ? t : -10f;
 
@@ -155,7 +165,7 @@ internal static class ProjectileLook
         holder.transform.SetParent(projectile.transform, false);
         float size = SpellConfig.BoltSize.Value;
         float lossy = Mathf.Max(0.0001f, projectile.transform.lossyScale.x);
-        holder.transform.localScale = Vector3.one * (size / 2f / lossy);
+        holder.transform.localScale = Vector3.one * (size * SpellConfig.BoltVisualScale.Value / 2f / lossy);
         look.Cog = new CogVisual(holder.transform, "Cog");
         look.Gear = holder.transform;
         Looks[key] = look;
@@ -230,7 +240,8 @@ internal static class ProjectileLook
                 if (tkv.Value != null && tkv.Value.activeSelf)
                     BoltTrail.FollowSpin(tkv.Value.transform.Find("Sparks")?.gameObject, look.Cog.Spin);
             float lossy = Mathf.Max(0.0001f, look.Projectile.transform.lossyScale.x);
-            look.Gear.localScale = Vector3.one * (SpellConfig.BoltSize.Value / 2f / lossy * WoundMath.Squash(Time.time - look.Born));
+            look.Gear.localScale = Vector3.one * (SpellConfig.BoltSize.Value * SpellConfig.BoltVisualScale.Value / 2f / lossy * WoundMath.Squash(Time.time - look.Born));
+            look.Gear.localPosition = new Vector3(look.Offset / lossy, 0f, 0f);
         }
 
         if (dead != null)

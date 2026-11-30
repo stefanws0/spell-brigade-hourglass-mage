@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.20
+
+- Spin at a glance: one pale rivet on the cog's rim ring turns with the body (the only asymmetric thing on the cog).
+- The cog separates from gold backgrounds (Horatio's hat, yellow mobs): a thin dark outline just outside its whole
+  silhouette; the element colour stays on the tooth tips.
+- The thrown cog is drawn 1.3x bigger (Visual.BoltVisualScale; its hitbox and damage don't change), and a volley's
+  bolts are drawn a little to the side of each other (0, +0.2, -0.2, +0.4 m) and a quarter-tooth further round, so
+  they read as separate cogs.
+- Impact: when a cog sticks, the vanilla Sawblade's hit sparks in the element's colour at the cog's size, and the cog
+  punches (+6 % for 80 ms). The hit sound ("buzzsaw impact") was already there.
+- Last Grain: a 0.3 s gold flash on the border's rim and edge when it arrives (the end flash was already there); the
+  clock, its inside and the brass border are unchanged, no particles.
+- Self-test: the spin check passes or fails on the body and the rivet (core, swirl and sparks are information:
+  smooth glows and random particles can't be tracked); in the lobby the outfit menu is opened for Horatio, each of
+  his skins clicked and shot with the UI (HourglassCaptures/outfit_<time>).
+
 ## 0.9.19
 
 - Merged the skins' 0.8.15 (0d987aa): each skin has its own outfit, select and in-run portraits.

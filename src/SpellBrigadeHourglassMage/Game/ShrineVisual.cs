@@ -227,9 +227,12 @@ internal sealed class ShrineVisual : IGrainVisual
         float tickPulse = Mathf.Exp(-(now - _tickAt) * 6f);
         float pulse = 0.5f + 0.5f * Mathf.Sin(t * Mathf.PI * 2f);
         GameVfx.SetGlow(_gapMat, GapTint, GapGlow, (0.45f + 0.35f * pulse + 0.2f * tickPulse) * intro * k);
-        Fx.SetColor(_rimMat, RimGold * (0.55f + 0.45f * pulse + 0.6f * tickPulse) * intro * k);
+        // 0.9.20 (review: the start should land): a short gold flash on the rim and edge when the border arrives (0.3 s)
+        float since = t - (_border ? BrassTiming.Impact : 0f);
+        float beat = since >= 0f && since < 0.3f ? 1f - since / 0.3f : 0f;
+        Fx.SetColor(_rimMat, RimGold * (0.55f + 0.45f * pulse + 0.6f * tickPulse + 1.6f * beat) * intro * k);
         Fx.SetColor(_shadeMat, new Color(1f, 1f, 1f, intro));
-        GameVfx.SetGlow(_edgeMat, EdgeTint, EdgeGlow, (0.35f + 0.06f * pulse + 0.12f * tickPulse) * intro * k);
+        GameVfx.SetGlow(_edgeMat, EdgeTint, EdgeGlow, (0.35f + 0.06f * pulse + 0.12f * tickPulse + 0.45f * beat) * intro * k);
         SetFloat(_wallMat, "_alpha", intro * k);
         GameVfx.SetGlow(_tickHalo, HaloTint, HaloGlow, (0.45f + 0.25f * pulse + 0.3f * tickPulse) * intro * k);
         GameVfx.SetGlow(_tickMat, CoreTint, CoreGlow, intro * k);
