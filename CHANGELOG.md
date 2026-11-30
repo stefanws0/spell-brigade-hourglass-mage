@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.7
+
+- Tick procs (Stefan): each small hit while a cog is stuck sets off a mini element effect, growing with the cog's fill
+  (s = lerp(Wound.TickProcMin 0.5, Wound.TickProcMax 1.0, ticks / MaxTicks)), straight through the enemy's own
+  element handlers with small numbers: Fire a burn of tick x s (never a crit), Ice a chill (never a freeze), Lightning
+  one arc for 0.5 x tick x s (once a second per wound), Acid a poison (once a second per wound), Dark a corruption
+  capped so one wound's ticks add at most half the threshold (ticks alone never corrupt), Earth a crack of
+  0.3 x tick x s (once a second per enemy), Air nothing yet. Doubles as their element at 1.25x; pairs both elements at
+  0.7x, a Lightning pair's arc giving its target the partner's mini at 0.25 (Dark 0.2). No splashes, knockbacks or
+  double strikes. Every proc is tagged: never a tick, never a per-hit ricochet. Each wound's per-second log lists them.
+- Debug.SelfTestScope = TickProcs: one wound per element and combo, its procs logged, no captures.
+
 ## 0.9.6
 
 - No particle emitters inside Last Grain any more (the small orange dots on the ground): the dial's sand orbit,

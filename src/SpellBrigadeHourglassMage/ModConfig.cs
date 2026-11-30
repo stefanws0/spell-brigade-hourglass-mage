@@ -35,6 +35,9 @@ public enum SelfTestScopeMode
 {
     Full,
     LastGrainOnly,
+
+    /// <summary>One wound per element and combo, logging their tick procs (no captures), then quit.</summary>
+    TickProcs,
 }
 
 /// <summary>How the enemies a Last Grain bubble slows look (0.9.3).</summary>
@@ -189,7 +192,8 @@ internal static class ModConfig
             "Developer check: once you're in a run as Horatio (solo or host), plays a scripted look at Last Grain and every " +
             "Borrowed Time element, saves captures into BepInEx/HourglassCaptures/selftest_<time>, logs frame times, then QUITS the game. Leave off.");
         SelfTestScope = cfg.Bind("Debug", "SelfTestScope", SelfTestScopeMode.Full,
-            "What the visual self-test covers: Full (Last Grain, every Borrowed Time element and combo, the red upgrades) or LastGrainOnly (about 30 s: Last Grain's shots, then it quits).");
+            "What the visual self-test covers: Full (Last Grain, every Borrowed Time element and combo, the red upgrades), LastGrainOnly (about 30 s: Last Grain's shots, then it quits) " +
+            "or TickProcs (one wound per element and combo for 3.5 s each, logging the tick procs; no captures).");
         CaptureOnHotkey = cfg.Bind("Debug", "CaptureOnHotkey", false,
             "With Hotkey on: Ctrl+G (Last Grain) and Ctrl+B (Borrowed Time) also save ONE screenshot (2 s into the bubble, " +
             "1.5 s after the pin). Off by default: the game build has no ScreenCapture, so a shot re-renders the cameras " +

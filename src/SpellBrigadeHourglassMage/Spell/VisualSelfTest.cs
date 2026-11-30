@@ -119,8 +119,30 @@ internal static class VisualSelfTest
     {
         if (real < _waitUntil) return;
         float now = Time.time;
+        if (ModConfig.SelfTestScope.Value == SelfTestScopeMode.TickProcs && _step < 100) _step = 100;
         switch (_step)
         {
+            // ---- 0.9.6: TickProcs scope: one wound per element and combo, its tick procs logged, no captures
+            case 100:
+                _el = 0;
+                ModLog.Info("Visual self-test: scope TickProcs: one wound per element for 3.5 s each (the last one pops first).");
+                Next(real, 0f);
+                break;
+            case 101:
+                if (_el >= Elements.Length)
+                {
+                    DebugElement = null;
+                    _step = 999;
+                    break;
+                }
+
+                DebugElement = Elements[_el];
+                ModLog.Info($"Visual self-test: tick procs for {Names[_el]} ({Elements[_el]}).");
+                WoundSystem.DebugWoundNearest(now, 1);
+                _el++;
+                _waitUntil = real + 3.5f;
+                break;
+
             // ---- Last Grain
             case 0:
                 Frames.Clear();

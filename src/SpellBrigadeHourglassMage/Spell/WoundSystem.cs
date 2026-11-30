@@ -33,6 +33,11 @@ internal static class WoundSystem
 
         // 0.9.3: what fed this wound in the last second (logged once a second when anything happened)
         public readonly Dictionary<string, int> TicksBy = new();
+
+        // 0.9.6: the tick procs (TickProcs): their cooldowns and cap, the last tick's damage, what fired this second
+        public readonly TickProcs.State Procs = new();
+        public readonly Dictionary<string, int> ProcsBy = new();
+        public float LastTick;
         public int Suppressed;
         public float LogAt;
     }
@@ -54,6 +59,27 @@ internal static class WoundSystem
         return info;
     }
 
+    public static PlayerSpellDamageInfo NewWoundInfo(ulong owner, IPlayerStats stats, float damage, ElementType element) =>
+        WoundInfo(owner, stats, damage, element, rollCrit: false);
+
+    /// <summary>Runs <paramref name="a"/> with <see cref="Paying"/> on (its hits never feed a wound).</summary>
+    public static void WithPaying(Action a)
+    {
+        bool was = Paying;
+        Paying = true;
+        try
+        {
+            a();
+        }
+        finally
+        {
+            Paying = was;
+        }
+    }
+
+    /// <summary>A tick's Earth crack: its later bursts there never feed a wound (like a pop's).</summary>
+    public static void RememberWoundEarth(Vector3 at) => EarthPops.Add((at, Time.time));
+
     public static bool IsWoundHit(PlayerSpellDamageInfo? info) => info != null && info.SpellId == WoundTag;
 
     /// <summary>From the damage hook: a wound-originated proc landed on a wounded enemy and was not counted.</summary>
@@ -73,7 +99,7 @@ internal static class WoundSystem
         float now = Time.time;
         if (now < w.Payload.LogAt) return;
         var p = w.Payload;
-        if (p.TicksBy.Count == 0 && p.Suppressed == 0)
+        if (p.TicksBy.Count == 0 && p.Suppressed == 0 && p.ProcsBy.Count == 0)
         {
             p.LogAt = now + 1f;
             return;
@@ -81,10 +107,13 @@ internal static class WoundSystem
 
         var parts = new List<string>();
         foreach (var kv in p.TicksBy) parts.Add($"{kv.Value} from {kv.Key}");
+        var procs = new List<string>();
+        foreach (var kv in p.ProcsBy) procs.Add($"{kv.Value} {kv.Key}");
         ModLog.Info($"Borrowed Time: wound on '{(p.Health != null ? p.Health.gameObject.name : "?")}' last second: +{Sum(p.TicksBy)} tick(s) " +
                     $"({(parts.Count > 0 ? string.Join(", ", parts) : "none")}), {p.Suppressed} wound proc(s) suppressed" +
-                    $"{(SuppressedKinds.Count > 0 ? " (" + string.Join(", ", SuppressedKinds) + ")" : "")}; now {w.Ticks} ticks.");
+                    $"{(SuppressedKinds.Count > 0 ? " (" + string.Join(", ", SuppressedKinds) + ")" : "")}; tick procs fired: {(procs.Count > 0 ? string.Join(", ", procs) : "none")}; now {w.Ticks} ticks.");
         p.TicksBy.Clear();
+        p.ProcsBy.Clear();
         p.Suppressed = 0;
         SuppressedKinds.Clear();
         p.LogAt = now + 1f;
@@ -324,12 +353,16 @@ internal static class WoundSystem
         {
             // 0.9.3 (balance): the small hits set off no element effect (Element None) and never roll a crit
             hb.Hit(WoundInfo(w.Owner, id.Stats, dmg, ElementType.None, rollCrit: false));
+            w.Payload.LastTick = dmg;
+            // 0.9.6: and the tick's mini element effect, growing with the fill (TickProcs)
+            if (SpellConfig.TickProcs.Value && Alive(hc)) TickProcs.Run(w, dmg, w.Owner, id.Stats, _s.MaxTicks, Time.time);
         }
         finally
         {
             Paying = false;
         }
 
+        LogFeed(w);
         if (_loggedDots++ < 4)
             ModLog.Info(FormattableString.Invariant($"Borrowed Time: wound dot ({_s.DotMode}): {dmg:0.#} on '{hc.gameObject.name}' ({w.Ticks} ticks)."));
     }

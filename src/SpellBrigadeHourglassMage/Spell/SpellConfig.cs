@@ -45,6 +45,8 @@ internal static class SpellConfig
     public static ConfigEntry<bool> DarkRecordsCorruptedDamage = null!;
     public static ConfigEntry<bool> PayoutAsCrit = null!;
     public static ConfigEntry<WoundDotMode> DotMode = null!;
+    public static ConfigEntry<bool> TickProcs = null!;
+    public static ConfigEntry<float> TickProcMin = null!, TickProcMax = null!;
     public static ConfigEntry<float> DotFraction = null!, DotInterval = null!;
     public static ConfigEntry<WoundMode> WoundModeSetting = null!;
     public static ConfigEntry<int> MaxTicks = null!;
@@ -99,6 +101,12 @@ internal static class SpellConfig
         DotMode = cfg.Bind(W, "DotMode", WoundDotMode.TicksPlusPop,
             "Damage while the cog is stuck: TicksPlusPop (a small hit every DotInterval and the full pop), GrowingTicks (the small hits " +
             "grow +20 % per counted tick; the pop pays half), TicksOnly (only the growing small hits) or PopOnly (only the pop).");
+        TickProcs = cfg.Bind(W, "TickProcs", true,
+            "0.9.6: each small hit while stuck sets off a mini element effect (a small burn, chill, one Lightning arc, poison, a capped corruption, an Earth crack; Air nothing), growing with the cog's fill.");
+        TickProcMin = cfg.Bind(W, "TickProcMin", 0.5f,
+            new ConfigDescription("The tick procs' strength at an empty cog (x the small hit's damage).", new AcceptableValueRange<float>(0f, 3f)));
+        TickProcMax = cfg.Bind(W, "TickProcMax", 1.0f,
+            new ConfigDescription("The tick procs' strength at a full cog (raise to 1.5 first if it feels flat).", new AcceptableValueRange<float>(0f, 3f)));
         DotFraction = cfg.Bind(W, "DotFraction", 0.2f,
             new ConfigDescription("Each small hit while stuck = this x the cog's own hit damage.", new AcceptableValueRange<float>(0f, 5f)));
         DotInterval = cfg.Bind(W, "DotInterval", 0.5f,
