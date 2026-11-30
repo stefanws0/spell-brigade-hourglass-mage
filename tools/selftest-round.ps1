@@ -38,7 +38,9 @@ param(
     [ValidateRange(0, 40)]
     [int]$StartLevel = 0,
     [ValidateRange(2, 10)]
-    [int]$WatchdogMinutes = 4
+    [int]$WatchdogMinutes = 4,
+    # balance: Soak against one enemy (the others despawned) instead of the Test Kit's horde
+    [switch]$SingleTarget
 )
 
 $ErrorActionPreference = 'Stop'
@@ -124,6 +126,7 @@ $text = Set-Key $text 'Debug' 'SelfTestScope' $Scope
 $text = Set-Key $text 'Debug' 'SelfTestWatchdogMinutes' "$WatchdogMinutes"  # the mod quits its own game after this
 $text = Set-Key $text 'Debug' 'SelfTestCharacter' "$Character"
 $text = Set-Key $text 'Debug' 'SelfTestStartLevel' "$StartLevel" 
+$text = Set-Key $text 'Debug' 'SelfTestSingleTarget' ($(if ($SingleTarget) { 'true' } else { 'false' }))
 if ($PopMinTicks -ge 0) { $text = Set-Key $text 'BorrowedTime.Wound' 'PopMinTicks' "$PopMinTicks" }
 [IO.File]::WriteAllText($Cfg, $text, (New-Object Text.UTF8Encoding($false)))
 Write-Output ("Armed: " + ((Select-String -Path $Cfg -Pattern '^(VisualSelfTest|SelfTestAutoRun|SelfTestScope|SelfTestWatchdogMinutes|SelfTestCharacter|SelfTestStartLevel|PopMinTicks) = ').Line -join ', '))
