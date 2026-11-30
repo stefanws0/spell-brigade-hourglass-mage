@@ -12,7 +12,8 @@ using UnityEngine;
 /// skin's Select clip, then its MenuIdle); then a short solo run with one skin: standing, then running in a circle
 /// (the move input is set the way the game's own tests do), then standing again. It puts the save's selected character
 /// and skins back and quits the game. Gives up and quits after 8 minutes.
-/// Value: "menus,1002" = lobby and select tour, then a run as skin 1002; "1003" = only a run as skin 1003.
+/// Value: "menus,1002" = lobby and select tour, then a run as skin 1002; "menus=1001,1003" = the lobby and select tour
+/// for skin 1001 only, then a run as 1003; "1003" = only a run as skin 1003.
 /// </summary>
 internal static class SkinCaptureTour
 {
@@ -20,6 +21,7 @@ internal static class SkinCaptureTour
 
     private static Phase _phase = Phase.Menu;
     private static bool _parsed, _menus;
+    private static int _menusOnly;
     private static int _runSkin;
     private static float _start = -1f, _seen = -1f, _nextTry, _nextLook;
     private static readonly List<(float at, Action act)> Steps = new();
@@ -110,6 +112,7 @@ internal static class SkinCaptureTour
         {
             var p = part.Trim();
             if (p.Equals("menus", StringComparison.OrdinalIgnoreCase)) _menus = true;
+            else if (p.StartsWith("menus=", StringComparison.OrdinalIgnoreCase) && int.TryParse(p.Substring(6), out var only)) { _menus = true; _menusOnly = only; }
             else if (int.TryParse(p, out var id) && Skins.IsOurs(id)) _runSkin = id;
         }
         if (_runSkin == 0) _runSkin = Ids.SkinId;
@@ -143,6 +146,7 @@ internal static class SkinCaptureTour
             foreach (var s in Skins.All)
             {
                 if (!CharacterSetup.IsOurSkin(s.SkinId) && s.SkinId != Ids.SkinId) continue;
+                if (_menusOnly != 0 && s.SkinId != _menusOnly) continue;
                 var skin = s; var key = s.Key;
                 Steps.Add((t + 0.1f, () => Pick(skin.SkinId)));          // the lobby model plays its Select on the switch
                 Steps.Add((t + 0.7f, () => Shoot($"lobby_{key}_sel_a")));

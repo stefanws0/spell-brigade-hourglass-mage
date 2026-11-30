@@ -76,6 +76,7 @@ def menu_idle(f):
 
 
 # ---------------- Select ----------------
+HEAD_COUNTER = 0.6
 SELECT_FRAMES = 75                                       # 2.5 s (0.8.12; was 1.8 s): Horatio's Select pace
 
 
@@ -93,9 +94,11 @@ def select(f):
     hr = rest_r.lerp(present, up).lerp(chest_r, bow_k)
     hl = hip_l.lerp(sweep_l, bow_k)
     return dict(
-        pelvis_off=Vector((0, 0.01 * bow_k, -0.01 * bow_k)),
+        pelvis_off=Vector((0, 0.01 * bow_k, 0)),               # 0.8.13: no sink (kept the watch above 4 cm of drop)
         spine=(bow * 0.5 - 2 * up, 0, 0), chest=(bow * 0.5 - 3 * up, 0, 0),
-        head=(nod - 3 * up, 0, 0),                                  # nod only: a tilt dragged the collar along
+        # 0.8.13: the head leans back against half the bow, so the watch tips at most ~9 deg in the world and stays
+        # above the collar (the full 18 deg read as the face sunk and squashed from the lobby camera)
+        head=(nod - 3 * up - HEAD_COUNTER * bow, 0, 0),             # nod only: a tilt dragged the collar along
         hand_R=bowed(hr, bow), hand_L=bowed(hl, bow * 0.5),
         pole_R=Vector((-0.8, 0.4, -1)), pole_L=Vector((0.9, 0.5, -1)),
         bend_R=(-15 * up, 0, 60 * up), bend_L=(0, 0, -10))

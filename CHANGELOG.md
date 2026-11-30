@@ -6,6 +6,9 @@ Checked in the real game for the first time: lobby, select screen and a solo run
 - Candle Clock flame: the 0.8.12 material holds up in game. It is a small orange flame in the lobby, on the select
   screen and in a run, with no black card and no bloom disc. The Select flare was too much on the real select screen
   (a big pale cone over the head): it now grows to 1.2× (was 1.4×) and stays orange-gold.
+- Pocket Watch select screen: the bow at the end of his Select tipped the watch 18° and lowered it 9.5 cm, which
+  from the lobby's raised camera read as the face squashed and sunk into the collar. The body still bows, but the
+  head leans back against it: the watch now tips at most 8° and drops at most 3.9 cm (tools/head_shape.py).
 - Cuckoo Clock bird: seen from the front, sliding out of the door barely showed. It now comes further out
   (0.30, was 0.21), a little up, and grows by 30 % while it is out.
 - Debug.SkinCaptureTour (developer aid, empty = off): "menus,1002" walks into a solo game, shows every skin in the lobby
