@@ -245,9 +245,12 @@ public static class DebugCapture
     /// 0.9.20: a screenshot WITH the UI (the outfit menu): at the end of the frame the back buffer is read whole, as the
     /// Test Kit does (ScreenCapture is stripped). Falls back to the camera shot without UI when there's no runner.
     /// </summary>
+    /// <summary>The live runner, for the UI shots' coroutine (set every frame by HourglassRunner).</summary>
+    public static HourglassRunner? Runner;
+
     public static void ShootUi(string subdir, string tag)
     {
-        var runner = HourglassRunner.Instance;
+        var runner = Runner;
         if (runner == null)
         {
             ShootInto(subdir, tag);

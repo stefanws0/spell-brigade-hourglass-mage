@@ -13,12 +13,9 @@ public class HourglassRunner : MonoBehaviour
     {
     }
 
-    /// <summary>0.9.20: the live runner, for coroutines (the UI screenshots wait for the end of a frame).</summary>
-    public static HourglassRunner? Instance;
-
     public void Update()
     {
-        Instance = this;
+        DebugCapture.Runner = this; // kept outside this injected type: it must stay field-free (a field here broke its injection: 0.9.20)
         var real = Time.realtimeSinceStartup;
         Run("network", () => NetworkSetup.TryRegister("first frames"), real);
         Run("localization", () => LocalizationEntries.Tick(real), real);
