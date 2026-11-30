@@ -22,8 +22,13 @@ internal static class GoldRim
 {
     public const int MaxEnemies = 24;
     private const float FadeIn = 0.15f, FadeOut = 0.2f;
-    private static readonly Color Gold = new Color(1.6f, 1.15f, 0.32f, 1f) * 1.5f;
-    private const float Strength = 0.6f;
+    // 0.9.5 (AAA: match vanilla; 0.9.4 at factor 0.6 was only a faint sheen): the corruption rim exactly as the game runs
+    // it on a corrupted enemy, only gold. The fresnel width and glow range stay the material's own (the game's corruption
+    // only drives the factor through the property block); the factor is the one read from the first corrupted enemy
+    // seen (logged), 1 until then. Gold HDR (2.0, 1.4, 0.4), its intensity pulsing 0.75 -> 1.0 at 0.8 Hz.
+    private static readonly Color Gold = new(2.0f, 1.4f, 0.4f, 1f);
+    private static float _vanillaFactor = 1f;
+    private static bool _readVanilla;
 
     private sealed class Slot
     {
@@ -88,7 +93,7 @@ internal static class GoldRim
         }
 
         if (Live.Count == 0) return;
-        float pulse = 0.825f + 0.175f * Mathf.Sin(now * 0.8f * 2f * Mathf.PI); // 0.65 .. 1.0 at 0.8 Hz
+        float pulse = 0.875f + 0.125f * Mathf.Sin(now * 0.8f * 2f * Mathf.PI); // 0.75 .. 1.0 at 0.8 Hz
         List<IntPtr>? done = null;
         foreach (var kv in Live)
         {
@@ -157,7 +162,35 @@ internal static class GoldRim
     {
         _mpb ??= new MaterialPropertyBlock();
         r.GetPropertyBlock(_mpb);
-        return _mpb.HasFloat("_DarkCorruption") && _mpb.GetFloat("_DarkCorruption") > 0.01f;
+        bool on = _mpb.HasFloat("_DarkCorruption") && _mpb.GetFloat("_DarkCorruption") > 0.01f;
+        if (on) ReadVanilla(r);
+        return on;
+    }
+
+    /// <summary>Once: what the game itself sets on a corrupted enemy (the property block, over the material), logged.</summary>
+    private static void ReadVanilla(Renderer r)
+    {
+        if (_readVanilla) return;
+        _readVanilla = true;
+        try
+        {
+            float f = _mpb!.GetFloat("_DarkCorruption");
+            var m = r.sharedMaterial;
+            string P(string n) => _mpb.HasFloat(n) ? FormattableString.Invariant($"{_mpb.GetFloat(n):0.###} (block)")
+                : m != null && m.HasProperty(n) ? FormattableString.Invariant($"{m.GetFloat(n):0.###} (material)") : "none";
+            // (the block's colours can't be read in this build: MaterialPropertyBlock.GetVector is stripped)
+            string glow = m != null && m.HasProperty("_DarkGlow") ? m.GetColor("_DarkGlow").ToString() + " (material)" : "none";
+            string step = m != null && m.HasProperty("_DarkSmoothstep") ? m.GetVector("_DarkSmoothstep") + " (material)" : "none";
+            // the factor the game runs a corrupted enemy at (capped at 1.5)
+            if (f > _vanillaFactor) _vanillaFactor = Mathf.Min(1.5f, f);
+            ModLog.Info($"Gold rim: the game's corruption on '{r.gameObject.name}': _DarkCorruption {f:0.###} (block), _DarkGlow {glow}, " +
+                        $"_DarkFresnelStrenght {P("_DarkFresnelStrenght")}, _DarkSmoothstep {step}, _FresnelStrength {P("_FresnelStrength")}; " +
+                        $"the gold rim runs at factor {_vanillaFactor:0.###}.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Gold rim: couldn't read the game's corruption values ({ex.Message}).");
+        }
     }
 
     private static Lit? Make(Enemy e)
@@ -212,7 +245,7 @@ internal static class GoldRim
     private static void Apply(Lit l, float pulse)
     {
         _mpb ??= new MaterialPropertyBlock();
-        float k = l.Fade * Strength;
+        float k = l.Fade * _vanillaFactor;
         foreach (var s in l.Slots)
         {
             if (s.R == null) continue;

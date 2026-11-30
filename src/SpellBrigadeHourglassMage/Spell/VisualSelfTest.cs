@@ -43,7 +43,8 @@ internal static class VisualSelfTest
     private static GameObject? _ref;
     private static float _mark;
     private static bool _shotRicochet, _shotFire, _shotEnd;
-    private static float _closedAt = -1f;
+    private static float _closedAt = -1f, _lastReal;
+    private static bool _pauseLogged, _kitLogged;
 
     public static float LastRicochetAt = -10f;
     public static float LastBounceAt = -10f;
@@ -69,6 +70,29 @@ internal static class VisualSelfTest
             _t0 = real;
             _dir = $"selftest_{DateTime.Now:yyyyMMdd_HHmmss}";
             ModLog.Step($"Visual self-test: start (captures in HourglassCaptures\\{_dir}).");
+        }
+
+        // 0.9.5: the game paused (a level-up screen is open): the whole test waits, its real-time waits pushed on, so no
+        // shot is taken of a frozen frame
+        float step = _lastReal > 0f ? real - _lastReal : 0f;
+        _lastReal = real;
+        if (Time.timeScale < 0.01f)
+        {
+            _waitUntil += step;
+            _deadline += step;
+            if (!_pauseLogged)
+            {
+                _pauseLogged = true;
+                ModLog.Info("Visual self-test: the game is paused (a level-up?); waiting with the shots.");
+            }
+
+            return;
+        }
+
+        if (!_kitLogged)
+        {
+            _kitLogged = true;
+            ModLog.Info(TestKitBlocks(out var kit) ? $"Visual self-test: {kit}; Chain and Haste will be skipped." : "Visual self-test: no Test Kit health change; Chain and Haste will run.");
         }
 
         try
@@ -293,6 +317,13 @@ internal static class VisualSelfTest
                 Next(real, 4f);
                 break;
             case 23: // Chain: one wound, its pop bounces twice
+                if (TestKitBlocks(out var why))
+                {
+                    ModLog.Info($"Visual self-test: Chain and Haste skipped: {why} (their pops can't land in the test's windows).");
+                    _step = 27;
+                    break;
+                }
+
                 WoundUpgrades.Grant(-1);
                 WoundUpgrades.Grant(WoundVariants.Chain);
                 WoundSystem.DebugWoundNearest(now, 1);
@@ -395,6 +426,52 @@ internal static class VisualSelfTest
     {
         var st = LastGrainSystem.LocalState;
         return st != null && st.State == SpellBrigadeHourglassMage.Core.GrainState.Active ? now - st.StateStart : 0f;
+    }
+
+    /// <summary>
+    /// The Test Kit mod (if loaded) with its horde at more than 1x health or its enemies' health raised: nothing dies, the
+    /// nearest enemies keep their wounds, and the Chain and Haste steps time out. Read from its config file (read only).
+    /// </summary>
+    private static bool TestKitBlocks(out string why)
+    {
+        why = "";
+        try
+        {
+            bool loaded = false;
+            foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
+                if (a.GetName().Name == "SpellBrigadeTestKit")
+                    loaded = true;
+            var path = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "com.stefanws0.spellbrigadetestkit.cfg");
+            if (!loaded || !System.IO.File.Exists(path)) return false;
+            string section = "";
+            bool enabled = true, horde = false;
+            float hordeHp = 1f, enemyHp = 1f;
+            foreach (var raw in System.IO.File.ReadAllLines(path))
+            {
+                var line = raw.Trim();
+                if (line.StartsWith("[")) section = line;
+                if (line.StartsWith("#") || !line.Contains("=")) continue;
+                var kv = line.Split('=', 2);
+                string k = kv[0].Trim(), v = kv[1].Trim();
+                if (section == "[General]" && k == "Enabled") enabled = v.Equals("true", StringComparison.OrdinalIgnoreCase);
+                if (section == "[Horde]" && k == "Enabled") horde = v.Equals("true", StringComparison.OrdinalIgnoreCase);
+                if (section == "[Horde]" && k == "HealthMultiplier") float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hordeHp);
+                if (section == "[Enemies]" && k == "HealthMultiplier") float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out enemyHp);
+            }
+
+            if (!enabled) return false;
+            if (horde && hordeHp > 1.01f || enemyHp > 1.01f)
+            {
+                why = FormattableString.Invariant($"the Test Kit is on (horde {(horde ? "on" : "off")} at {hordeHp:0.#}x health, enemies at {enemyHp:0.#}x)");
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Visual self-test: couldn't read the Test Kit's settings ({ex.Message}).");
+        }
+
+        return false;
     }
 
     private static void LogFrames(string what)

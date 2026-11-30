@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.5
+
+- Gold rim matches the vanilla corruption rim: the shader's own fresnel width and glow range, the factor the game
+  runs on a corrupted enemy (read from the first one seen and logged; 1 until then; 0.9.4 ran 0.6), only the colour
+  gold (2.0, 1.4, 0.4), its intensity pulsing 0.75-1.0 at 0.8 Hz.
+- Border: the edge band starts 0.05 m outside the plates, 0.25 m wide, alpha 0.35, below them; nothing covers the
+  plates any more.
+- Self-test: it waits while the game is paused (a level-up screen) so no shot is a frozen frame; with the Test Kit's
+  horde or enemies above 1x health (read from its config, read only) it logs that and skips Chain and Haste.
+
 ## 0.9.4
 
 - Corruption wins over the gold rim (players must read which enemies are on their side): an enemy the game has

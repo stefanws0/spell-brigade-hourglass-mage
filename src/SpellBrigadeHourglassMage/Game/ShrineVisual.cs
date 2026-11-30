@@ -119,11 +119,16 @@ internal sealed class ShrineVisual : IGrainVisual
         if (_rimMat != null) _rim = MeshBuild.Part(_root.transform, "Rim", _rimMesh, _rimMat, new Vector3(0f, 0.045f, 0f));
 
         // 3. the edge plane (the game's magiccircle_edge material: MagicCircleEdge on MagicGlow)
-        _edgeMat = GameVfx.Glow("ShrineEdge", GameVfx.Texture("MagicCircleEdge"), EdgeTint, EdgeGlow, 2502, edge: true);
+        // 0.9.5: UNDER the plates (an earlier queue and below them: the opaque plates hide it, it shows in the gaps and
+        // just outside), at 0.3 (0.9.4 capture: a wide pale band over the plates hid their detail)
+        _edgeMat = GameVfx.Glow("ShrineEdge", GameVfx.Texture("MagicCircleEdge"), EdgeTint, EdgeGlow, 2499, edge: true);
         // 0.9.3: only the texture's bright band (radius 0.62-0.82 of it) on a ring over the plates, never the whole plane
         // (0.9.2 capture: the full plane washed the whole inside yellow, and white at the end flash)
-        _edgeMesh ??= BandRing(PlateIn - 0.03f, PlateOut + 0.05f, 0.31f, 0.41f);
-        if (_edgeMat != null) _edge = MeshBuild.Part(_root.transform, "Edge", _edgeMesh, _edgeMat, new Vector3(0f, 0.05f, 0f));
+        // 0.9.5 (AAA): from 0.05 m outside the plates' outer edge, 0.25 m wide, alpha 0.35, nothing over the plates
+        float rad = Mathf.Max(1f, ModConfig.Radius.Value);
+        float e0 = PlateOut + 0.05f / rad;
+        _edgeMesh ??= BandRing(e0, e0 + 0.25f / rad, 0.31f, 0.41f);
+        if (_edgeMat != null) _edge = MeshBuild.Part(_root.transform, "Edge", _edgeMesh, _edgeMat, new Vector3(0f, 0.025f, 0f));
 
         // 4. the wall: the shrine's own mesh and MagicCone material, gold
         var wallMesh = GameVfx.FindMesh("MagicCircleVfxWall");
@@ -221,7 +226,7 @@ internal sealed class ShrineVisual : IGrainVisual
         GameVfx.SetGlow(_gapMat, GapTint, GapGlow, (0.45f + 0.35f * pulse + 0.2f * tickPulse) * intro * k);
         Fx.SetColor(_rimMat, RimGold * (0.55f + 0.45f * pulse + 0.6f * tickPulse) * intro * k);
         Fx.SetColor(_shadeMat, new Color(1f, 1f, 1f, intro));
-        GameVfx.SetGlow(_edgeMat, EdgeTint, EdgeGlow, (0.5f + 0.1f * pulse + 0.2f * tickPulse) * intro * k);
+        GameVfx.SetGlow(_edgeMat, EdgeTint, EdgeGlow, (0.35f + 0.06f * pulse + 0.12f * tickPulse) * intro * k);
         SetFloat(_wallMat, "_alpha", intro * k);
         GameVfx.SetGlow(_tickHalo, HaloTint, HaloGlow, (0.45f + 0.25f * pulse + 0.3f * tickPulse) * intro * k);
         GameVfx.SetGlow(_tickMat, CoreTint, CoreGlow, intro * k);
