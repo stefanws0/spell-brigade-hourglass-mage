@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.6
+
+- No particle emitters inside Last Grain any more (the small orange dots on the ground): the dial's sand orbit,
+  suck-in, unfold burst, tick flash and rim sparkles are gone (Visual.DialParticles, off). Inside the zone are only
+  the clock, the border, the gold rims and the cogs.
+- Border plates in light warm brass (about 0.78, 0.57, 0.26) with the stone detail showing, lighter bevels, ±10 %
+  brightness and ±25 % width per plate; no gold outline per plate (Visual.ShrinePlateRim, off): the gold is only the
+  glow in the gaps.
+- Debug.SelfTestScope = LastGrainOnly: a short self-test (about 30 s) of Last Grain's shots, then it quits.
+
 ## 0.9.5
 
 - Gold rim matches the vanilla corruption rim: the shader's own fresnel width and glow range, the factor the game

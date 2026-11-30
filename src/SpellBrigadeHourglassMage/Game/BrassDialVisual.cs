@@ -202,7 +202,21 @@ internal sealed class BrassDialVisual : IGrainVisual
             }
         }
 
-        if (_orbit == null)
+        // 0.9.6 (AAA: dozens of small orange dots on the ground inside the zone): no particle emitters inside Last Grain
+        // (Visual.DialParticles, off). The bundle's FX (sand orbit, suck-in, unfold burst, tick flash, rim sparkles) go,
+        // and the code fallback orbit isn't made
+        if (!ModConfig.DialParticles.Value)
+        {
+            var removed = new List<string>();
+            foreach (var ps in new[] { _orbit, _suck, _burst, _tick, _sparkles })
+                if (ps != null)
+                    removed.Add(ps.gameObject.name);
+            if (_fx != null) UObject.Destroy(_fx);
+            _fx = null;
+            _orbit = _suck = _burst = _tick = _sparkles = null;
+            ModLog.InfoOnce("dial-particles-off", $"Last Grain: no particle emitters inside the zone (removed: {(removed.Count > 0 ? string.Join(", ", removed) : "none")}, and the code sand orbit isn't made).");
+        }
+        else if (_orbit == null)
         {
             _orbit = Fx.Sand(_root.transform, "BrassSandOrbit", 1f, 30f, 0f, 0.14f, new Color(0.95f, 0.78f, 0.42f, 1f), ParticleSystemShapeType.Circle, 1.2f, speed: 0.1f);
             _orbitRate = 30f;

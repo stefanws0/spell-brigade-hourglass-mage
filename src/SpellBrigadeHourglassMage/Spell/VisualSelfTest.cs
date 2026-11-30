@@ -208,6 +208,12 @@ internal static class VisualSelfTest
                 _recording = false;
                 _el = 0;
                 Next(real, 0f);
+                if (ModConfig.SelfTestScope.Value == SelfTestScopeMode.LastGrainOnly)
+                {
+                    ModLog.Info("Visual self-test: scope LastGrainOnly: Last Grain done.");
+                    _step = 999; // -> done, quit
+                }
+
                 break;
 
             // ---- per element: the cog in flight, stuck cogs (Default: 0 / 50 / full and the pop)

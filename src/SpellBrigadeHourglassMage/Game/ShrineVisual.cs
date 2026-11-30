@@ -27,8 +27,8 @@ internal sealed class ShrineVisual : IGrainVisual
 {
     // the game's stone albedo is dark (about 80, 80, 64 of 255 where the windows sit; 0.9.2 capture: near-black plates):
     // x (2.0, 1.45, 0.8) gives about (0.62, 0.45, 0.20) before lighting
-    private static readonly Color StoneTint = new(2.0f, 1.45f, 0.8f, 1f);
-    private static readonly Color OwnTint = new(0.65f, 0.58f, 0.43f, 1f);      // the fallback ShrinePlate.png brass -> the same
+    private static readonly Color StoneTint = new(2.5f, 1.85f, 1.0f, 1f);     // 0.9.6: about (0.78, 0.57, 0.26), light warm brass
+    private static readonly Color OwnTint = new(0.82f, 0.73f, 0.56f, 1f);      // the fallback ShrinePlate.png brass -> the same
     private static readonly Color RimGold = new(3.2f, 2.1f, 0.42f, 1f);
     private static readonly Color GapTint = new(1.0f, 0.78f, 0.3f, 1f);
     private static readonly Color GapGlow = new(3.2f, 2.1f, 0.4f, 1f);
@@ -116,7 +116,9 @@ internal sealed class ShrineVisual : IGrainVisual
         if (_shadeMat != null) _shade = MeshBuild.Part(_root.transform, "Shade", _shadeMesh, _shadeMat, new Vector3(0f, 0.04f, 0f));
         _rimMesh ??= PlateGrid("HourglassMage_ShrineRim", gameUv: false, out _, Rim);
         _rimMat = Fx.TexturedMaterial("HourglassMage_ShrineRim", null, RimGold, 2504);
-        if (_rimMat != null) _rim = MeshBuild.Part(_root.transform, "Rim", _rimMesh, _rimMat, new Vector3(0f, 0.045f, 0f));
+        // 0.9.6 (AAA: the plates read as a film strip, every one framed in gold): no per-plate outline; the gold is only
+        // the glow in the gaps (the band under the plates)
+        if (_rimMat != null && ModConfig.ShrinePlateRim.Value) _rim = MeshBuild.Part(_root.transform, "Rim", _rimMesh, _rimMat, new Vector3(0f, 0.045f, 0f));
 
         // 3. the edge plane (the game's magiccircle_edge material: MagicCircleEdge on MagicGlow)
         // 0.9.5: UNDER the plates (an earlier queue and below them: the opaque plates hide it, it shows in the gaps and
@@ -376,13 +378,14 @@ internal sealed class ShrineVisual : IGrainVisual
     private static Color32 Shading(int p, float b, float u, float v)
     {
         // darker bevels along the inner and outer edges, a light top edge just inside the outer bevel, the plate's tone in between
-        if (v <= 0.0001f) return new Color32(0, 0, 0, 140);
-        if (v < 0.1f) return new Color32(0, 0, 0, 70);
-        if (Math.Abs(v - 0.85f) < 0.03f) return new Color32(255, 246, 214, 110);
-        if (v > 0.99f) return new Color32(0, 0, 0, 150);
-        if (v > 0.88f) return new Color32(0, 0, 0, 90);
+        // 0.9.6: lighter bevels (the 0.9.5 ones made dark boxes)
+        if (v <= 0.0001f) return new Color32(60, 36, 10, 70);
+        if (v < 0.1f) return new Color32(60, 36, 10, 30);
+        if (Math.Abs(v - 0.85f) < 0.03f) return new Color32(255, 246, 214, 120);
+        if (v > 0.99f) return new Color32(60, 36, 10, 80);
+        if (v > 0.88f) return new Color32(60, 36, 10, 35);
         bool side = u < 0.05f || u > 0.95f;
-        if (side) return new Color32(0, 0, 0, 60);
+        if (side) return new Color32(60, 36, 10, 25);
         return b < 0f ? new Color32(0, 0, 0, (byte)(255f * -b)) : new Color32(255, 240, 200, (byte)(255f * b));
     }
 
@@ -412,7 +415,7 @@ internal sealed class ShrineVisual : IGrainVisual
         int vi = 0, ti = 0;
         for (int p = 0; p < Plates; p++)
         {
-            float share = 0.78f * (1f + (float)(rnd.NextDouble() * 0.3 - 0.15));
+            float share = 0.76f * (1f + (float)(rnd.NextDouble() * 0.5 - 0.25)); // 0.9.6: visible width jitter (±25 %)
             float centre = p * slot + slot / 2f + (float)(rnd.NextDouble() * 2.0 - 1.0);
             float bright = (float)(rnd.NextDouble() * 0.2 - 0.1);
             var win = StoneWindows[p % StoneWindows.Length] + new Vector2((float)(rnd.NextDouble() * 0.04 - 0.02), (float)(rnd.NextDouble() * 0.03 - 0.015));

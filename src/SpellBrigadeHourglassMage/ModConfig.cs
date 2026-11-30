@@ -30,6 +30,13 @@ public enum DialStyleMode
     Shrine,
 }
 
+/// <summary>What the visual self-test covers (0.9.6).</summary>
+public enum SelfTestScopeMode
+{
+    Full,
+    LastGrainOnly,
+}
+
 /// <summary>How the enemies a Last Grain bubble slows look (0.9.3).</summary>
 public enum SlowedLookMode
 {
@@ -77,6 +84,8 @@ internal static class ModConfig
     public static bool DialStyleMigrated;
     public static ConfigEntry<bool> ShrineBorder = null!, ShrineStrokes = null!, TimeGhosts = null!;
     public static ConfigEntry<SlowedLookMode> SlowedLook = null!;
+    public static ConfigEntry<bool> DialParticles = null!, ShrinePlateRim = null!;
+    public static ConfigEntry<SelfTestScopeMode> SelfTestScope = null!;
     public static ConfigEntry<float> SepiaStrength = null!;
     public static ConfigEntry<bool> FeelShake = null!, FeelSounds = null!, FeelHaptics = null!, FeelSnapshot = null!;
     public static ConfigEntry<string> SoundActivation = null!, SoundTick = null!, SoundFinalTick = null!, SoundEnd = null!, SoundSnapshot = null!;
@@ -142,6 +151,9 @@ internal static class ModConfig
         ShrineStrokes = cfg.Bind("Visual", "ShrineStrokes", false, "DialStyle Shrine only: the 0.9.1 brushed ticks and hand.");
         SlowedLook = cfg.Bind("Visual", "SlowedLook", SlowedLookMode.GoldRim,
             "0.9.3: how the enemies a Last Grain bubble slows look: GoldRim (a pulsing gold rim light, always gold) or Sand (the 0.8.x sand).");
+        DialParticles = cfg.Bind("Visual", "DialParticles", false,
+            "0.9.6: the 0.8.x sand inside Last Grain (orbiting sand, suck-in, unfold burst, tick flash, rim sparkles). Off: only the clock, the border, the rims and the cogs inside.");
+        ShrinePlateRim = cfg.Bind("Visual", "ShrinePlateRim", false, "0.9.6: a gold outline around each border plate (off: the gold is only in the gaps).");
         TimeGhosts = cfg.Bind("Visual", "TimeGhosts", false,
             "Gold afterimages behind slowed enemies instead of the sand (0.9.1 experiment, off: a replacement for the sand is being designed).");
         SepiaStrength = cfg.Bind("Visual", "SepiaStrength", 0.7f,
@@ -176,6 +188,8 @@ internal static class ModConfig
         VisualSelfTest = cfg.Bind("Debug", "VisualSelfTest", false,
             "Developer check: once you're in a run as Horatio (solo or host), plays a scripted look at Last Grain and every " +
             "Borrowed Time element, saves captures into BepInEx/HourglassCaptures/selftest_<time>, logs frame times, then QUITS the game. Leave off.");
+        SelfTestScope = cfg.Bind("Debug", "SelfTestScope", SelfTestScopeMode.Full,
+            "What the visual self-test covers: Full (Last Grain, every Borrowed Time element and combo, the red upgrades) or LastGrainOnly (about 30 s: Last Grain's shots, then it quits).");
         CaptureOnHotkey = cfg.Bind("Debug", "CaptureOnHotkey", false,
             "With Hotkey on: Ctrl+G (Last Grain) and Ctrl+B (Borrowed Time) also save ONE screenshot (2 s into the bubble, " +
             "1.5 s after the pin). Off by default: the game build has no ScreenCapture, so a shot re-renders the cameras " +
