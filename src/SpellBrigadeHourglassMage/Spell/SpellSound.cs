@@ -16,25 +16,33 @@ internal static class SpellSound
     private static readonly Dictionary<string, string?> Resolved = new(StringComparer.Ordinal);
     private static List<string>? _events;
     private static bool _broken;
-    private static float _lastTick = -10f;
+    private static float _lastTick = -10f, _lastPop = -10f, _lastHit = -10f;
 
     public static void Stick(Vector3 pos)
     {
-        float now = Time.time;
-        if (now - _lastTick < 0.08f) return; // several cogs at once (Burst): one tick
-        _lastTick = now;
+        if (!SoundGate.Allow(ref _lastTick, Time.time, 0.08f)) return; // several cogs at once (Burst): one tick
         Play(SpellConfig.SoundStick.Value, pos, "stick", "final");
     }
 
-    public static void Hit(Vector3 pos) => Play(SpellConfig.SoundHit.Value, pos, "cog hit");
+    public static void Hit(Vector3 pos)
+    {
+        if (SoundGate.Allow(ref _lastHit, Time.time, 0.05f)) Play(SpellConfig.SoundHit.Value, pos, "cog hit");
+    }
 
-    public static void Pop(Vector3 pos) => Play(SpellConfig.SoundPop.Value, pos, "pop");
+    /// <summary>0.9.23: at most one pop sound per 0.05 s (Chain fan-out and the Last Grain ripple pop many cogs at once).</summary>
+    public static void Pop(Vector3 pos)
+    {
+        if (SoundGate.Allow(ref _lastPop, Time.time, 0.05f)) Play(SpellConfig.SoundPop.Value, pos, "pop");
+    }
 
     private static void Play(string setting, Vector3 pos, string what, string? exclude = null)
     {
         if (!SpellConfig.Sounds.Value || _broken) return;
+        // 0.9.23: a captured, finite world position only (never an emitter that can be despawned), and only while FMOD runs
+        if (!SoundGate.Finite(pos.x, pos.y, pos.z)) return;
         try
         {
+            if (!FMODUnity.RuntimeManager.IsInitialized) return;
             var path = Resolve(setting, what, exclude);
             if (path != null) FMODUnity.RuntimeManager.PlayOneShot(path, pos);
         }

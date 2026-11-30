@@ -73,8 +73,14 @@ internal static class GrainFeel
             }
             else
             {
-                _snapshot.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
-                _snapshot.release();
+                // 0.9.23: stop and release only a live handle, once
+                if (_snapshot.isValid())
+                {
+                    _snapshot.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+                    _snapshot.release();
+                }
+
+                _snapshot.clearHandle();
             }
 
             _snapshotOn = on;
@@ -89,8 +95,10 @@ internal static class GrainFeel
     private static void Play(string setting, Vector3 pos, bool local, string what, string? exclude = null)
     {
         if (!ModConfig.FeelSounds.Value || _broken) return;
+        if (!SpellBrigadeHourglassMage.Spell.SoundGate.Finite(pos.x, pos.y, pos.z)) return; // 0.9.23
         try
         {
+            if (!FMODUnity.RuntimeManager.IsInitialized) return;
             var path = Resolve(setting, what, exclude, snapshot: false);
             if (path == null) return;
             if (local)

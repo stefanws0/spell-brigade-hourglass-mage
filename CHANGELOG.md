@@ -15,6 +15,10 @@
 - Fix (Stefan): the end-of-run stats showed Borrowed Time as "Astral Orbs" with the Orb's picture (the run is over,
   so the in-run swaps were off). The end screen's spell rows now show Borrowed Time's name and icon on a Horatio's
   row; other players' Orbs stay Astral Orbs (EndScreenTests). Untested on a live end screen.
+- Hardening after a native FMOD crash right after a pop (round 28): every mod sound plays only at a captured, finite
+  position and while FMOD runs; pop and hit sounds are limited to one per 0.05 s (Chain fan-out and Last Grain's
+  ripple can pop many cogs in one frame); Last Grain's snapshot is stopped and released only while its handle is
+  live, once (SoundGateTests). The crash's cause isn't proven; these were the risky patterns found.
 - Chain spreads (Stefan: "chain isn't what I expected"): a pop's cog splits on to the 2 nearest enemies without a cog
   (Chain.FanOut 2, was 1), up to 2 bounces deep, so a cast makes up to 7 cogs; each bounce records 0.6x (Falloff, was
   0.75; bounce cogs have no pop floor). With Chain, a wounded enemy that dies early hands its cog on to the nearest
