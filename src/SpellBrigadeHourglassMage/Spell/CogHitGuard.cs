@@ -11,12 +11,16 @@ using HarmonyLib;
 /// </summary>
 internal static class CogHitGuard
 {
-    private static int _depth;
+    private static int _depth, _bounce;
 
     public static bool Active => _depth > 0;
 
+    /// <summary>0.9.11: the game's Lightning chain is dealing a bounce (ElectricityDistributor's ricochet coroutine).</summary>
+    public static bool Bounce => _bounce > 0;
+
     public static void Install(Harmony harmony)
     {
+        InstallBounce(harmony);
         const string label = "CorruptedEnemyAttacker.DealDamageToNotCorruptedEnemiesInRange";
         try
         {
@@ -45,6 +49,50 @@ internal static class CogHitGuard
         }
     }
 
+    /// <summary>
+    /// The Lightning chain's bounces are dealt inside ElectricityDistributor+_PerformRicochetsCoroutine's MoveNext
+    /// (game code: it calls HealthContainer.RemoveHealth for each bounce), so that coroutine step is marked.
+    /// </summary>
+    private static void InstallBounce(Harmony harmony)
+    {
+        const string label = "ElectricityDistributor ricochet coroutine";
+        try
+        {
+            Type? iter = null;
+            foreach (var t in typeof(ElectricityDistributor).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
+                if (t.Name.Contains("PerformRicochets"))
+                    iter = t;
+            var m = iter?.GetMethod("MoveNext", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
+            if (m == null)
+            {
+                ModLog.Info($"Borrowed Time: no {label} in this game version; Lightning bounces may stick cogs.");
+                return;
+            }
+
+            if (!NativeCode.CanPatch(m, label, out var why))
+            {
+                ModLog.Info($"Borrowed Time: {label} can't be patched ({why}); Lightning bounces may stick cogs.");
+                return;
+            }
+
+            harmony.Patch(m,
+                prefix: new HarmonyMethod(AccessTools.Method(typeof(CogHitGuard), nameof(EnterBounce))),
+                postfix: new HarmonyMethod(AccessTools.Method(typeof(CogHitGuard), nameof(LeaveBounce))));
+            ModLog.Step($"Borrowed Time: {label} marked as Lightning bounces ({why})");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Borrowed Time: couldn't mark the {label} ({ex.Message}); Lightning bounces may stick cogs.");
+        }
+    }
+
+    private static void EnterBounce() => _bounce++;
+
+    private static void LeaveBounce()
+    {
+        if (_bounce > 0) _bounce--;
+    }
+
     private static void Enter() => _depth++;
 
     private static void Leave()
@@ -52,5 +100,9 @@ internal static class CogHitGuard
         if (_depth > 0) _depth--;
     }
 
-    public static void EndFrame() => _depth = 0;
+    public static void EndFrame()
+    {
+        _depth = 0;
+        _bounce = 0;
+    }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.11
+
+- The game's own Lightning chain bounces from a bolt's hit no longer stick cogs (Wound.LightningBouncesStick, off):
+  only the bolt's direct hit sticks one; the bounces still add ticks to existing wounds. The bounces are recognised
+  while the game's ricochet coroutine deals them.
+
 ## 0.9.10
 
 - Fix (Stefan: cogs "jumped" to other mobs with a plain Default cog): only the bolt's own hit sticks a cog. Hits that

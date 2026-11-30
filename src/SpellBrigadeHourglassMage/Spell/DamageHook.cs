@@ -115,7 +115,9 @@ internal static class DamageHook
             // Air thud/slam and Earth bursts, effects of other spells) count at most as a tick, never as a new cog:
             // they're recognised while they run (CogHitGuard, the Elements mod's DamageSource) and by their element,
             // which is never the spell's own (the corrupted attack and the Air landing deal Element None)
-            string? notBolt = CogHitGuard.Active ? "a corrupted enemy's attack" : ElementsMod.SourceNow;
+            string? notBolt = CogHitGuard.Active ? "a corrupted enemy's attack"
+                : CogHitGuard.Bounce && !SpellConfig.LightningBouncesStick.Value ? "a Lightning chain bounce"
+                : ElementsMod.SourceNow;
             if (notBolt == null)
             {
                 var stats = Horatios.Get(spell.OwnerClientId)?.stats;
