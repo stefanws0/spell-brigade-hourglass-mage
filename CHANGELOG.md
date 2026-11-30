@@ -12,13 +12,17 @@
   bins above 60 % of the way from root to tip radius, plus one bin round each outer corner) and narrows to a sliver at
   its ends; none in the gaps.
 - Edge colours (0.9.16 review, then 6 in-game review rounds): the band covers each tooth's whole top (0.14 deep) and
-  is nearly full from a fresh cog (strength 0.85 + 0.15 fill^2), so the thrown cog's teeth glow too; HDR glow 2.2 warm,
-  0.9 cool (higher bloomed the element colour to white); Acid's yellow-green moves to a deep green. The flicker now
+  is nearly full from a fresh cog (strength 0.85 + 0.15 fill^2, capped at 0.85), so the thrown cog's teeth glow too.
+  Its colour is the element's own buzzsaw blade edge colour (the Sawblade variant's PlantSpell _EdgeColor: FireLightning
+  red, Dark violet, DarkDouble silver), else the look's swirl colour (Earth, Air); warm ones lifted 0.55 towards
+  (1, 0.95, 0.8) with HDR glow 1.5, cool ones glow 0.9 (more bloomed them to white or clipped the side teeth), dark
+  ones (Lightning) lifted 0.3 towards white so they don't turn violet over the gold; Acid's yellow-green -> deep green. The flicker now
   DIMS the edge to between 50 and 100 % (stretched Perlin, 4 Hz): a brighter swing clipped at white and never showed
   (round 6: edge brightness 148 -> 179 between frames, edge pixels x2).
 - The cog body's Sawblade material had its yellow fresnel edge on, outlining every silhouette (the gaps too) in every
   element: off on the cog. The rim swirl draws both sides (its material culls back faces; it never showed) and x1.6
-  brighter; the core fills the cog's hole as the Sawblade's fills its ring.
+  brighter (x3: the rim glow measured 3-6x weaker than the buzzsaw's); the core fills the cog's hole as the
+  Sawblade's fills its ring.
 - Sparks in proportion (Stefan: far too big): the Sawblade's Ps_SparksLoop on both cogs, in world units: on the teeth,
   sizes x (cog radius / 0.98) x 0.5, speed and noise x (cog radius / 0.98), 10 a second; the pop's burst likewise
   (thrown cog: 0.026-0.041 m). Both ends of each range are set: the *Multiplier setters only rewrite the upper one.

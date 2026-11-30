@@ -177,7 +177,7 @@ public class WoundTests
     {
         var (fire, warm) = CogRim.Tint(new Rgb(1f, 0.25f, 0.03f));
         Assert.True(warm);
-        Assert.True(fire.G > 0.7f && fire.B > 0.4f && fire.R <= 1f); // 0.9.13: three quarters towards (1, 0.9, 0.6)
+        Assert.True(fire.G > 0.45f && fire.B > 0.25f && fire.R <= 1f); // 0.9.17 round 6: a third of the way to near-white, still orange
         var (blue, cool) = CogRim.Tint(new Rgb(0f, 0.63f, 1f));
         Assert.False(cool);
         Assert.Equal(new Rgb(0f, 0.63f, 1f), blue);

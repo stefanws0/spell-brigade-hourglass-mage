@@ -127,13 +127,16 @@ public static class CogRim
     /// reads against the brass. Never past 1 per channel.
     /// </summary>
     /// <summary>How far warm hues move towards the hot tint, and how much more alpha they get.</summary>
-    public const float WarmLerp = 0.85f, WarmAlpha = 1.35f;
+    public const float WarmLerp = 0.55f, WarmAlpha = 1.1f; // round 7: 0.35 made warm tips vanish into the brass // round 6 review: 0.85 to near-white and HDR 2.2 clipped the side teeth to flat white
 
     /// <summary>
     /// 0.9.15 (0.9.13 review: a cream tint over brass still reads as brass): warm rims also glow brighter (HDR, so the
     /// bloom lifts them off the brass); a near-white glow can't hue-shift, so this stays clear of the magenta problem.
     /// </summary>
-    public const float WarmGlow = 2.2f, CoolGlow = 0.9f; // round 5: cool caps still bloomed to white // 0.9.17 round 2: HDR 3 bloomed the element colour to white; lower keeps it saturated
+    public const float WarmGlow = 1.5f, CoolGlow = 0.9f; // round 5: cool caps bloomed to white; round 6: warm ones clipped
+
+    /// <summary>The edge's alpha cap, a little under 1 so the tip colour never saturates to white on the brass highlight.</summary>
+    public const float MaxAlpha = 0.85f; // 0.9.17 round 2: HDR 3 bloomed the element colour to white; lower keeps it saturated
 
     /// <summary>0.9.17 (0.9.16 review: Ice and Air edges faint): cool edges get a little more alpha too.</summary>
     public const float CoolAlpha = 1.25f;
@@ -146,7 +149,10 @@ public static class CogRim
             // 0.9.17 (0.9.16 review: Acid's yellow-green edge merged into the brass): a yellow-green hue, not warm,
             // moves most of the way to a clear green
             bool brassy = c.G >= 0.8f && c.R >= 0.45f && c.B < 0.35f;
-            return (brassy ? c.Lerp(new Rgb(0.15f, 1f, 0.3f), 0.85f) : c, false); // round 3: a deeper green, so it reads on gold
+            if (brassy) return (c.Lerp(new Rgb(0.15f, 1f, 0.3f), 0.85f), false); // round 3: a deeper green, so it reads on gold
+            // round 7: a dark hue (Lightning's (0, 0.23, 1)) mixed with the gold underneath into violet: lift it a little
+            float lum = 0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B;
+            return (lum < 0.45f ? c.Lerp(new Rgb(1f, 1f, 1f), 0.3f) : c, false);
         }
 
         var hot = c.Lerp(new Rgb(1f, 0.95f, 0.8f), WarmLerp); // 0.9.15: 0.85 towards (1, 0.95, 0.8) (0.9.13 review: still read as brass)

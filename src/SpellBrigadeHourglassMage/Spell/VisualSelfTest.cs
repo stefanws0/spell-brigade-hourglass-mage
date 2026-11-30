@@ -304,9 +304,30 @@ internal static class VisualSelfTest
                 if (_lineup != null) DebugCapture.CloseUp(_dir, $"lineup_{LineupNames[_el]}", _lineCentre, 1.7f);
                 if (_lineup != null) DebugCapture.CloseUp(_dir, $"lineup_ours_{LineupNames[_el]}", (_lineCentre + _lineStuckAt) / 2f, 0.85f);
                 if (_lineup != null) DebugCapture.CloseUp(_dir, $"lineup_stuck_{LineupNames[_el]}", _lineStuckAt, 0.62f);
+                // round 6 review: the parked flicker cog was hidden behind the player: 6 frames of the free-standing
+                // stuck Lightning cog here, 0.12 s apart, the camera still
+                if (LineupElements[_el] == 3 && _lineup != null)
+                {
+                    _flick = 0;
+                    _step = 216;
+                    _waitUntil = real + 0.12f;
+                    break;
+                }
+
                 _el++;
                 _step = 214;
                 _waitUntil = real + 0.1f;
+                break;
+            case 216:
+                DebugCapture.CloseUp(_dir, $"lineflicker_{_flick}", _lineStuckAt, 0.62f);
+                _flick++;
+                _waitUntil = real + 0.12f;
+                if (_flick >= 6)
+                {
+                    _el++;
+                    _step = 214;
+                }
+
                 break;
 
             // ---- 0.9.17: Soak: the run plays on its own for 75 s (early-game damage for the Test Kit's log)

@@ -27,7 +27,7 @@ internal sealed class CogVisual
     public const float CoreRatio = 1.05f * 0.5143f / BladeRadius, SwirlRatio = 1.05f * 1.272f / BladeRadius;
 
     /// <summary>How much brighter than the vanilla's our rim swirl is drawn (its wisps are small on a cog).</summary>
-    public const float SwirlBoost = 1.6f;
+    public const float SwirlBoost = 3f; // round 6 review: the rim glow measured 3-6x weaker than the buzzsaw's at 1.6
 
     public readonly Transform Root, Spin;
     public float HalfDepth { get; } = 0.06f;
@@ -116,9 +116,28 @@ internal sealed class CogVisual
         SetColours(_swirl, new Color(w1.r * SwirlBoost, w1.g * SwirlBoost, w1.b * SwirlBoost, w1.a), new Color(w2.r * SwirlBoost, w2.g * SwirlBoost, w2.b * SwirlBoost, w2.a));
         _c1 = Get(_core, "_Color1");
         _c2 = Get(_core, "_Color2");
-        (_edgeColour, _warm) = CogRim.Tint(look.Swirl1.Normalized());
+        // 0.9.17 round 6 review (FireLightning cyan against the buzzsaw's red, Dark pink against violet): the tip colour
+        // is the element's own buzzsaw blade edge colour (its PlantSpell _EdgeColor), else the look's swirl colour
+        var edgeFrom = "the look";
+        var tipSrc = look.Swirl1;
+        if (vanilla)
+        {
+            var blade = VanillaMaterial(element, "Blades");
+            if (blade != null && blade.HasProperty("_EdgeColor"))
+            {
+                var ec = blade.GetColor("_EdgeColor");
+                var er = new Rgb(ec.r, ec.g, ec.b);
+                if (Math.Max(er.R, Math.Max(er.G, er.B)) > 0.05f)
+                {
+                    tipSrc = er;
+                    edgeFrom = $"the game's '{blade.name}' edge {er}";
+                }
+            }
+        }
+
+        (_edgeColour, _warm) = CogRim.Tint(tipSrc.Normalized());
         if (Logged.Add("el" + v))
-            ModLog.Info($"Borrowed Time: cog look for {element}: core {coreFrom}, swirl {swirlFrom}{(vanilla ? "" : " (recoloured)")}, tooth-tip edge {_edgeColour}{(_warm ? " warm" : "")}.");
+            ModLog.Info($"Borrowed Time: cog look for {element}: core {coreFrom}, swirl {swirlFrom}{(vanilla ? "" : " (recoloured)")}, tooth-tip edge {_edgeColour}{(_warm ? " warm" : "")} from {edgeFrom}.");
     }
 
     /// <summary>
@@ -134,7 +153,7 @@ internal sealed class CogVisual
         if (_edge == null) return;
         var rc = _edgeColour;
         float dim = CogRim.Dim(nz);
-        float a = Mathf.Min(1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f) * (_warm ? CogRim.WarmAlpha : CogRim.CoolAlpha)) * dim * intensity;
+        float a = Mathf.Min(CogRim.MaxAlpha, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f) * (_warm ? CogRim.WarmAlpha : CogRim.CoolAlpha)) * dim * intensity;
         float gk = (_warm ? CogRim.WarmGlow : CogRim.CoolGlow) * dim;
         GameVfx.SetGlow(_edge, new Color(rc.R, rc.G, rc.B, 1f), new Color(rc.R * gk, rc.G * gk, rc.B * gk, 1f), a);
         if (!_edge.HasProperty("_EmmisionColor")) Fx.SetColor(_edge, new Color(rc.R, rc.G, rc.B, a));
