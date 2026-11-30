@@ -48,8 +48,20 @@ internal static class SelfTestAutoRun
             string scene;
             try { scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name; } catch { scene = "?"; }
             var rb = Find<MainMenuReadyButton>();
+            var lpd = SingletonPersistent<LocalPlayer>.Instance;
+            string sel = lpd != null ? $"{(int)lpd.selectedCharacter}" : "?";
+            string wiz = "none";
+            try
+            {
+                foreach (var gp in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<GameplayPlayer>()))
+                {
+                    var g = gp.TryCast<GameplayPlayer>();
+                    if (g != null && g.isActiveAndEnabled) wiz = g.gameObject.name;
+                }
+            }
+            catch (Exception) { }
             ModLog.Info($"Self-test auto-run: scene '{scene}', start menu {(menu == null ? "none" : menu.isActiveAndEnabled ? "active" : "inactive")}, " +
-                        $"ready button {(rb == null ? "none" : rb.isActiveAndEnabled ? "active" : "inactive")}, timeScale {Time.timeScale:0.##}.");
+                        $"ready button {(rb == null ? "none" : rb.isActiveAndEnabled ? "active" : "inactive")}, timeScale {Time.timeScale:0.##}, selected character {sel}, wizard '{wiz}'.");
         }
 
         if (menu != null && menu.isActiveAndEnabled)
@@ -98,6 +110,7 @@ internal static class SelfTestAutoRun
     }
 
     private static CharacterId? _origChar;
+    private static SkinId? _origSkin;
 
     /// <summary>
     /// 0.9.18 (a round ran as Reginald: the game's own save, shared by every profile, had him selected): the lobby's
@@ -109,14 +122,17 @@ internal static class SelfTestAutoRun
         var lp = SingletonPersistent<LocalPlayer>.Instance;
         if (lp == null) return;
         var cur = lp.selectedCharacter;
-        if (cur == CharacterSetup.Id) return;
-        _origChar ??= cur;
-        lp.SetSelectedCharacter(CharacterSetup.Id);
         LobbyPatches.EnsureEntries(lp);
         SkinId skin;
         try { skin = lp.selectedSkinPerCharacter[CharacterSetup.Id]; } catch { skin = CharacterSetup.SkinIdValue; }
-        MainMenuManager.Instance?.SyncCharacter(CharacterSetup.Id, skin);
-        ModLog.Info($"Self-test auto-run: lobby: the save had character {(int)cur} selected; Horatio (skin {(int)skin}) for the test, put back at the end.");
+        _origChar ??= cur;
+        _origSkin ??= skin;
+        // 0.9.18: always Horatio in his first skin (Sandglass) for the test, synced to the lobby: two rounds ran as
+        // Reginald, once with Horatio already selected in skin 1003 (the outfit-menu bug)
+        if (cur != CharacterSetup.Id) lp.SetSelectedCharacter(CharacterSetup.Id);
+        lp.selectedSkinPerCharacter[CharacterSetup.Id] = CharacterSetup.SkinIdValue;
+        MainMenuManager.Instance?.SyncCharacter(CharacterSetup.Id, CharacterSetup.SkinIdValue);
+        ModLog.Info($"Self-test auto-run: lobby: the save had character {(int)cur}, Hourglass skin {(int)skin}; Horatio in skin {(int)CharacterSetup.SkinIdValue} for the test, both put back at the end.");
     }
 
     /// <summary>Puts the save's selected character back (before the self-test quits the game).</summary>
@@ -126,8 +142,13 @@ internal static class SelfTestAutoRun
         try
         {
             var lp = SingletonPersistent<LocalPlayer>.Instance;
-            if (lp != null) lp.SetSelectedCharacter(c);
-            ModLog.Info($"Self-test auto-run: character {(int)c} selected again, as the save had it.");
+            if (lp != null)
+            {
+                if (_origSkin is { } sk) lp.selectedSkinPerCharacter[CharacterSetup.Id] = sk;
+                lp.SetSelectedCharacter(c);
+            }
+
+            ModLog.Info($"Self-test auto-run: character {(int)c} and Hourglass skin {(_origSkin is { } k ? (int)k : -1)} selected again, as the save had them.");
         }
         catch (Exception ex)
         {
@@ -135,6 +156,7 @@ internal static class SelfTestAutoRun
         }
 
         _origChar = null;
+        _origSkin = null;
     }
 
     private static T? Find<T>() where T : UnityEngine.Object
