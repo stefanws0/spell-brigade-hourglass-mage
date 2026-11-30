@@ -42,7 +42,8 @@ internal static class VisualSelfTest
     private static bool _recording;
     private static GameObject? _ref;
     private static float _mark;
-    private static bool _shotRicochet, _shotFire;
+    private static bool _shotRicochet, _shotFire, _shotEnd;
+    private static float _closedAt = -1f;
 
     public static float LastRicochetAt = -10f;
     public static float LastBounceAt = -10f;
@@ -108,9 +109,44 @@ internal static class VisualSelfTest
                 LastGrainSystem.DebugRequest = true;
                 Next(real, 0.1f);
                 break;
-            case 2: Shot("lastgrain_0.1s"); Next(real, 1.9f); break;
-            case 3: Shot("lastgrain_2.0s"); Next(real, 4.1f); break;
-            case 4: Shot("lastgrain_6.1s"); Next(real, 2.5f); break;
+            case 2: Shot("lastgrain_0.1s"); Next(real, 0.5f); break;
+            case 3: // 0.9.0: a wounded pack inside the shrine, and the time ghosts behind the slowed enemies
+                WoundSystem.DebugWoundNearest(now, 4);
+                _step = 30;
+                _waitUntil = real + 0.9f;
+                break;
+            case 30:
+                Shot("lastgrain_wounded_pack_ghosts");
+                ModLog.Info($"Visual self-test: Last Grain at 1.5 s: {WoundSystem.Count} wound(s), time ghosts on {TimeGhosts.Count} enemies.");
+                Next(real, 0.5f);
+                break;
+            case 31:
+                Shot("lastgrain_2.0s");
+                _closedAt = -1f;
+                _shotEnd = false;
+                Next(real, 0f);
+                break;
+            case 32: // the end: just before the close, then the ring flash just after it
+            {
+                var st = LastGrainSystem.LocalState;
+                bool active = st != null && st.State == SpellBrigadeHourglassMage.Core.GrainState.Active;
+                if (active && !_shotEnd && st!.ActiveRemaining(now) < 0.3f)
+                {
+                    Shot("lastgrain_end");
+                    _shotEnd = true;
+                }
+
+                if (!active && _closedAt < 0f) _closedAt = real;
+                if (_closedAt >= 0f && real - _closedAt >= 0.08f)
+                {
+                    Shot("lastgrain_end_flash");
+                    _step = 4;
+                    _waitUntil = real + 2.5f;
+                }
+
+                break;
+            }
+            case 4: Next(real, 0f); break;
             case 5:
                 LogFrames("Last Grain (capture frames left out)");
                 _recording = false;

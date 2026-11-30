@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.1
+
+The VFX rework (Last Grain), for review. Mechanics unchanged.
+
+- Last Grain is a magic-circle shrine as a clock, a ground decal drawn under players and enemies (Visual.DialStyle =
+  Shrine, the new default; a config on BrassSepia or Game moves to it): one ring of 24 brass plates (procedural, a
+  seeded jitter and a notch in every third) drawn with a copy of the game's lit MagicCircle material on the mod's own
+  plate maps, their edges and the gaps between them glowing gold and pulsing; the game's MagicGlow edge at the rim
+  (alpha 0.5); the game shrine's MagicCone wall, low (0.35 m) and gold; 12 brushed brass ticks with a gold glow (12, 3,
+  6, 9 twice as long) and a tapered brass hand with a round hub and a gold glow, sweeping backwards once over the
+  duration. Nothing inside. At the end the wall drops, the ring flashes and the wounds pop as before. The wall's
+  renderer is logged once. All textures are the mod's own (tools/make_shrine_masks.py).
+- Time ghosts instead of sand on slowed enemies: two flat gold afterimages behind each enemy in the bubble (0.2 s and
+  0.4 s old, alpha 0.45 and 0.22), refreshed at 10 Hz, at most 16 enemies. BakeMesh is stripped from the game build,
+  so a skinned enemy's ghost is its own mesh on a copied skeleton posed from bone snapshots.
+- The old brass dial, sepia interior, orange disc and markers are no longer used by default (BrassSepia still selects them).
+- Self-test: a wounded pack with time ghosts inside Last Grain, the moment before the end and the end flash.
+
 ## 0.8.6
 
 - Fire and FireDouble: the field takes the fire Sawblade trail's orange (1, 0.45, 0.05), the swirl and sparks a redder

@@ -116,6 +116,7 @@ internal static class LastGrainSystem
 
         MarkSlowedEnemies();
         BrassDialVisual.TickFlashes(now);
+        ShrineVisual.TickEnding(now);
     }
 
     private static GameplayPlayer? FindPlayer(GameplayPlayerManager mgr, ulong clientId)
@@ -170,6 +171,7 @@ internal static class LastGrainSystem
         }
 
         if (t.Bubble is BrassDialVisual brass) brass.Local = t.Local;
+        if (t.Bubble is ShrineVisual shrine) shrine.Local = t.Local;
         t.Bubble.Show(pos, _settings.Radius, now - t.State.StateStart, t.State.ActiveRemaining(now), now);
         var nm = NetworkManager.Singleton;
         if (nm != null && nm.IsServer) SlowEnemies(t, pos);
@@ -240,6 +242,7 @@ internal static class LastGrainSystem
         try
         {
             if (t.Bubble is BrassDialVisual brass) brass.Ended(t.LastPos);
+            if (t.Bubble is ShrineVisual shrine) shrine.Ended(t.LastPos);
         }
         catch (Exception ex)
         {
@@ -292,6 +295,21 @@ internal static class LastGrainSystem
             }
         }
 
+        // 0.9.0 (Shrine): time ghosts behind the slowed enemies instead of the sand
+        if (ModConfig.DialStyle.Value == DialStyleMode.Shrine)
+        {
+            var ghosts = new List<Enemy>(byPtr.Values);
+            if (ghosts.Count > TimeGhosts.MaxEnemies && ActiveCenters.Count > 0)
+            {
+                var c = ActiveCenters[0];
+                ghosts.Sort((a, b) => Flat(a, c).CompareTo(Flat(b, c)));
+            }
+
+            TimeGhosts.Update(ghosts, Time.time);
+            inside.Clear();
+        }
+        else if (TimeGhosts.Count > 0) TimeGhosts.Clear();
+
         var (entered, left) = Marked.Update(inside);
         if (!_checked && _checkFx != null && Time.realtimeSinceStartup >= _checkAt)
         {
@@ -328,6 +346,12 @@ internal static class LastGrainSystem
                 ModLog.ErrorThrottled("markfx", ex, Time.realtimeSinceStartup);
             }
         }
+    }
+
+    private static float Flat(Enemy e, Vector2 c)
+    {
+        var p = e.transform.position;
+        return (p.x - c.x) * (p.x - c.x) + (p.z - c.y) * (p.z - c.y);
     }
 
     private static void Unmark(IntPtr p)
@@ -470,6 +494,18 @@ internal static class LastGrainSystem
     /// </summary>
     private static IGrainVisual NewVisual()
     {
+        if (ModConfig.DialStyle.Value == DialStyleMode.Shrine)
+        {
+            try
+            {
+                return new ShrineVisual();
+            }
+            catch (Exception ex)
+            {
+                ModLog.Error($"Shrine dial failed ({ex.Message}); using the brass dial.");
+            }
+        }
+
         if (ModConfig.DialStyle.Value == DialStyleMode.BrassSepia)
         {
             try

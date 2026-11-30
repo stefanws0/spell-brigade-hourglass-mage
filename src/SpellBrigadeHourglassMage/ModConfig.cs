@@ -25,6 +25,9 @@ public enum DialStyleMode
 
     /// <summary>The glowing game-shader dial of 0.5-0.7.11 (the old "Game" value).</summary>
     Classic,
+
+    /// <summary>0.9.0 (the VFX rework): the game's magic-circle shrine as a clock: its outer plate ring, edge and wall, brushed ticks and a hand.</summary>
+    Shrine,
 }
 
 public enum VertexColorMode
@@ -110,13 +113,15 @@ internal static class ModConfig
             "if the model looks wrong in game (too dark, glowing, flat), try White or Black.");
         SlowedEnemyEffect = cfg.Bind("Visual", "SlowedEnemyEffect", true,
             "Sand around every enemy the bubble is slowing (visual only, shown on every player's screen).");
-        DialStyle = cfg.Bind("Visual", "DialStyle", DialStyleMode.BrassSepia,
-            "BrassSepia (0.8.0): a painted brass clock frame with chunky markers and one long hand over an old-photo sepia interior. " +
+        DialStyle = cfg.Bind("Visual", "DialStyle", DialStyleMode.Shrine,
+            "Shrine (0.9.0): the game's magic-circle shrine as a clock (its outer plate ring, edge and wall, brushed ticks, one hand sweeping backwards), " +
+            "and time ghosts behind slowed enemies. BrassSepia (0.8.0): a painted brass clock frame with chunky markers and one long hand over an old-photo sepia interior. " +
             "Classic: the glowing game-shader dial of 0.5-0.7.11 (Game is the same). Painted: the 0.4.x painted dial.");
         // 0.8.0: Stefan picked look D. A config still on the old default (Game) moves to it; Classic or Painted stay.
-        if (DialStyle.Value == DialStyleMode.Game)
+        // 0.9.0: the VFX rework replaces look D; a config on Game or BrassSepia (the old defaults) moves to Shrine
+        if (DialStyle.Value == DialStyleMode.Game || DialStyle.Value == DialStyleMode.BrassSepia)
         {
-            DialStyle.Value = DialStyleMode.BrassSepia;
+            DialStyle.Value = DialStyleMode.Shrine;
             DialStyleMigrated = true;
         }
         SepiaStrength = cfg.Bind("Visual", "SepiaStrength", 0.7f,
