@@ -128,6 +128,7 @@ internal static class VisualSelfTest
         {
             // ---- 0.9.8: WoundOnly scope: 0 / 50 / 100 % cogs per element (the teeth glow), then a full cog's flicker
             case 200:
+                VariantDetailsGuard.Check(); // 0.9.12: the escape menu's details rows for our red upgrades
                 _el = 0;
                 ModLog.Info("Visual self-test: scope WoundOnly: cogs at 0 / 50 / 100 % for ten elements, then the flicker.");
                 Next(real, 0f);
@@ -444,6 +445,7 @@ internal static class VisualSelfTest
 
                 break;
             case 27:
+                VariantDetailsGuard.Check();
                 WoundUpgrades.Grant(-1);
                 Next(real, 0.5f);
                 break;

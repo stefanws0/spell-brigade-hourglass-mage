@@ -209,6 +209,8 @@ internal static class WoundUpgrades
             ModLog.Info("Borrowed Time: red upgrades registered with the game's spell variants (Overkill 204, Chain 205, Haste 206, +1 cog 207).");
         }
 
+        RegisterInRepository();
+
         var db = Database();
         if (db == null || db.spellVariantItems == null) return;
         var list = db.spellVariantItems;
@@ -227,6 +229,45 @@ internal static class WoundUpgrades
             _dbList = list.Pointer;
             ModLog.Info($"Borrowed Time: red upgrades {(want ? "offered in" : "kept out of")} this client's variant shop ({list.Count} variant cards).");
         }
+    }
+
+    private static IntPtr _repoList;
+
+    /// <summary>
+    /// 0.9.12: the escape menu's spell details (SpellStatDetailsPanel.SetVariants -> SpellVariantEntry.Show) look each
+    /// variant up in StoreItemDataRepository (Get(spell, variant)); ours weren't there, so Show threw a
+    /// NullReferenceException as soon as one was picked. Our runtime SpellVariantData go into the repository's list.
+    /// </summary>
+    private static void RegisterInRepository()
+    {
+        try
+        {
+            var list = StoreItemDataRepository.Get();
+            if (list == null || list.Pointer == _repoList && AllFound()) return;
+            int added = 0;
+            foreach (var v in WoundVariants.Ours)
+                if (Data.TryGetValue(v, out var d) && d != null && !list.Contains(d))
+                {
+                    list.Add(d);
+                    added++;
+                }
+
+            _repoList = list.Pointer;
+            ModLog.Info($"Borrowed Time: red upgrades {(added > 0 ? "added to" : "already in")} the game's item repository " +
+                        $"(details panel lookups: {(AllFound() ? "all found" : "NOT found, the details guard covers them")}).");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Borrowed Time: couldn't add the red upgrades to the item repository ({ex.Message}); the details guard covers them.");
+        }
+    }
+
+    private static bool AllFound()
+    {
+        foreach (var v in WoundVariants.Ours)
+            if (StoreItemDataRepository.Get(Horatios.Host, (SpellVariant)v) == null)
+                return false;
+        return true;
     }
 
     private static StoreItemDatabase? Database()

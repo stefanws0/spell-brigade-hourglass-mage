@@ -21,6 +21,7 @@ internal static class BorrowedTime
         DamageHook.Install(harmony);
         DotGuard.Install(harmony);
         CogHitGuard.Install(harmony);
+        VariantDetailsGuard.Install(harmony);
         SpellUi.Install(harmony);
         SpellIconHook.Install(harmony);
         ProjectileLook.Install(harmony);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.12
+
+- Fix: the escape menu's spell details threw a NullReferenceException once a red upgrade (Overkill, Chain, Haste,
+  +1 cog) had been picked: SpellVariantEntry.Show looks each picked variant up in the game's StoreItemDataRepository,
+  and ours weren't there. They're added to it now, and a guard on Show fills our rows itself if the lookup still finds
+  nothing. The self-test (Full, WoundOnly) calls Show for each and logs ok or the exception.
+
 ## 0.9.11
 
 - The game's own Lightning chain bounces from a bolt's hit no longer stick cogs (Wound.LightningBouncesStick, off):
