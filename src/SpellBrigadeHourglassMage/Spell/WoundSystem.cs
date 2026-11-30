@@ -812,6 +812,21 @@ internal static class WoundSystem
     }
 
     /// <summary>Self-test: every wound gone at once (cogs vanish, nothing pops or pays).</summary>
+    /// <summary>0.9.17 self-test: the centre and radius of the live cog with the most ticks (null: none).</summary>
+    public static (Vector3 Centre, float Radius)? DebugFullestCog()
+    {
+        StuckCog? best = null;
+        int most = -1;
+        foreach (var w in Book.All)
+            if (w.Payload.Cog != null && w.Ticks > most)
+            {
+                most = w.Ticks;
+                best = w.Payload.Cog;
+            }
+
+        return best != null ? (best.Centre, best.Radius) : null;
+    }
+
     public static void DebugClearWounds()
     {
         foreach (var w in Book.All) w.Payload.Cog?.Vanish();

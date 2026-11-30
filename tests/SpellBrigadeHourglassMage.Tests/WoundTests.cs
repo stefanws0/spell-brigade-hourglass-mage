@@ -156,6 +156,14 @@ public class WoundTests
         Assert.InRange(r[0], 0.99f, 1.05f);     // 0 degrees: a side
         Assert.True(CogRim.Strength(1f, 0.5f) > 3f * CogRim.Strength(0f, 0.5f));
         Assert.InRange(CogRim.Strength(0.5f, 1f) / CogRim.Strength(0.5f, 0.5f), 1.39f, 1.41f);
+        // 0.9.17: the edge only on the tooth tips: 8 teeth of 6 bins at radius 1 over a root of 0.8 (gaps 9 bins)
+        var teeth = new float[120];
+        for (int b = 0; b < teeth.Length; b++) teeth[b] = b % 15 < 6 ? 1f : 0.8f;
+        var tips = CogRim.Tips(teeth, grow: 0);
+        for (int b = 0; b < teeth.Length; b++) Assert.Equal(b % 15 < 6, tips[b]);
+        var grown = CogRim.Tips(teeth); // one bin round each tooth's corner, the gap's middle stays dark
+        Assert.True(grown[14] && grown[6] && !grown[7] && !grown[10] && !grown[13]);
+        Assert.All(CogRim.Tips(new[] { 1f, 0.98f, 1f, 0.99f }), t => Assert.True(t)); // no teeth: a full ring
         // 0.9.16: Perlin's usual 0.3..0.7 already swings most of the way
         Assert.InRange(CogRim.Flicker(0.7f, 0.4f), 1.19f, 1.21f);
         Assert.InRange(CogRim.Flicker(0.3f, 0.4f), 0.79f, 0.81f);

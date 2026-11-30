@@ -48,6 +48,45 @@ public static class CogRim
         return s;
     }
 
+    /// <summary>
+    /// 0.9.17 (Stefan: the edge only on the teeth's outer faces, not in the gaps between them): which outline bins are a
+    /// tooth's top land. A bin is a tip when its radius is above <see cref="TipCut"/> of the way from the root (the
+    /// smallest radius) to the tips (the largest); the tips then grow by <paramref name="grow"/> bins each side, so the
+    /// band wraps a little round the tooth's outer corners. A cog without teeth (radii within 0.05) is all tip.
+    /// </summary>
+    public static bool[] Tips(float[] r, int grow = 1)
+    {
+        int n = r.Length;
+        var tip = new bool[n];
+        if (n == 0) return tip;
+        float lo = float.MaxValue, hi = 0f;
+        foreach (var x in r)
+        {
+            lo = Math.Min(lo, x);
+            hi = Math.Max(hi, x);
+        }
+
+        if (hi - lo < 0.05f)
+        {
+            for (int b = 0; b < n; b++) tip[b] = true;
+            return tip;
+        }
+
+        float cut = lo + TipCut * (hi - lo);
+        var core = new bool[n];
+        for (int b = 0; b < n; b++) core[b] = r[b] >= cut;
+        for (int b = 0; b < n; b++)
+        {
+            if (!core[b]) continue;
+            for (int k = -grow; k <= grow; k++) tip[((b + k) % n + n) % n] = true;
+        }
+
+        return tip;
+    }
+
+    /// <summary>How far from the root to the tip radius a bin must reach to count as a tooth tip.</summary>
+    public const float TipCut = 0.6f;
+
     /// <summary>The edge glow's alpha for a cog at <paramref name="fill"/> with flicker noise <paramref name="noise"/> (0..1).</summary>
     public static float Strength(float fill, float noise)
     {

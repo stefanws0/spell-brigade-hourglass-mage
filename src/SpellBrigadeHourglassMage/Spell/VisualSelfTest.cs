@@ -163,7 +163,10 @@ internal static class VisualSelfTest
                 break;
             case 202:
                 Shot($"woundonly_{WoundNames[_el]}");
-                ModLog.Info($"Visual self-test: WoundOnly {WoundNames[_el]} ({WoundElements[_el]}): cogs at 0 / 50 / 100 %.");
+                // 0.9.17: and a close-up of the full cog (the teeth edge on the tooth tips only)
+                var full = WoundSystem.DebugFullestCog();
+                bool close = full.HasValue && DebugCapture.CloseUp(_dir, $"closeup_{WoundNames[_el]}", full.Value.Centre, full.Value.Radius * 1.8f);
+                ModLog.Info($"Visual self-test: WoundOnly {WoundNames[_el]} ({WoundElements[_el]}): cogs at 0 / 50 / 100 %{(close ? ", close-up of the full cog" : ", no close-up")}.");
                 _el++;
                 _step = 201;
                 _waitUntil = real + 0.1f;

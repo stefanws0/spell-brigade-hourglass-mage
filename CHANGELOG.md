@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.17
+
+- The stuck cog's element-coloured edge sits only on the teeth's outer faces (Stefan): the band follows each tooth's
+  top land (outline bins above 60 % of the way from the root to the tip radius, plus one bin round each outer corner)
+  and narrows to a sliver at its ends; the gaps between the teeth have none. Colours, flicker and fill scaling as
+  0.9.16. (The flying cog has no teeth edge: its ring is the vanilla rim swirl behind it, unchanged.)
+- Self-test (WoundOnly): a close-up of the full cog per element (the main camera centred on it and narrowed for one
+  frame, with its post-processing), after each element's 0 / 50 / 100 % shot.
+
 ## 0.9.16
 
 - Merged the skins' 0.8.11 (e80af59): Pocket Watch MenuIdle at Horatio's full clock range, wider shoulder weights,

@@ -95,6 +95,9 @@ internal sealed class StuckCog
     public void Hit() => _hitAt = Time.time;
 
     /// <summary>The cog's radius now (it grows with the fill), for keeping its bottom above the enemy.</summary>
+    /// <summary>0.9.17: the cog's centre in the world (the self-test's close-up aims at it).</summary>
+    public Vector3 Centre => _spin != null ? _spin.position : _root.transform.position;
+
     public float Radius => _face != null ? _face.localScale.x : SpellConfig.StuckSizeMin.Value / 2f;
 
     /// <summary>Half its thickness now (0.8.5: it lies flat, so this is what sits between its centre and the gap).</summary>
@@ -148,7 +151,11 @@ internal sealed class StuckCog
         }
     }
 
-    /// <summary>The teeth rim band: the cog's outline (from its own vertices) from 0.05 inside to 0.09 outside, UV u round it.</summary>
+    /// <summary>
+    /// The teeth rim band: the cog's outline (from its own vertices) from 0.05 inside to 0.09 outside, UV u round it;
+    /// 0.9.17: only on the teeth's top lands (<see cref="CogRim.Tips"/>), each tooth's band narrowing to a sliver at its
+    /// ends, none in the gaps between the teeth.
+    /// </summary>
     private static Mesh? RimMesh(Mesh cog)
     {
         try
@@ -175,30 +182,39 @@ internal sealed class StuckCog
 
             const int n = 240;
             var r = CogRim.Outline(xy, n);
+            var tip = CogRim.Tips(r);
             var v = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>((n + 1) * 2);
             var uv = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector2>((n + 1) * 2);
-            var tris = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int>(n * 6);
             for (int k = 0; k <= n; k++)
             {
                 float a = 2f * Mathf.PI * (k + 0.5f) / n, c = Mathf.Cos(a), s = Mathf.Sin(a);
                 float rr = r[k % n];
-                v[k * 2] = new Vector3(c * (rr - 0.05f), s * (rr - 0.05f), 0f);
-                v[k * 2 + 1] = new Vector3(c * (rr + 0.09f), s * (rr + 0.09f), 0f);
+                // a tooth's first and last bin: the band pinched to a sliver just outside the edge, so it ends softly
+                bool end = tip[k % n] && (!tip[(k - 1 + n) % n] || !tip[(k + 1) % n]);
+                float lo = end ? 0.01f : -0.05f, hi = end ? 0.04f : 0.09f;
+                v[k * 2] = new Vector3(c * (rr + lo), s * (rr + lo), 0f);
+                v[k * 2 + 1] = new Vector3(c * (rr + hi), s * (rr + hi), 0f);
                 uv[k * 2] = new Vector2(k / (float)n * 4f, 0f);
                 uv[k * 2 + 1] = new Vector2(k / (float)n * 4f, 1f);
             }
 
-            int ti = 0;
+            var tl = new List<int>();
+            int tipBins = 0;
             for (int k = 0; k < n; k++)
             {
+                if (tip[k]) tipBins++;
+                if (!tip[k] || !tip[(k + 1) % n]) continue; // 0.9.17: no band across a gap
                 int i0 = k * 2; // inner k, inner k+1, outer k: clockwise seen from -Z, the front faces -Z like the Quad's
-                tris[ti++] = i0;
-                tris[ti++] = i0 + 2;
-                tris[ti++] = i0 + 1;
-                tris[ti++] = i0 + 1;
-                tris[ti++] = i0 + 2;
-                tris[ti++] = i0 + 3;
+                tl.Add(i0);
+                tl.Add(i0 + 2);
+                tl.Add(i0 + 1);
+                tl.Add(i0 + 1);
+                tl.Add(i0 + 2);
+                tl.Add(i0 + 3);
             }
+
+            var tris = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int>(tl.Count);
+            for (int i = 0; i < tl.Count; i++) tris[i] = tl[i];
 
             var m = MeshBuild.New("HourglassMage_CogTeethRim");
             m.vertices = v;
@@ -206,7 +222,7 @@ internal sealed class StuckCog
             m.triangles = tris;
             m.RecalculateNormals();
             m.RecalculateBounds();
-            ModLog.Info(FormattableString.Invariant($"Borrowed Time: cog teeth rim from {verts.Length} vertices: outline {Min(r):0.00}-{Max(r):0.00} (cog radius 1)."));
+            ModLog.Info(FormattableString.Invariant($"Borrowed Time: cog teeth rim from {verts.Length} vertices: outline {Min(r):0.00}-{Max(r):0.00} (cog radius 1), on the tooth tips only ({tipBins} of {n} bins)."));
             return m;
         }
         catch (Exception ex)

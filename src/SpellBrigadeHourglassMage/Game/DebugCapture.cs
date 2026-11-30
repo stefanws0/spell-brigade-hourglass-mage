@@ -93,6 +93,61 @@ public static class DebugCapture
         ModLog.Info($"Debug capture ({how}) -> {file} (skin weights {skin}, {Screen.width}x{Screen.height}).");
     }
 
+    /// <summary>
+    /// 0.9.17: a close-up into HourglassCaptures\<paramref name="subdir"/>: the main camera, moved sideways to centre
+    /// <paramref name="target"/> and narrowed to show <paramref name="halfHeight"/> above and below it, renders one frame
+    /// into a texture (its own post-processing, no UI) and is put straight back. False when it couldn't.
+    /// </summary>
+    public static bool CloseUp(string subdir, string tag, Vector3 target, float halfHeight)
+    {
+        var cam = Camera.main;
+        if (cam == null) return false;
+        LastShotFrame = Time.frameCount;
+        var dir = Path.Combine(Path.Combine(Paths.BepInExRootPath, "HourglassCaptures"), subdir);
+        Directory.CreateDirectory(dir);
+        var file = Path.Combine(dir, $"hg_{DateTime.Now:yyyyMMdd_HHmmss_fff}_{tag}.png");
+        var tr = cam.transform;
+        Vector3 pos = tr.position;
+        float fov = cam.fieldOfView, ortho = cam.orthographicSize;
+        int w = 1600, h = Mathf.Max(1, 1600 * Screen.height / Mathf.Max(1, Screen.width));
+        var rt = RenderTexture.GetTemporary(w, h, 24);
+        var prevActive = RenderTexture.active;
+        try
+        {
+            Vector3 fwd = tr.forward;
+            float d = Vector3.Dot(target - pos, fwd);
+            if (d <= 0.1f) return false;
+            tr.position = target - fwd * d;
+            if (cam.orthographic) cam.orthographicSize = halfHeight;
+            else cam.fieldOfView = 2f * Mathf.Atan(halfHeight / d) * Mathf.Rad2Deg;
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            byte[] png = ImageConversion.EncodeToPNG(tex);
+            Task.Run(() => File.WriteAllBytes(file, png));
+            UnityEngine.Object.Destroy(tex);
+            ModLog.Info($"Debug capture (close-up) -> {file}.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Debug capture: close-up failed ({ex.Message}).");
+            return false;
+        }
+        finally
+        {
+            cam.targetTexture = null;
+            tr.position = pos;
+            cam.fieldOfView = fov;
+            cam.orthographicSize = ortho;
+            RenderTexture.active = prevActive;
+            RenderTexture.ReleaseTemporary(rt);
+        }
+    }
+
     /// <summary>Renders every active camera, lowest depth first, into one texture and saves it as PNG.</summary>
     private static bool CamerasToPng(string file)
     {
