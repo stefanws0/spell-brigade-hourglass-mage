@@ -53,6 +53,19 @@ public static class WoundMath
             ? Math.Max(w.Ticks, w.Depth == 0 ? minTicks : 0) * Math.Max(0f, w.TickDamage) * w.Scale
             : w.Recorded;
 
+    /// <summary>
+    /// 0.9.17: the pop floor at party level <paramref name="level"/>: <paramref name="minTicks"/> up to
+    /// <paramref name="fullUntil"/>, fading linearly to 0 at <paramref name="goneAt"/> (rounded), so it lifts the early
+    /// game only. A level below 1 (unknown) counts as early.
+    /// </summary>
+    public static int FloorAt(int minTicks, int level, int fullUntil, int goneAt)
+    {
+        if (minTicks <= 0 || level <= fullUntil) return Math.Max(0, minTicks);
+        if (level >= goneAt || goneAt <= fullUntil) return 0;
+        float k = 1f - (float)(level - fullUntil) / (goneAt - fullUntil);
+        return (int)Math.Round(minTicks * k, MidpointRounding.AwayFromZero);
+    }
+
     /// <summary>The wound's fill 0..1 for the cog's look, by the mode (HitTicks: ticks / max ticks).</summary>
     public static float Fill<T>(Wound<T> w, WoundMode mode, int maxTicks, float growAt) =>
         mode == WoundMode.HitTicks ? Clamp01((float)w.Ticks / Math.Max(1, maxTicks)) : Fill(w.Recorded, w.MaxHealth, growAt);

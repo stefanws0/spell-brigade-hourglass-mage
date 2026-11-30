@@ -11,17 +11,28 @@
 - The element's edge sits only on the teeth's outer faces (Stefan): the band follows each tooth's top land (outline
   bins above 60 % of the way from root to tip radius, plus one bin round each outer corner) and narrows to a sliver at
   its ends; none in the gaps.
-- Edge colours (0.9.16 review): visible from a fresh cog (strength 0.4 + 0.55 fill^2, was 0.18 + 0.72 fill^2); Acid's
-  yellow-green moves to a clear green; cool edges (Ice, Air, ...) x1.25 alpha and HDR glow 1.8 (was 1.2).
+- Edge colours (0.9.16 review, then 6 in-game review rounds): the band covers each tooth's whole top (0.14 deep) and
+  is nearly full from a fresh cog (strength 0.85 + 0.15 fill^2), so the thrown cog's teeth glow too; HDR glow 2.2 warm,
+  0.9 cool (higher bloomed the element colour to white); Acid's yellow-green moves to a deep green. The flicker now
+  DIMS the edge to between 50 and 100 % (stretched Perlin, 4 Hz): a brighter swing clipped at white and never showed
+  (round 6: edge brightness 148 -> 179 between frames, edge pixels x2).
+- The cog body's Sawblade material had its yellow fresnel edge on, outlining every silhouette (the gaps too) in every
+  element: off on the cog. The rim swirl draws both sides (its material culls back faces; it never showed) and x1.6
+  brighter; the core fills the cog's hole as the Sawblade's fills its ring.
 - Sparks in proportion (Stefan: far too big): the Sawblade's Ps_SparksLoop on both cogs, in world units: on the teeth,
-  sizes x (cog radius / 0.98) x 0.5, speed and noise x (cog radius / 0.98), 10 a second; the pop's burst likewise.
+  sizes x (cog radius / 0.98) x 0.5, speed and noise x (cog radius / 0.98), 10 a second; the pop's burst likewise
+  (thrown cog: 0.026-0.041 m). Both ends of each range are set: the *Multiplier setters only rewrite the upper one.
 - Early game (Stefan: the cogs feel weak early): Wound.PopMinTicks 7: a cog's first pop pays at least 7 ticks (Chain
-  bounces don't). Early only Borrowed Time hits an enemy, so a cog counted 1-2 ticks; with several spells hitting,
-  pops reach their ticks anyway. 0 = the old behaviour.
+  bounces don't), in full to party level 6 (Wound.PopFloorFullUntilLevel), fading to nothing at 12
+  (Wound.PopFloorGoneAtLevel), so only the early game gets it. Measured (Soak, 75 s from the run's start, Test Kit
+  horde): PopMinTicks 0: 18 pops, 1.0 tick and 118 paid on average, Borrowed Time 403 dps; PopMinTicks 7: 70 pops
+  (cogs that counted no hits paid nothing before), 808 paid on average, 916 dps. 0 = the old behaviour.
 - Self-test: Debug.SelfTestAutoRun walks the menus into a solo run (Play solo, ready) so the self-test runs
-  unattended; WoundOnly waits for the cogs before its first shot, shoots each element's own bolt (0.9.16: every second
+  unattended, and picks level-up cards itself (the first non-red card, StoreCard.ConfirmChoice; else the game's
+  StorePanel.ForceChoice); Debug.SelfTestWatchdogMinutes (8) quits the game if the test hasn't finished; tools\selftest-round.ps1
+  runs one round in the TEST profile; WoundOnly waits for the cogs before its first shot, shoots each element's own bolt (0.9.16: every second
   shot showed the previous element's), adds Ice and Acid bolts, close-ups of each full cog, bolt and flicker frame,
-  and a side-by-side sheet per element (vanilla Sawblade, thrown cog, stuck cog, same zoom); scope Soak (75 s of play
+  and a side-by-side sheet for ten elements (vanilla Sawblade, thrown cog, stuck cog, same zoom), plus the stuck cog close; scope Soak (75 s of play
   for the Test Kit's damage log).
 
 ## 0.9.16

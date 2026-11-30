@@ -122,6 +122,9 @@ internal static class FrameMeshes
             if (m.HasProperty("_EmmisionColor")) m.SetColor("_EmmisionColor", gold);
             if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", gold);
             if (m.HasProperty("_Normal")) m.SetTexture("_Normal", FlatNormal());
+            // 0.9.17 round 1 review: the Sawblade material's yellow fresnel edge (_EdgeColor HDR 2, 1.39, 0) outlined every
+            // silhouette of the cog, its gaps included, in every element: off on the cog (its element edge is on the tips only)
+            if (name == CogName && m.HasProperty("_EdgeColor")) m.SetColor("_EdgeColor", Color.black);
         }
 
         if (game) Mats[name] = m; // until the game's material is in memory, try again next time

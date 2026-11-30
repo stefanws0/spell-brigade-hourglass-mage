@@ -427,7 +427,9 @@ internal static class WoundSystem
     /// <summary>The recording as one hit of the cast's element on <paramref name="target"/>.</summary>
     private static void Payout(Wound<Refs> w, EnemyHealthContainer target, Enemy? targetEnemy, Vector3 at)
     {
-        float amount = WoundMath.PopAmount(w, _s.Mode, Math.Min(_s.MaxTicks, SpellConfig.PopMinTicks.Value)) * WoundMath.PopShare(_s.DotMode);
+        int floor = WoundMath.FloorAt(Math.Min(_s.MaxTicks, SpellConfig.PopMinTicks.Value), PartyLevel(),
+            SpellConfig.PopFloorFullUntilLevel.Value, SpellConfig.PopFloorGoneAtLevel.Value);
+        float amount = WoundMath.PopAmount(w, _s.Mode, floor) * WoundMath.PopShare(_s.DotMode);
         if (amount <= 0f || !Alive(target)) return;
         _pops++;
         _popTicks += w.Ticks;
@@ -816,13 +818,27 @@ internal static class WoundSystem
     }
 
     /// <summary>Self-test: every wound gone at once (cogs vanish, nothing pops or pays).</summary>
+    /// <summary>The run's party level (0 when it can't be read: the floor then counts it as early).</summary>
+    public static int PartyLevel()
+    {
+        try
+        {
+            var plm = NetworkSingleton<PartyLevelManager>.Instance;
+            return plm != null ? plm.GetLevel() : 0;
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
     private static int _pops, _popTicks;
     private static float _popPaid;
 
     /// <summary>0.9.17 Soak: how many pops, their average counted ticks and payout so far.</summary>
     public static string DebugPopStats() => _pops == 0
         ? "no pops"
-        : FormattableString.Invariant($"{_pops} pops, {(float)_popTicks / _pops:0.0} ticks counted on average, {_popPaid / _pops:0} paid on average");
+        : FormattableString.Invariant($"{_pops} pops, {(float)_popTicks / _pops:0.0} ticks counted on average, {_popPaid / _pops:0} paid on average, party level {PartyLevel()}");
 
     /// <summary>0.9.17 self-test: the centre and radius of the live cog with the most ticks (null: none).</summary>
     public static (Vector3 Centre, float Radius)? DebugFullestCog()

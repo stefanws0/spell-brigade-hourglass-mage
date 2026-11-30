@@ -24,6 +24,7 @@ public class HourglassRunner : MonoBehaviour
         Run("hud", () => HudMarker.Tick(now), real);
         Run("capture", () => DebugCapture.Tick(real), real);
         Run("autorun", () => SelfTestAutoRun.Tick(real), real);
+        Run("watchdog", () => SpellBrigadeHourglassMage.Spell.VisualSelfTest.Watchdog(real), real);
     }
 
     private static void Run(string key, Action a, float real)

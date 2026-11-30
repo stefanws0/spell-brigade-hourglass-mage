@@ -86,6 +86,7 @@ internal static class ModConfig
     public static ConfigEntry<bool> DebugHotkey = null!;
     public static ConfigEntry<bool> CaptureOnHotkey = null!;
     public static ConfigEntry<bool> VisualSelfTest = null!, SelfTestAutoRun = null!;
+    public static ConfigEntry<int> SelfTestWatchdogMinutes = null!;
     public static ConfigEntry<RigMode> Rig = null!;
     public static ConfigEntry<bool> PocketWatchSkin = null!, CandleSkin = null!, CuckooSkin = null!;
 
@@ -217,6 +218,9 @@ internal static class ModConfig
             "Borrowed Time element, saves captures into BepInEx/HourglassCaptures/selftest_<time>, logs frame times, then QUITS the game. Leave off.");
         SelfTestAutoRun = cfg.Bind("Debug", "SelfTestAutoRun", false,
             "Developer check, with VisualSelfTest on: walks the menus into a solo run by itself (Play solo, then ready with the selected character), so the self-test runs unattended. Leave off.");
+        SelfTestWatchdogMinutes = cfg.Bind("Debug", "SelfTestWatchdogMinutes", 8,
+            new ConfigDescription("With VisualSelfTest on: if the self-test hasn't finished this many minutes after the game started, it logs it and quits the game (0 = never).",
+                new AcceptableValueRange<int>(0, 120)));
         SelfTestScope = cfg.Bind("Debug", "SelfTestScope", SelfTestScopeMode.Full,
             "What the visual self-test covers: Full (Last Grain, every Borrowed Time element and combo, the red upgrades), LastGrainOnly (about 30 s: Last Grain's shots, then it quits) " +
             "TickProcs (one wound per element and combo for 3.5 s each, logging the tick procs; no captures) " +

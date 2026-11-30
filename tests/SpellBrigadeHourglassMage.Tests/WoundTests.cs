@@ -154,9 +154,10 @@ public class WoundTests
         var r = CogRim.Outline(xy.ToArray(), 64);
         Assert.InRange(r[8], 1.35f, 1.42f);     // 45 degrees: a corner
         Assert.InRange(r[0], 0.99f, 1.05f);     // 0 degrees: a side
-        Assert.True(CogRim.Strength(1f, 0.5f) > 2f * CogRim.Strength(0f, 0.5f)); // 0.9.17: visible from fresh (0.4), strong full (0.95)
-        Assert.InRange(CogRim.Strength(0f, 0.5f), 0.39f, 0.41f);
-        Assert.InRange(CogRim.Strength(0.5f, 1f) / CogRim.Strength(0.5f, 0.5f), 1.39f, 1.41f);
+        Assert.True(CogRim.Strength(1f, 0f) > CogRim.Strength(0f, 0f)); // 0.9.17: nearly full from fresh (0.85), full at 1
+        Assert.InRange(CogRim.Strength(0f, 0f), 0.84f, 0.86f);
+        Assert.InRange(CogRim.Strength(0.5f, 1f) / CogRim.Strength(0.5f, 0f), 0.49f, 0.51f); // the flicker dims it to half
+        Assert.InRange(CogRim.Dim(0.5f), 0.74f, 0.76f);
         // 0.9.17: the edge only on the tooth tips: 8 teeth of 6 bins at radius 1 over a root of 0.8 (gaps 9 bins)
         var teeth = new float[120];
         for (int b = 0; b < teeth.Length; b++) teeth[b] = b % 15 < 6 ? 1f : 0.8f;
@@ -198,5 +199,12 @@ public class WoundTests
         var bounce = new Wound<object> { Ticks = 2, TickDamage = 85f, Depth = 1, Scale = 0.75f };
         Assert.Equal(2f * 85f * 0.75f, WoundMath.PopAmount(bounce, WoundMode.HitTicks, 7), 3);
         Assert.Equal(2f * 85f, WoundMath.PopAmount(new Wound<object> { Ticks = 2, TickDamage = 85f }, WoundMode.HitTicks, 0), 3); // off
+        // the floor fades with the party level: full to 6, gone at 12
+        Assert.Equal(7, WoundMath.FloorAt(7, 1, 6, 12));
+        Assert.Equal(7, WoundMath.FloorAt(7, 6, 6, 12));
+        Assert.Equal(4, WoundMath.FloorAt(7, 9, 6, 12)); // 3.5 rounds up
+        Assert.Equal(0, WoundMath.FloorAt(7, 12, 6, 12));
+        Assert.Equal(0, WoundMath.FloorAt(7, 30, 6, 12));
+        Assert.Equal(7, WoundMath.FloorAt(7, 0, 6, 12)); // unknown level: early
     }
 }

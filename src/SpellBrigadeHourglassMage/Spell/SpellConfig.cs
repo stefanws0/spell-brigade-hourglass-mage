@@ -51,7 +51,7 @@ internal static class SpellConfig
     public static ConfigEntry<float> TickProcMin = null!, TickProcMax = null!;
     public static ConfigEntry<float> DotFraction = null!, DotInterval = null!;
     public static ConfigEntry<WoundMode> WoundModeSetting = null!;
-    public static ConfigEntry<int> MaxTicks = null!, PopMinTicks = null!;
+    public static ConfigEntry<int> MaxTicks = null!, PopMinTicks = null!, PopFloorFullUntilLevel = null!, PopFloorGoneAtLevel = null!;
     public static ConfigEntry<int> ChainMaxBounces = null!;
     public static ConfigEntry<float> ChainFalloff = null!;
 
@@ -106,6 +106,10 @@ internal static class SpellConfig
             new ConfigDescription("0.9.17 (early game): HitTicks: a cog's pop pays at least this many ticks (its Chain bounces don't), " +
                                   "however few hits it counted. Early only Borrowed Time hits an enemy, so a cog popped for about one bolt; " +
                                   "with several spells hitting, pops reach their ticks anyway. 0 = off (0.9.16 and before).", new AcceptableValueRange<int>(0, 100)));
+        PopFloorFullUntilLevel = cfg.Bind(W, "PopFloorFullUntilLevel", 6,
+            new ConfigDescription("0.9.17: PopMinTicks applies in full up to this party level...", new AcceptableValueRange<int>(0, 100)));
+        PopFloorGoneAtLevel = cfg.Bind(W, "PopFloorGoneAtLevel", 12,
+            new ConfigDescription("...and fades out linearly to nothing at this party level, so only the early game gets it.", new AcceptableValueRange<int>(1, 100)));
         DotMode = cfg.Bind(W, "DotMode", WoundDotMode.TicksPlusPop,
             "Damage while the cog is stuck: TicksPlusPop (a small hit every DotInterval and the full pop), GrowingTicks (the small hits " +
             "grow +20 % per counted tick; the pop pays half), TicksOnly (only the growing small hits) or PopOnly (only the pop).");

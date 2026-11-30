@@ -169,6 +169,33 @@ internal static class BoltTrail
     private const float BladeRadius = 0.98f;
 
     private static readonly Dictionary<IntPtr, float> SparkVanillaScale = new();
+    private static readonly Dictionary<IntPtr, (float S0, float S1, float V0, float V1)> SparkVanilla = new();
+
+    /// <summary>Sets a copied particle system's start size and speed to its vanilla range times the factors.</summary>
+    private static void Scale(ParticleSystem ps, float size, float speed)
+    {
+        var main = ps.main;
+        if (!SparkVanilla.TryGetValue(ps.Pointer, out var v))
+        {
+            var s = main.startSize;
+            var sp = main.startSpeed;
+            v = s.mode == ParticleSystemCurveMode.TwoConstants ? (s.constantMin, s.constantMax, 0f, 0f) : (s.constant, s.constant, 0f, 0f);
+            v = sp.mode == ParticleSystemCurveMode.TwoConstants ? (v.S0, v.S1, sp.constantMin, sp.constantMax) : (v.S0, v.S1, sp.constant, sp.constant);
+            SparkVanilla[ps.Pointer] = v;
+        }
+
+        var sz = main.startSize;
+        sz.mode = ParticleSystemCurveMode.TwoConstants;
+        sz.constantMin = v.S0 * size;
+        sz.constantMax = v.S1 * size;
+        main.startSize = sz;
+        var spd = main.startSpeed;
+        spd.mode = ParticleSystemCurveMode.TwoConstants;
+        spd.constantMin = v.V0 * speed;
+        spd.constantMax = v.V1 * speed;
+        main.startSpeed = spd;
+    }
+    private static int _fitLogged;
 
     /// <summary>Re-fits copied sparks to a cog of <paramref name="radius"/> m (the stuck cog grows).</summary>
     public static void FitSparks(GameObject s, float radius, float vanillaScale = -1f)
@@ -184,8 +211,12 @@ internal static class BoltTrail
         foreach (var ps in s.GetComponentsInChildren<ParticleSystem>(true))
         {
             var main = ps.main;
-            main.startSizeMultiplier = vanillaScale * ratio * SparkSize;
-            main.startSpeedMultiplier = ratio;
+            // 0.9.17 round 5: on a two-constant range the *Multiplier setters only rewrite the upper constant (the log
+            // read 0.12-0.216), so both ends are set from the vanilla's own values
+            Scale(ps, vanillaScale * ratio * SparkSize, ratio);
+            if (_fitLogged++ < 6)
+                ModLog.Info(FormattableString.Invariant(
+                    $"Borrowed Time: sparks '{ps.gameObject.name}' fitted to a {radius:0.##} m cog: size {main.startSize.constantMin:0.###}-{main.startSize.constantMax:0.###} m, speed {main.startSpeed.constantMin:0.###}-{main.startSpeed.constantMax:0.###} m/s, world scale {ps.transform.lossyScale.x:0.###}."));
             var sh = ps.shape;
             sh.radius = radius;
             var em = ps.emission;
@@ -242,9 +273,7 @@ internal static class BoltTrail
             float ratio = radius / BladeRadius;
             foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
             {
-                var main = ps.main;
-                main.startSizeMultiplier = ratio * SparkSize;
-                main.startSpeedMultiplier = ratio;
+                Scale(ps, ratio * SparkSize, ratio);
                 var sh = ps.shape;
                 sh.radius = 0.2f * ratio;
                 ps.Play();

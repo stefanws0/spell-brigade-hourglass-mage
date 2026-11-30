@@ -91,9 +91,22 @@ public static class CogRim
     public static float Strength(float fill, float noise)
     {
         float f = fill < 0f ? 0f : fill > 1f ? 1f : fill;
-        float baseA = 0.4f + 0.55f * f * f; // 0.9.17: visible from fresh (0.9.16 review: small warm cogs read brass), strong nearly full
-        return Math.Clamp(baseA * Flicker(noise, RimFlicker), 0f, 1f);
+        float baseA = 0.85f + 0.15f * f * f; // 0.9.17 round 2: nearly full from fresh (the buzzsaw's teeth always glow; the thrown cog read dim)
+        return Math.Clamp(baseA, 0f, 1f) * Dim(noise);
     }
+
+    /// <summary>
+    /// 0.9.17 round 1 (a +-40 % swing on a full edge clipped at white, so nothing showed): the flicker DIMS the edge,
+    /// from 1 down to 1 - <see cref="RimDim"/>, on stretched Perlin noise; a dimmer edge always reads.
+    /// </summary>
+    public static float Dim(float noise)
+    {
+        float n = Math.Clamp((Math.Clamp(noise, 0f, 1f) - 0.5f) * 2.5f, -1f, 1f);
+        return 1f - RimDim * (0.5f + 0.5f * n);
+    }
+
+    /// <summary>How far the edge flicker dims it at most.</summary>
+    public const float RimDim = 0.5f;
 
     /// <summary>
     /// 0.9.16 (0.9.13 review: the flicker measured under 3 %): Perlin noise sits mostly in 0.3..0.7, so it is stretched
@@ -120,7 +133,7 @@ public static class CogRim
     /// 0.9.15 (0.9.13 review: a cream tint over brass still reads as brass): warm rims also glow brighter (HDR, so the
     /// bloom lifts them off the brass); a near-white glow can't hue-shift, so this stays clear of the magenta problem.
     /// </summary>
-    public const float WarmGlow = 2.4f, CoolGlow = 1.8f;
+    public const float WarmGlow = 2.2f, CoolGlow = 0.9f; // round 5: cool caps still bloomed to white // 0.9.17 round 2: HDR 3 bloomed the element colour to white; lower keeps it saturated
 
     /// <summary>0.9.17 (0.9.16 review: Ice and Air edges faint): cool edges get a little more alpha too.</summary>
     public const float CoolAlpha = 1.25f;
@@ -133,7 +146,7 @@ public static class CogRim
             // 0.9.17 (0.9.16 review: Acid's yellow-green edge merged into the brass): a yellow-green hue, not warm,
             // moves most of the way to a clear green
             bool brassy = c.G >= 0.8f && c.R >= 0.45f && c.B < 0.35f;
-            return (brassy ? c.Lerp(new Rgb(0.35f, 1f, 0.25f), 0.75f) : c, false);
+            return (brassy ? c.Lerp(new Rgb(0.15f, 1f, 0.3f), 0.85f) : c, false); // round 3: a deeper green, so it reads on gold
         }
 
         var hot = c.Lerp(new Rgb(1f, 0.95f, 0.8f), WarmLerp); // 0.9.15: 0.85 towards (1, 0.95, 0.8) (0.9.13 review: still read as brass)

@@ -52,8 +52,8 @@ internal static class VisualSelfTest
     private static readonly string[] BoltNames = { "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
 
     // 0.9.17: the side-by-side sheet: the vanilla Sawblade, our thrown cog and our stuck cog, same zoom, per element
-    private static readonly int[] LineupElements = { 0, 1, 3, 6 };
-    private static readonly string[] LineupNames = { "Default", "Fire", "Lightning", "Acid" };
+    private static readonly int[] LineupElements = { 0, 1, 10, 3, 6, 15, 16, 101, 103, 5 };
+    private static readonly string[] LineupNames = { "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
     private static GameObject? _lineup;
     private static CogVisual? _lineThrown;
     private static Transform? _lineThrownHolder;
@@ -63,11 +63,26 @@ internal static class VisualSelfTest
     private static readonly int[] WoundElements = { 0, 1, 10, 3, 6, 15, 16, 101, 103, 5 };
     private static readonly string[] WoundNames = { "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
     private static bool _pauseLogged, _kitLogged;
+    private static float _pausedSince = -1f, _nextPick;
 
     public static float LastRicochetAt = -10f;
     public static float LastBounceAt = -10f;
     public static int LastBounceDepth;
     public static float LastOverkillAt = -10f;
+
+    /// <summary>0.9.17: a hard watchdog, ticked from the runner in every scene: the game always closes itself.</summary>
+    public static void Watchdog(float real)
+    {
+        if (_done || !ModConfig.VisualSelfTest.Value) return;
+        int wd = ModConfig.SelfTestWatchdogMinutes.Value;
+        if (wd > 0 && real > wd * 60f)
+        {
+            _done = true;
+            ModConfig.VisualSelfTest.Value = false;
+            ModLog.Warn($"Visual self-test: watchdog: not done after {wd} min (step {_step}); Debug.VisualSelfTest switched off; quitting.");
+            Application.Quit();
+        }
+    }
 
     public static void Tick(float real)
     {
@@ -104,6 +119,17 @@ internal static class VisualSelfTest
         // shots: wait it out the same way
         if (Time.timeScale < 0.01f || LevelUpShowing(real))
         {
+            // 0.9.17: unattended (SelfTestAutoRun), nobody picks the level-up card: after 2 s pick one the game's way
+            if (Time.timeScale < 0.01f)
+            {
+                if (_pausedSince < 0f) _pausedSince = real;
+                if (ModConfig.SelfTestAutoRun.Value && real - _pausedSince > 2f && real >= _nextPick)
+                {
+                    _nextPick = real + 3f;
+                    ModLog.Info($"Visual self-test: paused {real - _pausedSince:0} s unattended: {AutoPick()}.");
+                }
+            }
+
             _waitUntil += step;
             _deadline += step;
             if (!_pauseLogged)
@@ -115,6 +141,7 @@ internal static class VisualSelfTest
             return;
         }
 
+        _pausedSince = -1f;
         if (!_kitLogged)
         {
             _kitLogged = true;
@@ -211,7 +238,7 @@ internal static class VisualSelfTest
                 if (fc.HasValue) DebugCapture.CloseUp(_dir, $"flicker_close_{_flick}", fc.Value.Centre, fc.Value.Radius * 1.8f);
                 _flick++;
                 _waitUntil = real + 0.1f;
-                if (_flick >= 3)
+                if (_flick >= 4)
                 {
                     ParkCogs = false;
                     WoundSystem.DebugClearWounds();
@@ -237,7 +264,7 @@ internal static class VisualSelfTest
                 break;
             case 211:
                 // 0.9.17 (0.9.16 review: every second shot showed the previous element's bolt): a bolt of this element
-                var bolt = ProjectileLook.BoltOf(BoltElements[_el], 0.12f, 0.4f);
+                var bolt = ProjectileLook.BoltOf(BoltElements[_el], 0.02f, 0.6f); // round 1: the horde is close, bolts hit within 0.1 s
                 if (bolt != null || real > _deadline)
                 {
                     Shot($"boltcore_{BoltNames[_el]}");
@@ -276,6 +303,7 @@ internal static class VisualSelfTest
             case 215:
                 if (_lineup != null) DebugCapture.CloseUp(_dir, $"lineup_{LineupNames[_el]}", _lineCentre, 1.7f);
                 if (_lineup != null) DebugCapture.CloseUp(_dir, $"lineup_ours_{LineupNames[_el]}", (_lineCentre + _lineStuckAt) / 2f, 0.85f);
+                if (_lineup != null) DebugCapture.CloseUp(_dir, $"lineup_stuck_{LineupNames[_el]}", _lineStuckAt, 0.62f);
                 _el++;
                 _step = 214;
                 _waitUntil = real + 0.1f;
@@ -678,6 +706,37 @@ internal static class VisualSelfTest
     private static float _levelUpLook;
 
     /// <summary>The level-up effect is playing (found once, looked for again every 3 s until found).</summary>
+    /// <summary>
+    /// 0.9.17: the open store's choice made through the game's own path: the first card that isn't a red spell variant
+    /// (StoreCard.ConfirmChoice, what clicking it does), else the game's own forced choice (StorePanel.ForceChoice, its
+    /// multiplayer timeout). The run stays deterministic enough for the shots.
+    /// </summary>
+    private static string AutoPick()
+    {
+        try
+        {
+            var panel = Singleton<StorePanel>.Instance;
+            if (panel == null || !panel.isOpen) return "no store open (another pause)";
+            if (panel.HasChosenCard) return "a card is already chosen";
+            var cards = panel.activeImprovementCards;
+            if (cards != null)
+                foreach (var card in cards)
+                {
+                    var item = card != null ? card.storeItem : null;
+                    if (item == null || item.TryCast<SpellVariantItem>() != null) continue;
+                    card.ConfirmChoice();
+                    return $"picked '{item.TitleEntry}' ({item.GetIl2CppType().Name})";
+                }
+
+            panel.ForceChoice();
+            return "no plain card: the game's forced choice";
+        }
+        catch (Exception ex)
+        {
+            return $"couldn't pick ({ex.Message})";
+        }
+    }
+
     private static bool LevelUpShowing(float real)
     {
         try
@@ -730,7 +789,7 @@ internal static class VisualSelfTest
             var toCam = -cam.transform.forward;
             toCam.y = 0f;
             toCam.Normalize();
-            _lineCentre = me.transform.position + toCam * 2.6f + Vector3.up * 0.8f;
+            _lineCentre = me.transform.position + toCam * 2.6f + Vector3.up * 1.8f; // round 4: above the map's rocks
             _lineup = new GameObject("HourglassMage_SelfTestLineup");
             _lineup.transform.position = _lineCentre;
             var el = (ElementType)element;

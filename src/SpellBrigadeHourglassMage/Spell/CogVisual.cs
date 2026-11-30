@@ -26,6 +26,9 @@ internal sealed class CogVisual
     /// <summary>The vanilla core's and rim swirl's radii in blade radii: VfxSwirl / VfxSwirlRim (1.05) x 0.5143 / 1.272.</summary>
     public const float CoreRatio = 1.05f * 0.5143f / BladeRadius, SwirlRatio = 1.05f * 1.272f / BladeRadius;
 
+    /// <summary>How much brighter than the vanilla's our rim swirl is drawn (its wisps are small on a cog).</summary>
+    public const float SwirlBoost = 1.6f;
+
     public readonly Transform Root, Spin;
     public float HalfDepth { get; } = 0.06f;
     public int Element { get; private set; } = -1;
@@ -69,7 +72,9 @@ internal sealed class CogVisual
         if (coreMesh != null)
         {
             var t = MeshBuild.Part(Root, "Core", coreMesh, null, new Vector3(0f, 0f, -0.006f));
-            float k = CoreRatio / 1.05f;
+            // 0.9.17 round 1: the vanilla core fills the blade's ring (its inner edge is about 0.55 of the tips): ours
+            // fills our cog's hole the same way
+            float k = (meshy != null ? FrameMeshes.CogHole : CoreRatio) * 1.02f / 1.05f;
             t.localScale = new Vector3(k, k, 1f);
             _coreR = t.GetComponent<MeshRenderer>();
         }
@@ -93,6 +98,8 @@ internal sealed class CogVisual
         bool vanilla = v == 0 || ElementLook.Split(v).HasValue;
         _core = Swap(_coreR, _core, "CenterEffect", SpellMaterials.CoreName, element, vanilla, 3001, out var coreFrom);
         _swirl = Swap(_swirlR, _swirl, "Edge", SpellMaterials.RimSwirlName, element, vanilla, 3002, out var swirlFrom);
+        // 0.9.17 round 1: the swirl's material culls back faces (_Cull 2) and ours never showed: both sides
+        if (_swirl != null && _swirl.HasProperty("_Cull")) _swirl.SetFloat("_Cull", 0f);
         if (!vanilla)
         {
             // no vanilla Sawblade for this element: the Default's, in the look's colours at the vanilla HDR levels
@@ -103,6 +110,10 @@ internal sealed class CogVisual
             SetColours(_swirl, new Color(s.R * 3f, s.G * 3f, s.B * 3f, 0f), new Color(s2.R * 3f, s2.G * 3f, s2.B * 3f, 0f));
         }
 
+        // 0.9.17 round 5: at a cog's size the vanilla swirl's wisps read faint next to the buzzsaw's: x1.6 (HDR)
+        var w1 = Get(_swirl, "_Color1");
+        var w2 = Get(_swirl, "_Color2");
+        SetColours(_swirl, new Color(w1.r * SwirlBoost, w1.g * SwirlBoost, w1.b * SwirlBoost, w1.a), new Color(w2.r * SwirlBoost, w2.g * SwirlBoost, w2.b * SwirlBoost, w2.a));
         _c1 = Get(_core, "_Color1");
         _c2 = Get(_core, "_Color2");
         (_edgeColour, _warm) = CogRim.Tint(look.Swirl1.Normalized());
@@ -122,8 +133,9 @@ internal sealed class CogVisual
         SetColours(_core, new Color(_c1.r * f, _c1.g * f, _c1.b * f, _c1.a), new Color(_c2.r * f, _c2.g * f, _c2.b * f, _c2.a));
         if (_edge == null) return;
         var rc = _edgeColour;
-        float a = Mathf.Min(1f, CogRim.Strength(fill, nz) * (_warm ? CogRim.WarmAlpha : CogRim.CoolAlpha)) * intensity;
-        float gk = (_warm ? CogRim.WarmGlow : CogRim.CoolGlow) * CogRim.Flicker(nz, CogRim.RimFlicker);
+        float dim = CogRim.Dim(nz);
+        float a = Mathf.Min(1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f) * (_warm ? CogRim.WarmAlpha : CogRim.CoolAlpha)) * dim * intensity;
+        float gk = (_warm ? CogRim.WarmGlow : CogRim.CoolGlow) * dim;
         GameVfx.SetGlow(_edge, new Color(rc.R, rc.G, rc.B, 1f), new Color(rc.R * gk, rc.G * gk, rc.B * gk, 1f), a);
         if (!_edge.HasProperty("_EmmisionColor")) Fx.SetColor(_edge, new Color(rc.R, rc.G, rc.B, a));
         foreach (var tp in new[] { "_MainTex", "_diffuse", "_Emmision" })
@@ -282,7 +294,7 @@ internal sealed class CogVisual
                 float rr = r[k % n];
                 // a tooth's first and last bin: the band pinched to a sliver just outside the edge, so it ends softly
                 bool end = tip[k % n] && (!tip[(k - 1 + n) % n] || !tip[(k + 1) % n]);
-                float lo = end ? 0.01f : -0.05f, hi = end ? 0.04f : 0.09f;
+                float lo = end ? -0.04f : -0.14f, hi = end ? 0.02f : 0.06f; // 0.9.17 round 2: the whole tooth top (teeth are 0.14 high), like the buzzsaw's glowing teeth
                 v[k * 2] = new Vector3(c * (rr + lo), s * (rr + lo), 0f);
                 v[k * 2 + 1] = new Vector3(c * (rr + hi), s * (rr + hi), 0f);
                 uv[k * 2] = new Vector2(k / (float)n * 4f, 0f);
