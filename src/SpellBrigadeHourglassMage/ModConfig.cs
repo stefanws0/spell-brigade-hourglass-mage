@@ -87,6 +87,7 @@ internal static class ModConfig
     public static ConfigEntry<bool> CaptureOnHotkey = null!;
     public static ConfigEntry<bool> VisualSelfTest = null!, SelfTestAutoRun = null!;
     public static ConfigEntry<int> SelfTestWatchdogMinutes = null!, SelfTestCharacter = null!, SelfTestStartLevel = null!;
+    public static ConfigEntry<bool> SelfTestSingleTarget = null!;
     public static ConfigEntry<bool> SkinCaptures = null!;
     public static ConfigEntry<string> SkinCaptureTour = null!;
     public static ConfigEntry<RigMode> Rig = null!;
@@ -231,6 +232,9 @@ internal static class ModConfig
             "0.9.21: the passive stat's value, in the game's own units (XPGain +3 = MoonMage's). 0 = no passive. Restart after changing.");
         SelfTestCharacter = cfg.Bind("Debug", "SelfTestCharacter", -1,
             "Developer check (balance), with SelfTestAutoRun: the wizard the run is played as (a vanilla CharacterId: 0 Reginald, 6 Hatty, 9 Smithy, ...); -1 = Horatio. The save's selection is put back.");
+        SelfTestSingleTarget = cfg.Bind("Debug", "SelfTestSingleTarget", false,
+            "Developer check (balance), Soak scope: during the 75 s soak only one enemy is kept (the nearest; the others are despawned as they come), " +
+            "so the damage log measures single-target damage. Off: the Test Kit's horde, a pack fight.");
         SelfTestStartLevel = cfg.Bind("Debug", "SelfTestStartLevel", 0,
             "Developer check (balance), Soak scope: raises the party to this level first (XP, as the Test Kit's +1 level does; level-ups auto-picked), then soaks 75 s. 0 = from the start.");
         SelfTestScope = cfg.Bind("Debug", "SelfTestScope", SelfTestScopeMode.Full,

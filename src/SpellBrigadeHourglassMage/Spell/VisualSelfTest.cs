@@ -182,6 +182,7 @@ internal static partial class VisualSelfTest
 
     private static void Run(float real)
     {
+        if (_step == 301 && ModConfig.SelfTestSingleTarget.Value) KeepOneEnemy();
         if (real < _waitUntil) return;
         float now = Time.time;
         if (ModConfig.SelfTestScope.Value == SelfTestScopeMode.TickProcs && _step < 100) _step = 100;
@@ -798,6 +799,65 @@ internal static partial class VisualSelfTest
     /// </summary>
     /// <summary>0.9.21: true once the self-test has started in a run.</summary>
     public static bool Started => _started;
+
+    private static Vector3 LocalPlayerPos()
+    {
+        var mgr = GameplayPlayerManager.Instance;
+        if (mgr?.AlivePlayers != null)
+            foreach (var p in mgr.AlivePlayers)
+                if (p != null && p.IsOwner)
+                    return p.transform.position;
+        return Vector3.zero;
+    }
+
+    private static Enemy? _dummy;
+    private static int _despawned;
+
+    /// <summary>0.9.22 balance (Debug.SelfTestSingleTarget): one enemy only, the nearest to the local player; the rest despawned.</summary>
+    private static void KeepOneEnemy()
+    {
+        var all = Enemy.AllEnemies;
+        if (all == null || !IsServer()) return;
+        try
+        {
+            if (_dummy == null || _dummy.WasCollected || !_dummy.gameObject.activeInHierarchy)
+            {
+                var me = LocalPlayerPos();
+                float best = float.MaxValue;
+                _dummy = null;
+                foreach (var e in all)
+                {
+                    if (e == null) continue;
+                    float d = (e.transform.position - me).sqrMagnitude;
+                    if (d < best)
+                    {
+                        best = d;
+                        _dummy = e;
+                    }
+                }
+
+                if (_dummy != null) ModLog.Info($"Visual self-test: single target: '{_dummy.gameObject.name}' (the others despawned, {_despawned} so far).");
+            }
+
+            var gone = new List<Enemy>();
+            foreach (var e in all)
+                if (e != null && _dummy != null && e.Pointer != _dummy.Pointer)
+                    gone.Add(e);
+            foreach (var e in gone)
+            {
+                var no = e.NetworkObject;
+                if (no != null && no.IsSpawned)
+                {
+                    no.Despawn(true);
+                    _despawned++;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("st-single", $"Visual self-test: single target unavailable ({ex.Message}).");
+        }
+    }
 
     private static bool IsServer()
     {
