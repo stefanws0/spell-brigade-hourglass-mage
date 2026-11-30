@@ -47,7 +47,8 @@ function Get-Md5([string]$Path) { if (Test-Path $Path) { (Get-FileHash -Algorith
 $Lock = 'C:\Users\stefa\Documents\SpellBrigadeMods\game.lock'
 function Get-LockPid {
     if (-not (Test-Path $Lock)) { return $null }
-    $line = Select-String -Path $Lock -Pattern '^pid=(\d+)' | Select-Object -First 1
+    # either format the threads write: pid=123 or JSON "pid": 123
+    $line = Select-String -Path $Lock -Pattern '^\s*"?pid"?\s*[=:]\s*(\d+)' | Select-Object -First 1
     if ($line) { return [int]$line.Matches[0].Groups[1].Value } else { return $null }
 }
 function Write-Lock([int]$GamePid) {
