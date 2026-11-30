@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2
+
+- Select screen: the three skins no longer stretch a sleeve and the coat or vest panel beside it into a wedge. Their
+  MenuIdle and Select clips (own copies in each skin's .hga; Horatio's own clips are unchanged) keep the clock-hand
+  arm swing but hold the elbows below shoulder height; the forearms keep most of their raise, so the hands still go
+  up like clock hands. tools/blender/skins/menuidle_lower.py, run on the rigged blend before export_hga.py.
+
 ## 0.8.1
 
 - Two more Horatio skins from Stefan's Meshy models, built like the Pocket Watch (own skin resource, gameplay prefab and
