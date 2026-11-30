@@ -17,7 +17,7 @@ using UnityEngine;
 ///  4. the red upgrades: an Overkill jump, a Chain bounce at depth 1 and 2, a hasted Horatio (solo Haste).
 /// The element and the fill are forced on the VISUALS only (<see cref="DebugElement"/>, <see cref="DebugFill"/>).
 /// </summary>
-internal static class VisualSelfTest
+internal static partial class VisualSelfTest
 {
     public static int? DebugElement;
 
@@ -59,6 +59,7 @@ internal static class VisualSelfTest
     private static Transform? _lineThrownHolder;
     private static StuckCog? _lineStuck;
     private static Vector3 _lineCentre, _lineStuckAt;
+    private static GameObject? _lineSparks, _lineVanilla;
     private static float _lineSpin;
     private static readonly int[] WoundElements = { 0, 1, 10, 3, 6, 15, 16, 101, 103, 5 };
     private static readonly string[] WoundNames = { "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
@@ -309,9 +310,9 @@ internal static class VisualSelfTest
                 // 0.9.18: the spin check: 3 close-ups of the thrown cog 0.05 s apart (body vs core/swirl rotation)
                 if (LineupElements[_el] == 0 && _lineup != null)
                 {
-                    _flick = 0;
+                    SpinCheckBegin();
                     _step = 217;
-                    _waitUntil = real + 0.05f;
+                    _waitUntil = real + 0.3f;
                     break;
                 }
 
@@ -328,10 +329,7 @@ internal static class VisualSelfTest
                 _waitUntil = real + 0.1f;
                 break;
             case 217:
-                DebugCapture.CloseUp(_dir, $"spincheck_{_flick}", _lineCentre, 0.45f);
-                _flick++;
-                _waitUntil = real + 0.05f;
-                if (_flick >= 3)
+                if (SpinCheckStep(real))
                 {
                     _el++;
                     _step = 214;
@@ -857,6 +855,7 @@ internal static class VisualSelfTest
                     if (prefab.transform.GetChild(i).name.StartsWith("Visual"))
                         visuals = prefab.transform.GetChild(i);
                 var copy = UnityEngine.Object.Instantiate((visuals ?? prefab.transform).gameObject, _lineup.transform, false);
+                _lineVanilla = copy;
                 foreach (var mb in copy.GetComponentsInChildren<MonoBehaviour>(true))
                     if (mb != null)
                         UnityEngine.Object.Destroy(mb);
@@ -875,7 +874,7 @@ internal static class VisualSelfTest
             var sparkAt = new GameObject("ThrownSparks").transform;
             sparkAt.SetParent(_lineup.transform, false);
             sparkAt.position = _lineCentre;
-            BoltTrail.CogSparks(sparkAt, el, look, SpellConfig.BoltSize.Value / 2f);
+            _lineSparks = BoltTrail.CogSparks(sparkAt, el, look, SpellConfig.BoltSize.Value / 2f);
             done += $", thrown ({_lineThrown.Describe()}) middle";
 
             // our stuck cog, full
@@ -894,7 +893,7 @@ internal static class VisualSelfTest
     {
         if (_lineup == null) return;
         float now = Time.time;
-        _lineSpin = (_lineSpin + SpellConfig.BoltSpin.Value * Time.deltaTime) % 360f;
+        _lineSpin = (_lineSpin + SpellConfig.BoltSpin.Value * Time.deltaTime * SpinScale) % 360f;
         if (_lineThrown != null && _lineThrownHolder != null)
         {
             _lineThrownHolder.rotation = Quaternion.Euler(90f, 0f, 0f);

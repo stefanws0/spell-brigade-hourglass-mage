@@ -74,6 +74,11 @@ internal sealed class StuckCog
     /// <summary>0.9.17: the cog's centre in the world (the self-test's close-up aims at it).</summary>
     public Vector3 Centre => _cog.Root != null ? _cog.Root.position : Position;
 
+    /// <summary>0.9.18 spin check: the shared visual, its sparks.</summary>
+    public CogVisual Visual => _cog;
+
+    public GameObject? SparksObject => _sparks;
+
     /// <summary>A recorded hit: +6 % for 80 ms.</summary>
     public void Hit() => _hitAt = Time.time;
 
@@ -92,7 +97,7 @@ internal sealed class StuckCog
         if (_root == null || _popAt >= 0f) return;
         if (at is { } p) _root.transform.position = p;
         Face();
-        _angle = (_angle + WoundMath.SpinFor(fill) * dt) % 360f;
+        _angle = (_angle + WoundMath.SpinFor(fill) * dt * VisualSelfTest.SpinScale) % 360f;
         // 0.5 m fresh -> 1.0 m at the most ticks (Visual.StuckSizeMin/Max), pulsing on each tick
         float s = WoundMath.Size(fill, SpellConfig.StuckSizeMin.Value, SpellConfig.StuckSizeMax.Value) / 2f * WoundMath.Pulse(now - _hitAt) * WoundMath.Squash(now - _born);
         _face.localScale = new Vector3(s, s, s);
@@ -107,7 +112,7 @@ internal sealed class StuckCog
         float halo = WoundMath.Halo(fill, now) * k;
         if (_haloGo != null)
         {
-            _haloGo.SetActive(halo > 0.01f);
+            _haloGo.SetActive(halo > 0.01f && !VisualSelfTest.HideHalos);
             var c = _look.Halo; // 0.9.3: the element's halo colour (DarkDouble: its deep purple rim, not the near-black core)
             if (halo > 0.01f) SpellMaterials.SetColor(_halo, new Color(c.R * halo, c.G * halo, c.B * halo, halo));
         }

@@ -57,7 +57,7 @@ internal sealed class CogVisual
         var meshy = FrameMeshes.Get(FrameMeshes.CogName);
         if (meshy != null)
         {
-            MeshBuild.Part(Spin, "Body", meshy, FrameMeshes.Material(FrameMeshes.CogName), Vector3.zero);
+            Keep(_bodyR, MeshBuild.Part(Spin, "Body", meshy, FrameMeshes.Material(FrameMeshes.CogName), Vector3.zero));
             HalfDepth = Mathf.Clamp(meshy.bounds.extents.z, 0.01f, 0.5f);
             _edgeMesh ??= EdgeMesh(meshy);
             _edgeTex ??= EdgeTexture();
@@ -66,12 +66,12 @@ internal sealed class CogVisual
             // round 9 review: the glow material adds its colour onto the brass (blue + orange read lavender): an unlit,
             // alpha-blended cap in the element colour under it covers the brass, so the tips show the element's true hue
             _cap = Fx.TexturedMaterial("HourglassMage_CogTeethCap", _edgeTex, Color.white, 3002);
-            if (_edgeMesh != null && _cap != null) MeshBuild.Part(Spin, "TeethCap", _edgeMesh, _cap, new Vector3(0f, 0f, -HalfDepth - 0.003f));
-            if (_edgeMesh != null && _edge != null) MeshBuild.Part(Spin, "TeethEdge", _edgeMesh, _edge, new Vector3(0f, 0f, -HalfDepth - 0.006f));
+            if (_edgeMesh != null && _cap != null) Keep(_bodyR, MeshBuild.Part(Spin, "TeethCap", _edgeMesh, _cap, new Vector3(0f, 0f, -HalfDepth - 0.003f)));
+            if (_edgeMesh != null && _edge != null) Keep(_bodyR, MeshBuild.Part(Spin, "TeethEdge", _edgeMesh, _edge, new Vector3(0f, 0f, -HalfDepth - 0.006f)));
         }
         else
         {
-            MeshBuild.Part(Spin, "Body", GearMesh(), GearBody(), Vector3.zero);
+            Keep(_bodyR, MeshBuild.Part(Spin, "Body", GearMesh(), GearBody(), Vector3.zero));
         }
 
         // the vanilla core and rim swirl: still (only the body turns), in the Sawblade's proportions
@@ -208,6 +208,25 @@ internal sealed class CogVisual
             var s = r.transform.localScale;
             r.transform.localScale = new Vector3(Mathf.Abs(s.x) * (mirrored ? -1f : 1f), s.y, s.z);
         }
+    }
+
+    private readonly List<Renderer> _bodyR = new();
+
+    private static void Keep(List<Renderer> list, Transform t)
+    {
+        var r = t != null ? t.GetComponent<MeshRenderer>() : null;
+        if (r != null) list.Add(r);
+    }
+
+    /// <summary>
+    /// 0.9.18 spin check: shows only one layer ("body": the painted body and its tooth tips; "core": both core layers;
+    /// "swirl": the rim swirl; "none": nothing), or every layer (null).
+    /// </summary>
+    public void ShowOnly(string? layer)
+    {
+        foreach (var r in _bodyR) if (r != null) r.enabled = layer == null || layer == "body";
+        foreach (var r in new[] { _coreR, _core2R }) if (r != null) r.enabled = layer == null || layer == "core";
+        if (_swirlR != null) _swirlR.enabled = layer == null || layer == "swirl";
     }
 
     /// <summary>The core's and swirl's materials (self-test checks).</summary>

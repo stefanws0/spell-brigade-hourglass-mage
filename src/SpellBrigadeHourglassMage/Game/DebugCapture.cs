@@ -180,6 +180,67 @@ public static class DebugCapture
         }
     }
 
+    /// <summary>
+    /// 0.9.18 spin check: like <see cref="CloseUp"/>, but returns the frame as luminance (row 0 at the bottom), with the
+    /// pixels per metre at the target and the camera's view of the ground (|forward.y|: a flat disc's height on screen
+    /// over its width). Saves a PNG too when <paramref name="tag"/> is given. Null when it couldn't.
+    /// </summary>
+    public static (float[] Gray, int W, int H, float PxPerM, float Flat)? CloseUpGray(string subdir, string? tag, Vector3 target, float halfHeight)
+    {
+        var cam = Camera.main;
+        if (cam == null) return null;
+        LastShotFrame = Time.frameCount;
+        var tr = cam.transform;
+        Vector3 pos = tr.position;
+        float fov = cam.fieldOfView, ortho = cam.orthographicSize;
+        int w = 800, h = Mathf.Max(1, 800 * Screen.height / Mathf.Max(1, Screen.width));
+        var rt = RenderTexture.GetTemporary(w, h, 24);
+        var prevActive = RenderTexture.active;
+        try
+        {
+            Vector3 fwd = tr.forward;
+            float d = Vector3.Dot(target - pos, fwd);
+            if (d <= 0.1f) return null;
+            tr.position = target - fwd * d;
+            if (cam.orthographic) cam.orthographicSize = halfHeight;
+            else cam.fieldOfView = 2f * Mathf.Atan(halfHeight / d) * Mathf.Rad2Deg;
+            cam.targetTexture = rt;
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            var px = tex.GetPixels32();
+            var gray = new float[w * h];
+            for (int i = 0; i < gray.Length; i++) gray[i] = 0.2126f * px[i].r + 0.7152f * px[i].g + 0.0722f * px[i].b;
+            if (tag != null)
+            {
+                var dir = Path.Combine(Path.Combine(Paths.BepInExRootPath, "HourglassCaptures"), subdir);
+                Directory.CreateDirectory(dir);
+                var file = Path.Combine(dir, $"hg_{DateTime.Now:yyyyMMdd_HHmmss_fff}_{tag}.png");
+                byte[] png = ImageConversion.EncodeToPNG(tex);
+                Task.Run(() => File.WriteAllBytes(file, png));
+            }
+
+            UnityEngine.Object.Destroy(tex);
+            return (gray, w, h, h / (2f * halfHeight), Mathf.Abs(fwd.y));
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Debug capture: gray close-up failed ({ex.Message}).");
+            return null;
+        }
+        finally
+        {
+            cam.targetTexture = null;
+            tr.position = pos;
+            cam.fieldOfView = fov;
+            cam.orthographicSize = ortho;
+            RenderTexture.active = prevActive;
+            RenderTexture.ReleaseTemporary(rt);
+        }
+    }
+
     /// <summary>Renders every active camera, lowest depth first, into one texture and saves it as PNG.</summary>
     private static bool CamerasToPng(string file)
     {
