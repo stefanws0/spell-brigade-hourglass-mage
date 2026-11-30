@@ -79,8 +79,8 @@ internal static class SpellConfig
         HostSpell = cfg.Bind(S, "HostSpell", SpellType.Orb,
             "The game spell Borrowed Time is built on (its slot, projectile and upgrades; the game can't take new spell types). " +
             "Orb or Rifle. Every co-op player must use the same value. Restart after changing.");
-        Cooldown = cfg.Bind(S, "Cooldown", 4f,
-            new ConfigDescription("Seconds between casts at base Cast Speed.", new AcceptableValueRange<float>(0.2f, 30f)));
+        Cooldown = cfg.Bind(S, "Cooldown", 3.4f,
+            new ConfigDescription("Seconds between casts at base Cast Speed (0.9.22: 3.4, was 4).", new AcceptableValueRange<float>(0.2f, 30f)));
         Bolts = cfg.Bind(S, "Bolts", 1,
             new ConfigDescription("Cogs per cast at base Projectiles.", new AcceptableValueRange<int>(1, 10)));
         BoltDamageFactor = cfg.Bind(S, "BoltDamageFactor", 0.5f,
@@ -89,8 +89,8 @@ internal static class SpellConfig
             "For testing (host only, playing Horatio): Ctrl+B sticks a wound on the 6 enemies nearest to you right away.");
         VerboseLog = cfg.Bind(S, "VerboseLog", false, "Log every stick, record and pop (a lot) to the mod's log file.");
 
-        WoundDuration = cfg.Bind(W, "Duration", 3f,
-            new ConfigDescription("Seconds a stuck cog records before it pops, at base Lifetime (the Lifetime stat scales it).", new AcceptableValueRange<float>(0.5f, 30f)));
+        WoundDuration = cfg.Bind(W, "Duration", 4f,
+            new ConfigDescription("Seconds a stuck cog records before it pops, at base Lifetime (the Lifetime stat scales it). 0.9.22: 4 (was 3), so more hits count before the pop.", new AcceptableValueRange<float>(0.5f, 30f)));
         WoundRecord = cfg.Bind(W, "Record", 0.4f,
             new ConfigDescription("Share of ALL damage the wounded enemy takes (any player, any source) that the cog records and pays out at the pop.", new AcceptableValueRange<float>(0f, 5f)));
         WoundMaxDuration = cfg.Bind(W, "MaxDuration", 5f,
@@ -109,9 +109,9 @@ internal static class SpellConfig
             new ConfigDescription("0.9.17 (early game): HitTicks: a cog's pop pays at least this many ticks (its Chain bounces don't), " +
                                   "however few hits it counted. Early only Borrowed Time hits an enemy, so a cog popped for about one bolt; " +
                                   "with several spells hitting, pops reach their ticks anyway. 0 = off (0.9.16 and before).", new AcceptableValueRange<int>(0, 100)));
-        PopFloorFullUntilLevel = cfg.Bind(W, "PopFloorFullUntilLevel", 6,
-            new ConfigDescription("0.9.17: PopMinTicks applies in full up to this party level...", new AcceptableValueRange<int>(0, 100)));
-        PopFloorGoneAtLevel = cfg.Bind(W, "PopFloorGoneAtLevel", 12,
+        PopFloorFullUntilLevel = cfg.Bind(W, "PopFloorFullUntilLevel", 100,
+            new ConfigDescription("0.9.17: PopMinTicks applies in full up to this party level... (0.9.22: 100 = the whole run; was 6)", new AcceptableValueRange<int>(0, 100)));
+        PopFloorGoneAtLevel = cfg.Bind(W, "PopFloorGoneAtLevel", 100,
             new ConfigDescription("...and fades out linearly to nothing at this party level, so only the early game gets it.", new AcceptableValueRange<int>(1, 100)));
         DotMode = cfg.Bind(W, "DotMode", WoundDotMode.TicksPlusPop,
             "Damage while the cog is stuck: TicksPlusPop (a small hit every DotInterval and the full pop), GrowingTicks (the small hits " +
@@ -134,12 +134,12 @@ internal static class SpellConfig
             new ConfigDescription("0.9.22: the least time between two Lightning, Acid or Air tick procs of one wound, in seconds (0 = every tick; 0.9.6-0.9.21: 1).", new AcceptableValueRange<float>(0f, 5f)));
         TickPairFactor = cfg.Bind(W, "TickPairFactor", 1.0f,
             new ConfigDescription("0.9.22: a pair combo's tick procs: each of its two elements at this x the single's strength (0.9.6-0.9.21: 0.7).", new AcceptableValueRange<float>(0f, 2f)));
-        PopBurstFactor = cfg.Bind(W, "PopBurstFactor", 0f,
+        PopBurstFactor = cfg.Bind(W, "PopBurstFactor", 0.2f,
             new ConfigDescription("0.9.22: the pop's area burst: every other enemy within PopBurstRadius takes this x the pop (one hit of the cast's element, tagged: " +
                                   "it sticks no cog and counts no tick by itself) and its own cog, if it has one, gains 1 tick. 0 = no burst.", new AcceptableValueRange<float>(0f, 2f)));
         PopBurstRadius = cfg.Bind(W, "PopBurstRadius", 2f,
             new ConfigDescription("0.9.22: the pop's area burst radius, in metres.", new AcceptableValueRange<float>(0f, 10f)));
-        PopFactor = cfg.Bind(W, "PopFactor", 1.0f,
+        PopFactor = cfg.Bind(W, "PopFactor", 1.4f,
             new ConfigDescription("0.9.22: the pop pays this x its ticks x the cog's damage (paying for the loosened tick procs).", new AcceptableValueRange<float>(0f, 3f)));
         OtherPlayerTickWeight = cfg.Bind(W, "OtherPlayerTickWeight", 0.5f,
             new ConfigDescription("0.9.22 co-op: how much of a tick a teammate's hit adds to a cog (1 = a whole tick, as the owner's own hits). Part ticks add up.", new AcceptableValueRange<float>(0f, 1f)));

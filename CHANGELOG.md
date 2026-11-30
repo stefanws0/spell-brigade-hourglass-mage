@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.9.22
+
+- Balance (Stefan: Borrowed Time in the top two of the starting attacks, through combos rather than single hits).
+  Measured against Reginald, Hatty, Smithy and StarMage in Test Kit packs, early / party level 10 / 16:
+  - Tick procs without their limiters: full strength from the first tick (TickProcMin 1, was 0.5), Dark and Ice
+    finish from any fill (TickFinishMode Always, was NearFull at 70 %), Lightning ticks chain with the vanilla 2
+    ricochets (LightningTickBounces 2, was 1), Lightning/Acid/Air procs on every tick (new TickProcEvery 0, was 1 s),
+    pair combos at full strength (new TickPairFactor 1, was 0.7), Earth tick cooldown 1 s (was 1.5).
+  - The pop: its 7-tick floor holds all run (PopFloorFullUntilLevel/GoneAtLevel 100, was 6/12), it pays 1.4x (new
+    PopFactor), and it bursts: every other enemy within 2 m takes 0.2x the pop and its cog gains a tick (new
+    PopBurstFactor/PopBurstRadius; tagged, so no new cogs and no chains).
+  - A cog lives 4 s (was 3) so more hits count; a cast every 3.4 s (was 4).
+  - The loop guard, the proc tagging and "only the bolt's direct hit sticks a cog" are unchanged.
+- Co-op (untested live): teammates' hits add half a tick to a cog (new Wound.OtherPlayerTickWeight 0.5); Haste only
+  picks a teammate whose game runs on the host (its cast speed can't reach others yet); a client's Horatio starts his
+  cast (+1 cog, Haste) from his bolt's first hit when the host never saw it leave.
+- Co-op (untested live): clients see the stuck cogs. The host sends players who have the mod (a hello handshake) the
+  stick, fill, pop and the Chain/Overkill/+1 cog flights by enemy NetworkObjectId, as Netcode named messages; damage
+  stays the host's. Without the mod on either side nothing is sent.
+- Self-test (balance): play a round as a vanilla wizard in a set skin from a party level, against the horde or one held
+  enemy; the restored selection is now saved before the game quits.
+
 ## 0.9.21
 
 - The stick reads: when a cog sticks, the pop's own ring flash and sparks (in the element's look, 0.7x a fresh cog's
