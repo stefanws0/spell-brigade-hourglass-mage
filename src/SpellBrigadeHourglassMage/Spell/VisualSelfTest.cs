@@ -523,6 +523,13 @@ internal static partial class VisualSelfTest
                 if (GrainAge(now) >= 1.5f || real > _waitUntil + 12f)
                 {
                     Shot("lastgrain_wounded_pack_rim");
+                    // 0.9.23 (Stefan: the gold rim was "almost blinding" on the splitting worm): close-ups of a rimmed
+                    // worm if one is slowed, and of any rimmed enemy
+                    var worm = GoldRim.Sample("Worm");
+                    if (worm.HasValue) DebugCapture.CloseUp(_dir, $"lastgrain_rim_close_{worm.Value.Name.Replace("(Clone)", "")}", worm.Value.Pos, 1.3f);
+                    var anyRim = GoldRim.Sample(" ");
+                    if (anyRim.HasValue) DebugCapture.CloseUp(_dir, "lastgrain_rim_close_any", anyRim.Value.Pos, 1.3f);
+                    ModLog.Info($"Visual self-test: gold rim close-ups: {(worm.HasValue ? worm.Value.Name : "no rimmed enemy")}.");
                     ModLog.Info($"Visual self-test: Last Grain at 1.5 s: {WoundSystem.Count} wound(s), gold rim on {GoldRim.Count} enemies, biggest slowed enemy {LastGrainSystem.BiggestSlowed()}.");
                     _step = 33;
                 }

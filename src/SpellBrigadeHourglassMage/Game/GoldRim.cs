@@ -61,6 +61,21 @@ internal static class GoldRim
 
     public static int Count => Live.Count;
 
+    /// <summary>0.9.23 self-test: a rimmed enemy (its name containing <paramref name="prefer"/> first) and its name.</summary>
+    public static (Vector3 Pos, string Name)? Sample(string prefer)
+    {
+        (Vector3, string)? any = null;
+        foreach (var l in Live.Values)
+        {
+            if (l.Go == null || !l.Go.activeInHierarchy || l.Fade < 0.5f) continue;
+            var hit = (l.Go.transform.position + Vector3.up * 0.5f, l.Go.name);
+            if (l.Go.name.Contains(prefer)) return hit;
+            any ??= hit;
+        }
+
+        return any;
+    }
+
     /// <summary>Every frame from LastGrainSystem with the enemies inside a bubble (empty when there's none).</summary>
     public static void Update(IList<Enemy> inside, float now, float dt)
     {
