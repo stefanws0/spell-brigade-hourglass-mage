@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.8
+
+- Pocket Watch MenuIdle: back to Horatio's alternating clock-hand idle, with whole-arm motion. One nearly straight arm
+  swings up from the shoulder until the hand is beside the watch (the arm about 130 degrees up from hanging), holds,
+  and comes all the way back down to his side; then the other arm. The body leans a touch away from the raised arm.
+  Frame 0 and the loop's end are the same pose. The 0.8.4 weights (cuff rings on the forearms, rigid gloves, smoothed
+  shoulders, the chain on the body) carry the raise without a shoulder or armpit wedge; the rig has no clavicle bone.
+
 ## 0.8.7
 
 - Pocket Watch MenuIdle: its own clip now, with the arms doing the moving. Both hands start up beside the watch, tick

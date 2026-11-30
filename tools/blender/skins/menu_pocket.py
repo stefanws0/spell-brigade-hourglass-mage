@@ -1,8 +1,7 @@
 # Pocket Watch's own select-screen clips:
-#   MenuIdle (5.6 s loop, 0.8.7): the clock-hand idle redone with the arms doing the moving. Both hands start up beside
-#     the watch, tick down in clock-hand steps to his sides (each arm swinging at the shoulder and unbending at the
-#     elbow, the left a moment behind the right), rest there with a breath, then tick back up beside the watch. The
-#     elbows stay below the shoulders; the wrists hardly turn. Frame 0 and the loop's end are the same pose.
+#   MenuIdle (5.6 s loop, 0.8.8): Horatio's alternating clock-hand idle: one nearly straight arm swings up from the
+#     shoulder until the hand is beside the watch (the arm ~130 deg up from hanging: the hand reaches the side of the big watch), holds, and comes all the way
+#     back down to his side, then the other arm. Frame 0 and the loop's end are the same pose (right arm up).
 #   Select (1.8 s, 0.8.5): he presents his watch face. The right hand comes up palm-up beside it while the clock hands put
 #     on their show in game (ClockHandsMotion.Show: a fast spin, a snap back onto 12); a small nod on the snap (0.8.7:
 #     no head tilt, it pulled the collar); then a short gentleman's bow with the hand stopping just in front of the
@@ -27,45 +26,42 @@ def ease(x):
 # ---------------- MenuIdle ----------------
 IDLE_FRAMES = 168
 LOOP = IDLE_FRAMES / 30.0
-UP = lambda sg: Vector((sg * 0.56, -0.06, 0.96))        # beside the watch rim, elbow bent, a gap to the rim
-DOWN = lambda sg: Vector((sg * 0.40, -0.12, 0.60))      # at his side
-TICKS = 5
+DOWN_E, UP_E = -52.0, 40.0                              # upper-arm elevation (deg from level): at his side / raised
+AZ = 10.0                                               # how far the raise swings forward of straight out sideways
 
 
-def ticked(x):
-    """0..1 in TICKS clock-hand steps: each step eases in quickly and settles with a small overshoot."""
-    x = min(max(x, 0.0), 1.0) * TICKS
-    k = min(int(x), TICKS - 1); u = x - k
-    step = min(u / 0.45, 1.0)
-    c1 = 1.70158 * 0.5; c3 = c1 + 1; s = step - 1
-    return (k + 1 + c3 * s ** 3 + c1 * s * s) / TICKS
+def raise_curve(t, t0):
+    """0..1..0 for one arm: eased rise from t0, a short hold at the top, eased fall; 0 the rest of the loop."""
+    x = (t - t0) % LOOP
+    rise, hold, fall = 0.9, 0.5, 0.9
+    if x < rise: u = x / rise; return u * u * (3 - 2 * u)
+    if x < rise + hold: return 1.0
+    if x < rise + hold + fall: u = (x - rise - hold) / fall; return 1 - u * u * (3 - 2 * u)
+    return 0.0
 
 
-def arm_phase(t):
-    """1 = up beside the head, 0 = down at the side; up at both ends of the loop."""
-    a, b, c, d = 0.25, 2.05, 3.35, 5.15                  # start down, reach the bottom, start up, reach the top
-    if t < a or t >= d: return 1.0
-    if t < b: return 1.0 - ticked((t - a) / (b - a))
-    if t < c: return 0.0
-    return ticked((t - c) / (d - c))
-
-
-def arm(sg, p):
-    h = DOWN(sg).lerp(UP(sg), p) + Vector((sg * 0.07 * math.sin(math.pi * p), -0.04 * math.sin(math.pi * p), 0))
-    pole = Vector((sg * 1.0, 0.2, -1.0))
-    return h, pole
+def arm_target(sg, a):
+    """Hand target for a nearly straight arm swung up from the shoulder to elevation lerp(DOWN_E, UP_E, a)."""
+    S = HEAD[f'UpperArm.{"L" if sg > 0 else "R"}']
+    e = math.radians(DOWN_E + (UP_E - DOWN_E) * a); az = math.radians(AZ * a)
+    d = Vector((sg * math.cos(e) * math.cos(az), -math.cos(e) * math.sin(az) - 0.12, math.sin(e))).normalized()
+    reach = (LEN[f'UpperArm.{"L" if sg > 0 else "R"}'] + LEN[f'LowerArm.{"L" if sg > 0 else "R"}']) * 0.95
+    return S + d * reach
 
 
 def menu_idle(f):
+    """Horatio's alternating clock-hand idle: the right arm swings up beside the watch while the left rests, then
+    they swap; each loop starts with the right arm at the top."""
     t = f / 30.0
-    pr = arm_phase(t); pl = arm_phase((t - 0.12) % LOOP)  # the left a moment behind the right
-    hr, polr = arm(-1, pr); hl, poll = arm(1, pl)
+    ar = raise_curve(t, -1.15)                           # right arm: at the top at t = 0 (and at the loop's end)
+    al = raise_curve(t, -1.15 + LOOP / 2)                # left arm: the same half a loop later
     breath = math.sin(2 * math.pi * t / (LOOP / 2))
-    sway = math.sin(2 * math.pi * t / LOOP)
-    return dict(pelvis_off=Vector((0.006 * sway, 0, 0.004 * breath)), pelvis=(0, 1.5 * sway, 0),
-                spine=(0, -1.0 * sway, 0), chest=(1.2 * breath, 0, 0), head=(-1.0 * breath, 0, 0),
-                hand_L=hl, hand_R=hr, pole_L=poll, pole_R=polr,
-                bend_L=(-10 * pl, 0, 0), bend_R=(-10 * pr, 0, 0))
+    lean = ar - al                                        # the body leans a touch away from the raised arm
+    return dict(pelvis_off=Vector((0, 0, 0.004 * breath)), spine=(0, 1.5 * lean, 0), chest=(1.2 * breath, 1.5 * lean, 0),
+                head=(-1.0 * breath, -2.0 * lean, 0),
+                hand_L=arm_target(1, al), hand_R=arm_target(-1, ar),
+                pole_L=Vector((0.2, 0.6, -1.0)), pole_R=Vector((-0.2, 0.6, -1.0)),
+                bend_L=(-8 * al, 0, -10 * al), bend_R=(-8 * ar, 0, 10 * ar))
 
 
 # ---------------- Select ----------------
