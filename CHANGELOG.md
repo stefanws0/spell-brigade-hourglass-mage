@@ -12,6 +12,9 @@
   got an unset corruption emission texture, which the shader reads as white, so the whole worm lit up gold. The rim
   now uses black there (no emission); only the rim glows, as on other enemies. The rim itself is toned down to a
   subtle LDR gold (1.1, 0.8, 0.25; was HDR 2.0, 1.4, 0.4) at most 0.7 strength, so bloom never blows it out.
+- Fix (Stefan): the end-of-run stats showed Borrowed Time as "Astral Orbs" with the Orb's picture (the run is over,
+  so the in-run swaps were off). The end screen's spell rows now show Borrowed Time's name and icon on a Horatio's
+  row; other players' Orbs stay Astral Orbs (EndScreenTests). Untested on a live end screen.
 - Chain spreads (Stefan: "chain isn't what I expected"): a pop's cog splits on to the 2 nearest enemies without a cog
   (Chain.FanOut 2, was 1), up to 2 bounces deep, so a cast makes up to 7 cogs; each bounce records 0.6x (Falloff, was
   0.75; bounce cogs have no pop floor). With Chain, a wounded enemy that dies early hands its cog on to the nearest

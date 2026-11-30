@@ -73,7 +73,9 @@ internal static class SpellIconHook
     {
         try
         {
-            if (_otherPlayer > 0 || __instance == null || !Horatios.Active || Horatios.LocalHoratio == null) return;
+            // 0.9.23: also while the end screen draws a Horatio's spells (EndScreenHook), when no live Horatio is left
+            bool on = EndScreenHook.Drawing > 0 || _otherPlayer == 0 && Horatios.LocalHoratio != null;
+            if (!on || __instance == null || !Horatios.Active) return;
             if (!IsHostIcons(__instance)) return;
             var mine = SpellIcons.Container(__instance);
             if (mine == null || mine.Pointer == __instance.Pointer) return;

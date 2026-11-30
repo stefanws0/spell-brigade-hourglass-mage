@@ -24,6 +24,7 @@ internal static class BorrowedTime
         VariantDetailsGuard.Install(harmony);
         SpellUi.Install(harmony);
         SpellIconHook.Install(harmony);
+        EndScreenHook.Install(harmony);
         ProjectileLook.Install(harmony);
         ModLog.Info($"Borrowed Time ready: built on {Horatios.Host}; clocks {(DamageHook.Installed ? "on" : "OFF (damage hook refused)")}.");
     }

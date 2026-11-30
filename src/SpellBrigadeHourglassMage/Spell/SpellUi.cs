@@ -148,6 +148,22 @@ internal static class SpellUi
         }
     }
 
+    /// <summary>0.9.23: the host spell's own title as the game shows it now (its original, while ours is swapped in).</summary>
+    public static string? HostTitleNow()
+    {
+        try
+        {
+            if (_overridden && _origTitle != null) return _origTitle;
+            if (_hostTitleKey == null) return null;
+            var table = LocalizationSettings.StringDatabase?.GetTable(Texts.Table, null);
+            return table?.GetEntry(_hostTitleKey)?.Value;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     private static void Set(StringTable table, string key, string text)
     {
         var e = table.GetEntry(key);

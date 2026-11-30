@@ -24,6 +24,9 @@ internal static class Horatios
 
     public static GameplayPlayerIdentity? LocalHoratio { get; private set; }
 
+    /// <summary>0.9.23: this machine's last run was played as Horatio (kept after the run, for the end screen).</summary>
+    public static bool LastRunHoratio { get; private set; }
+
     public static void Init()
     {
         Active = SpellConfig.Enabled.Value;
@@ -55,6 +58,14 @@ internal static class Horatios
             if (identity.IsOwner) LocalHoratio = identity;
             Tune(identity);
         }
+
+        // the local player is known: remember whether it is Horatio (only a run as someone else clears it)
+        foreach (var identity in mgr.Identities)
+            if (identity != null && identity.IsOwner)
+            {
+                LastRunHoratio = LocalHoratio != null;
+                break;
+            }
     }
 
     /// <summary>
