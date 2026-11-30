@@ -21,6 +21,7 @@ using UObject = UnityEngine.Object;
 internal static class GoldRim
 {
     public const int MaxEnemies = 24;
+    private static readonly HashSet<string> NoEmission = new();
     private const float FadeIn = 0.15f, FadeOut = 0.2f;
     // 0.9.5 (AAA: match vanilla; 0.9.4 at factor 0.6 was only a faint sheen): the corruption rim exactly as the game runs
     // it on a corrupted enemy, only gold. The fresnel width and glow range stay the material's own (the game's corruption
@@ -219,8 +220,21 @@ internal static class GoldRim
                 var c = new Material(m) { name = m.name + "_HourglassGoldRim" };
                 c.hideFlags = HideFlags.HideAndDontSave;
                 // the corruption's dark albedo and emission are the enemy's normal ones: only the rim changes
-                if (c.HasProperty("_BaseMap") && c.HasProperty("_DarkColor")) c.SetTexture("_DarkColor", c.GetTexture("_BaseMap"));
-                if (c.HasProperty("_EmissionMap") && c.HasProperty("_DarkEmmision")) c.SetTexture("_DarkEmmision", c.GetTexture("_EmissionMap"));
+                // 0.9.23 (Stefan: a TeethyWorm "almost blinding"): an enemy without an emission map got an unset
+                // _DarkEmmision, which the shader samples as white, so its whole body lit up gold. A missing map is now
+                // black (no emission), a missing base map the material's own dark colour stays
+                if (c.HasProperty("_BaseMap") && c.HasProperty("_DarkColor"))
+                {
+                    var baseMap = c.GetTexture("_BaseMap");
+                    if (baseMap != null) c.SetTexture("_DarkColor", baseMap);
+                }
+
+                if (c.HasProperty("_DarkEmmision"))
+                {
+                    var em = c.HasProperty("_EmissionMap") ? c.GetTexture("_EmissionMap") : null;
+                    c.SetTexture("_DarkEmmision", em != null ? em : Texture2D.blackTexture);
+                    if (em == null && NoEmission.Add(e.gameObject.name)) ModLog.Info($"Gold rim: '{e.gameObject.name}' has no emission map; its rim adds no emission.");
+                }
                 c.SetFloat("_DarkCorruption", 0f);
                 rim[i] = c;
                 any = true;
