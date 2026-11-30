@@ -10,7 +10,7 @@
 B="${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.3/blender.exe}"
 HERE=$(cd "$(dirname "$0")" && pwd); A=$(cd "$HERE/../../../assets" && pwd -W); K="$1"; W="$3"
 case "$K" in
-  PocketWatch) OBJ=PocketWatch; RULES="cuff,shoulder"; CLIPS="$HERE/menu_pocket.py"; CARGS="";;
+  PocketWatch) OBJ=PocketWatch; RULES="cuff,shoulder=0.22"; CLIPS="$HERE/menu_pocket.py"; CARGS="";;
   Candle)      OBJ=Candle;      RULES=""; CLIPS="$HERE/menu_candle.py"; CARGS="";;
   Cuckoo)      OBJ=Cuckoo;      RULES="green"; CLIPS="$HERE/menu_cuckoo.py"; CARGS="";;
   *) echo "unknown skin $K"; exit 1;;
