@@ -7,6 +7,8 @@
 # shoulder[=<r>] = smooth the weights within <r> (0.14) of each shoulder joint over the mesh (a hard chest/upper-arm
 # seam there tears into a shard when the arm rises); bridge[=<x>] = delete the hidden faces beside the body (|x| > <x>, 0.3)
 # that weld a cuff or glove to the coat it rests against (torso on one side, forearm/hand on the other);
+# boots=<z> = each boot is rigid on its foot bone up to <z> - 5 cm, then blends into the shin by <z> (a boot split
+# between the foot and the shin bends and swells when the ankle turns);
 # fringe[=<w>] = below the armpit, a vertex with less than <w> (0.3) arm weight is all body (coat trim that a small arm
 # share drags into a long stripe when the arm rises); side=<x> = below the wrist and
 # inside |x| < <x> only the glove is arm (a chain, pouch or vest hem hanging beside the hand at rest)
@@ -147,6 +149,17 @@ if 'shoulder' in RULES:
                 if nb[i]: Wn[i] = 0.5 * W[i] + 0.5 * W[nb[i]].mean(0)
             W = Wn
         moved['shoulder_' + s] = len(zone)
+if 'boots' in RULES:
+    zt = float(RULES['boots'])
+    for s, sg in (('L', 1), ('R', -1)):
+        fo, sh = idx[f'Foot.{s}'], idx[f'Shin.{s}']
+        leg = (P[:, 0] * sg > 0.02) & (P[:, 2] < zt) & ((W[:, fo] + W[:, sh]) > 0.5)
+        k = np.clip((zt - P[:, 2]) / 0.05, 0, 1)            # 1 below zt - 5 cm (rigid on the foot), 0 at zt
+        k = k * k * (3 - 2 * k)
+        W[leg] = 0                                            # nothing else (a heel half on the pelvis swells in a run)
+        W[leg, fo] = k[leg]
+        W[leg, sh] = 1 - k[leg]
+        moved['boots_' + s] = int(leg.sum())
 W = np.clip(W, 0, None); W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
 # keep 4 influences
 o = np.argsort(-W, 1); W2 = np.zeros_like(W); r = np.arange(nv)

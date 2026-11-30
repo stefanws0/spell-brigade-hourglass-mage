@@ -16,8 +16,40 @@ public static class DebugCapture
 {
     private static float _shotAt1 = -1f, _shotAt2 = -1f;
 
+    private static readonly System.Collections.Generic.List<(float at, string tag)> Pending = new();
+    private static readonly System.Collections.Generic.HashSet<string> Seen = new();
+
+    /// <summary>
+    /// 0.8.12, Debug.SkinCaptures: a Horatio skin model appeared (or played its Select): queue screenshots of it, once
+    /// per skin, scene and kind, into HourglassCaptures\skins. Stefan only has to open each screen.
+    /// </summary>
+    public static void SkinShown(string skin, bool menu, string what)
+    {
+        if (!ModConfig.SkinCaptures.Value) return;
+        string scene;
+        try { scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name; } catch { scene = "scene"; }
+        string where = menu ? "select" : scene;
+        string key = $"{skin}_{where}_{what}";
+        if (!Seen.Add(key)) return;
+        float now = Time.realtimeSinceStartup;
+        if (what == "shown")
+        {
+            Pending.Add((now + 1.5f, key + "_a"));
+            Pending.Add((now + 4f, key + "_b"));
+        }
+        else Pending.Add((now + 1f, key));
+    }
+
     public static void Tick(float real)
     {
+        for (int i = Pending.Count - 1; i >= 0; i--)
+            if (real >= Pending[i].at)
+            {
+                var tag = Pending[i].tag;
+                Pending.RemoveAt(i);
+                Shoot(tag, "skins");
+            }
+
         if (!ModConfig.DebugHotkey.Value) return;
         var k = Keyboard.current;
         if (k != null && (k.leftCtrlKey.isPressed || k.rightCtrlKey.isPressed))
@@ -29,9 +61,11 @@ public static class DebugCapture
         if (_shotAt2 > 0f && real >= _shotAt2) { _shotAt2 = -1f; Shoot("lastgrain_3s"); }
     }
 
-    private static void Shoot(string tag)
+    private static void Shoot(string tag) => Shoot(tag, "");
+
+    private static void Shoot(string tag, string sub)
     {
-        var dir = Path.Combine(Paths.BepInExRootPath, "HourglassCaptures");
+        var dir = Path.Combine(Paths.BepInExRootPath, "HourglassCaptures", sub);
         Directory.CreateDirectory(dir);
         var file = Path.Combine(dir, $"hg_{DateTime.Now:yyyyMMdd_HHmmss_fff}_{tag}.png");
         string how;

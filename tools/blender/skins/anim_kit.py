@@ -149,3 +149,21 @@ def bump(t, t0, t1, ease=0.25):
 
 def lerp(a, b, k):
     return a + (b - a) * k
+
+
+def spring(seq, freq=2.5, zeta=0.5, loop=False, fps=30.0):
+    """A damped spring following a per-frame target sequence (floats): it lags, overshoots and settles, which is what
+    makes a follower (a head on a body, a hand on a hip) read as weight instead of a puppet on wires. freq in Hz.
+    For a loop the spring runs three times round and the last pass is kept, so the start and end meet."""
+    w = 2 * math.pi * freq; dt = 1.0 / fps
+    x, v = seq[0], 0.0
+    passes = 3 if loop else 1
+    out = []
+    for p_ in range(passes):
+        out = []
+        for target in seq:
+            # semi-implicit Euler on x'' = w^2 (target - x) - 2 zeta w x'
+            v += (w * w * (target - x) - 2 * zeta * w * v) * dt
+            x += v * dt
+            out.append(x)
+    return out

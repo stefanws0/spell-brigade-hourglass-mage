@@ -10,14 +10,14 @@
 B="${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.3/blender.exe}"
 HERE=$(cd "$(dirname "$0")" && pwd); A=$(cd "$HERE/../../../assets" && pwd -W); K="$1"; W="$3"
 case "$K" in
-  PocketWatch) OBJ=PocketWatch; RULES="cuff,shoulder=0.22"; CLIPS="$HERE/menu_pocket.py"; CARGS="";;
-  Candle)      OBJ=Candle;      RULES=""; CLIPS="$HERE/menu_candle.py"; CARGS="";;
-  Cuckoo)      OBJ=Cuckoo;      RULES="green"; CLIPS="$HERE/menu_cuckoo.py"; CARGS="";;
+  PocketWatch) OBJ=PocketWatch; RULES="cuff,shoulder=0.22,boots=0.17"; CLIPS="$HERE/menu_pocket.py"; CARGS=""; CLIPS2="$HERE/run_tune.py";;
+  Candle)      OBJ=Candle;      RULES="boots=0.235"; CLIPS="$HERE/menu_candle.py"; CARGS=""; CLIPS2="$HERE/run_tune.py"; C2ARGS="${RUN_ARGS:-23 62 4 12 0}";;
+  Cuckoo)      OBJ=Cuckoo;      RULES="green,boots=0.235"; CLIPS="$HERE/menu_cuckoo.py"; CARGS=""; CLIPS2="$HERE/run_tune.py"; C2ARGS="${RUN_ARGS:-23 62 4 12 0}";;
   *) echo "unknown skin $K"; exit 1;;
 esac
 "$B" -b "$2" -P "$HERE/weight_cleanup.py" -- "$W/s3c_clean.blend" $OBJ 0.13 0.5 "$RULES" 2>&1 | grep -E "CLEANUP|rror|Trace"
 "$B" -b "$W/s3c_clean.blend" -P "$CLIPS" -- "$W/s3m_menu.blend" $CARGS 2>&1 | grep -E "ELBOW|rror|Trace"
-for C2 in $CLIPS2; do "$B" -b "$W/s3m_menu.blend" -P "$C2" -- "$W/s3m_menu.blend" 2>&1 | grep -E "ELBOW|HANDUP|rror|Trace"; done
+for C2 in $CLIPS2; do "$B" -b "$W/s3m_menu.blend" -P "$C2" -- "$W/s3m_menu.blend" $C2ARGS 2>&1 | grep -E "ELBOW|HANDUP|TUNED|tuned|rror|Trace"; done
 TMP=$(mktemp -d)
 "$B" -b "$W/s3m_menu.blend" -P "$HERE/../export_hgm.py" -- "$TMP" $OBJ "HourglassMage_$K" 2>&1 | grep -E "HGM|rror"
 "$B" -b "$W/s3m_menu.blend" -P "$HERE/../export_hga.py" -- "$A/HourglassMage_$K.hga" 2>&1 | grep -E "CLIP|rror"

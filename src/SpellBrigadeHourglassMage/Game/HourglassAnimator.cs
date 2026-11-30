@@ -40,6 +40,7 @@ public class HourglassAnimator : MonoBehaviour
     private readonly System.Collections.Generic.List<(MeshRenderer R, bool Outer)> _cards = new();
     private readonly System.Collections.Generic.List<Material> _cardMats = new();
     private bool _cardsGlow;
+    private string _skinKey = "?";
     private float _nextGlowTry;
     private readonly FlameMotion _flameMotion = new();
 
@@ -88,6 +89,7 @@ public class HourglassAnimator : MonoBehaviour
     {
         if (!Init() || _select == null) return;
         _shot = _select;
+        DebugCapture.SkinShown(_skinKey, _menu, "select");
         _mixer.PlayFlip();
         // 0.8.3: the skins' own select clips have their moving parts join in: the candle's bow flares the flame, the
         // cuckoo's bird dance brings the bird out for the whole dance
@@ -100,6 +102,9 @@ public class HourglassAnimator : MonoBehaviour
 
     /// <summary>Where in the Cuckoo's MenuIdle loop the bird peeks out (its small wing-flap), in seconds.</summary>
     public const float MenuPeekAt = 2.8f, MenuPeekCall = 0.8f;
+
+    /// <summary>Seconds the Select clip takes to blend in from the idle and back out (select screen only).</summary>
+    public const float SelectBlend = 0.3f;
 
     /// <summary>The Cuckoo's Select (0.8.7, Cuckoo bob): the bird pops out this many seconds in and calls for as long
     /// (two bobs); the clip tips the house forward on each.</summary>
@@ -122,6 +127,7 @@ public class HourglassAnimator : MonoBehaviour
 
             // each skin has its own skeleton proportions (same bones, same clips)
             var skin = OwnRig.Load(OwnRig.SkinOf(model));
+            _skinKey = skin?.Info.Key ?? "?";
             _anim = skin?.Hga;
             if (_anim == null)
             {
@@ -171,6 +177,9 @@ public class HourglassAnimator : MonoBehaviour
             _anim.Clips.TryGetValue("Run", out _run);
             _anim.Clips.TryGetValue("Flip", out _flip);
             _menu = IsMenuModel(transform);
+            // 0.8.12: on the select screen the Select clip eases in from wherever the idle is and back out over
+            // 0.3 s (in game 0.08 s: a Flip must hit fast); a quick cut from raised arms read as a jerk
+            if (_menu) _mixer.FlipBlend = SelectBlend;
             if (_menu && _anim.Clips.TryGetValue("MenuIdle", out var menuIdle)) _idle = menuIdle;
             if (_menu) _anim.Clips.TryGetValue("Select", out _select);
             _a = new BonePose[bones.Length];
@@ -195,6 +204,7 @@ public class HourglassAnimator : MonoBehaviour
                 _collarFraction = 0f;
             }
 
+            DebugCapture.SkinShown(skin.Info.Key, _menu, "shown");
             ModLog.InfoOnce(_menu ? "anim-ok-menu" : "anim-ok",
                 $"HourglassAnimator running ({bones.Length} bones, IsMoving {_hasMoving}, SpeedMultiplier {_hasSpeed}, idle clip {_idle?.Name}{(_menu ? ", menu model" : "")}).");
             return true;
@@ -273,23 +283,24 @@ public class HourglassAnimator : MonoBehaviour
     /// This player's own flame materials: the game's MagicGlow shader (like the Last Grain dial) once it is in memory,
     /// else the plain alpha-blended fallback; retried every few seconds until the glow is found.
     /// </summary>
+    /// <summary>
+    /// This player's own flame materials. 0.8.12: soft LDR cards (<see cref="Fx.GlowCardMaterial"/>) in every scene;
+    /// up to 0.8.11 the game's HDR MagicGlow shader, which the select screen drew black and the lobby's bloom blew up
+    /// into a disc over the whole character.
+    /// </summary>
     private void MakeFlameMaterials()
     {
         _nextGlowTry = Time.realtimeSinceStartup + 3f;
         var mask = TextureFiles.Texture(Skins.CandleClock.FlameTexture!, true);
-        bool glow = GameVfx.Available;
         foreach (var m in _cardMats) if (m != null) Destroy(m);
         _cardMats.Clear();
-        Material? outer = glow ? GameVfx.Glow("FlameOuter", mask, FlameGold, FlameGold * 2.2f, 3100)
-            : Fx.TexturedMaterial("HourglassMage_FlameOuter", mask, FlameGold, 3100);
-        Material? inner = glow ? GameVfx.Glow("FlameInner", mask, FlameOrange, FlameOrange * 2.8f, 3101)
-            : Fx.TexturedMaterial("HourglassMage_FlameInner", mask, FlameOrange, 3101);
+        var outer = Fx.GlowCardMaterial("HourglassMage_FlameOuter", mask, FlameGold, 3100);
+        var inner = Fx.GlowCardMaterial("HourglassMage_FlameInner", mask, FlameOrange, 3101);
         if (outer == null || inner == null) return;
         _cardMats.Add(outer);
         _cardMats.Add(inner);
         foreach (var (r, isOuter) in _cards) r.sharedMaterial = isOuter ? outer : inner;
-        _cardsGlow = glow;
-        ModLog.InfoOnce(glow ? "flame-glow" : "flame-plain", $"Candle flame uses {(glow ? "the game's MagicGlow shader" : "the plain fallback shader (MagicGlow not loaded yet)")}.");
+        _cardsGlow = true;                      // made: no retry
     }
 
     private void UpdateFlame(float dt)
@@ -302,16 +313,8 @@ public class HourglassAnimator : MonoBehaviour
         float f = _flameMotion.FlareAmount;
         var outer = Color.Lerp(FlameGold, FlareGold, f);
         var inner = Color.Lerp(FlameOrange, FlameGold, f);
-        if (_cardsGlow)
-        {
-            GameVfx.SetGlow(_cardMats[0], outer, outer * (2.2f + 1.5f * f), 1f);
-            GameVfx.SetGlow(_cardMats[1], inner, inner * (2.8f + 1.5f * f), 1f);
-        }
-        else
-        {
-            Fx.SetColor(_cardMats[0], outer);
-            Fx.SetColor(_cardMats[1], inner);
-        }
+        Fx.SetColor(_cardMats[0], Fx.Clamp(outer));
+        Fx.SetColor(_cardMats[1], Fx.Clamp(inner));
     }
 
     private void UpdateBird(float dt)

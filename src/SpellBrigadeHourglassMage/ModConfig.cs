@@ -49,6 +49,7 @@ internal static class ModConfig
     public static ConfigEntry<VertexColorMode> VertexColors = null!;
     public static ConfigEntry<bool> SlowedEnemyEffect = null!;
     public static ConfigEntry<bool> DebugHotkey = null!;
+    public static ConfigEntry<bool> SkinCaptures = null!;
     public static ConfigEntry<RigMode> Rig = null!;
     public static ConfigEntry<bool> PocketWatchSkin = null!, CandleSkin = null!, CuckooSkin = null!;
 
@@ -134,6 +135,9 @@ internal static class ModConfig
         DebugHotkey = cfg.Bind("Debug", "Hotkey", false,
             "For testing: Ctrl+G opens the bubble on your own Hourglass Mage right away (cooldown and health ignored) and saves two screenshots " +
             "into BepInEx/HourglassCaptures (0.6 s and 3 s in); Ctrl+F12 saves a screenshot any time (menu, select screen, run).");
+        SkinCaptures = cfg.Bind("Debug", "SkinCaptures", false,
+            "For testing the skins: saves screenshots into BepInEx/HourglassCaptures/skins whenever a Horatio skin model shows up " +
+            "(select screen, lobby, run): 1.5 s and 4 s after it appears and 1 s into its Select. Leave off.");
     }
 
     public static LastGrainSettings Settings() => new()

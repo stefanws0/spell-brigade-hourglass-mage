@@ -8,7 +8,7 @@
 #   blender -b <rigged.blend> -P menu_cuckoo.py -- <out.blend>
 # The elbows stay below the shoulders in every frame (printed as ELBOW).
 import bpy, sys, os, math
-from mathutils import Vector
+from mathutils import Vector, Matrix
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anim_kit.py')).read())
 OUT = sys.argv[sys.argv.index('--') + 1]
 FOOT = {s: HEAD[f'Foot.{s}'].copy() for s in 'LR'}
@@ -18,16 +18,34 @@ def belt(sg):
     return Vector((sg * 0.31, -0.20, 0.78))                 # thumbs at the belt, the gloves just off the hips
 
 
+IDLE_FRAMES = 180
+
+
+def _idle_curves():
+    """0.8.12: the pendulum sway drives the hips; the head follows them through a loose spring (lag and a small
+    overshoot at each turn) and the chest through a stiffer one, so the sway travels up the body."""
+    ts = [f / 30.0 for f in range(IDLE_FRAMES)]
+    tick = [wave(t, 2.0) for t in ts]
+    chest = spring(tick, freq=1.6, zeta=0.6, loop=True)
+    head = spring(tick, freq=1.1, zeta=0.4, loop=True)
+    return tick, chest, head
+
+
+_TICK, _CHEST, _HEAD = _idle_curves()
+
+
 def menu_idle(f):
     t = f / 30.0
-    tick = wave(t, 2.0)                                  # pendulum: 3 swings per loop
+    tick, chest, head = _TICK[f % IDLE_FRAMES], _CHEST[f % IDLE_FRAMES], _HEAD[f % IDLE_FRAMES]
     breath = wave(t, 3.0)
-    flap = bump(t, 2.8, 4.4, 0.2) * abs(math.sin(math.pi * (t - 2.8) / 0.4))   # 4 small flaps
+    x = bump(t, 2.8, 4.4, 0.2) * math.sin(math.pi * (t - 2.8) / 0.4) ** 2      # 4 small flaps, smooth at the turns
+    flap = x
     pole = lambda sg: Vector((sg * 1.0, 0.7, -0.5 + 0.45 * flap))
+    off = Vector((0.015 * tick, 0, 0.003 * breath))
     return dict(
-        pelvis_off=Vector((0.015 * tick, 0, 0.003 * breath)), pelvis=(0, 3.0 * tick, 0),
-        spine=(0, -1.5 * tick, 0), chest=(1.0 * breath, -1.0 * tick, 0), head=(0, -1.5 * tick, 2.0 * tick),
-        hand_L=belt(1), hand_R=belt(-1), pole_L=pole(1), pole_R=pole(-1),
+        pelvis_off=off, pelvis=(0, 3.0 * tick, 0),
+        spine=(0, -1.5 * chest, 0), chest=(1.0 * breath, -1.0 * chest, 0), head=(0, -2.0 * head, 2.0 * head),
+        hand_L=belt(1) + off, hand_R=belt(-1) + off, pole_L=pole(1), pole_R=pole(-1),      # the hands ride the hips
         bend_L=(10, 0, -20), bend_R=(10, 0, 20))
 
 
@@ -63,30 +81,56 @@ POP, CALL = 0.10, 1.20          # HourglassAnimator.CuckooSelectPopAt / CuckooSe
 
 def hump(t):
     """The bird's calls as Core/CuckooMotion draws them (Bob = max(0, sin(c / CALL * 3 pi)) after the 0.3 s slide:
-    two bobs at 0-0.4 s and 0.8-1.2 s), with a quarter-size dip between them for an eased overshoot."""
+    two bobs at 0-0.4 s and 0.8-1.2 s), each with a small lean back just before it (anticipation)."""
     c = t - (POP + 0.3)
-    if c <= 0 or c >= CALL: return 0.0
+    if c <= -0.15 or c >= CALL: return 0.0
+    if c < 0: return -0.25 * math.sin(math.pi * (c + 0.15) / 0.15)      # wind-up before the first bob
     x = math.sin(c / CALL * 3 * math.pi)
-    return x if x > 0 else 0.25 * x
+    return x if x > 0 else 0.3 * x                                       # and a lean back between the bobs
+
+
+SELECT_FRAMES = 66                                       # 2.2 s
+
+
+def _select_specs():
+    """Cuckoo bob, 0.8.12: the body follows the bird's bobs through a spring (it lags, overshoots, settles), the head
+    follows the body through a looser one, the hands ride the belt as the body tips, and the hips shift the weight;
+    then a proud nod that settles."""
+    n = SELECT_FRAMES; ts = [f / 30.0 for f in range(n)]
+    tip_target = [9.0 * hump(t) for t in ts]
+    tip = spring(tip_target, freq=2.2, zeta=0.55)                         # the body tips after the bird, with weight
+    nod_target = [-8.0 * bump(t, 1.62, 2.12, 0.4) for t in ts]
+    head = spring([tp * 1.2 + nd for tp, nd in zip(tip, nod_target)], freq=1.8, zeta=0.35)   # lags more, overshoots
+    shift = spring([0.012 * math.sin(2 * math.pi * t / 1.1) * min(1, t / 0.3) * min(1, (2.2 - t) / 0.3) for t in ts], freq=1.5, zeta=0.7)
+    specs = []
+    piv = HEAD['Spine']
+    for f, t in enumerate(ts):
+        s_ = dict(START)
+        b = tip[f]
+        s_['spine'] = (0.6 * b, 2.0 * shift[f] / 0.012, 0)
+        s_['chest'] = (0.4 * b, 0, 0)
+        s_['head'] = (head[f] - 0.7 * b + 0.25 * nod_target[f], -1.5 * shift[f] / 0.012, 0)   # relative to the chest
+        s_['pelvis'] = (0, -1.5 * shift[f] / 0.012, 0)
+        s_['pelvis_off'] = Vector((shift[f], 0, -0.003 * max(b, 0) + 0.006 * (-nod_target[f] / 8.0)))
+        for side in 'LR':                                                  # thumbs stay in the belt as the body tips
+            h_ = START[f'hand_{side}']
+            r = Matrix.Rotation(math.radians(0.6 * b), 3, "X")
+            s_[f'hand_{side}'] = r @ (h_ - piv) + piv + Vector((shift[f], 0, 0))
+        specs.append(s_)
+    return specs
+
+
+_SEL = None
 
 
 def select(f):
-    """Cuckoo bob (0.8.7): the thumbs stay in his belt as in his MenuIdle; on each of the bird's two calls the whole
-    house tips forward and bobs with a small knee dip, the head trailing the body by 2 frames; as the bird goes back
-    in, a small proud nod with the chest puffed."""
-    t = f / 30.0
-    s = dict(START)
-    b = hump(t); bh = hump(t - 2 / 30.0)
-    nod = bump(t, 1.55, 2.0, 0.4)
-    s['spine'] = (7 * b - 3 * nod, 0, 0)
-    s['chest'] = (4 * b - 4 * nod, 0, 0)
-    s['head'] = (6 * bh - 7 * nod, 0, 0)
-    s['pelvis_off'] = Vector((0, 0, -0.025 * b + 0.01 * nod))
-    return s
+    global _SEL
+    if _SEL is None: _SEL = _select_specs()
+    return _SEL[f]
 
 
-write_clip('MenuIdle', 180, True, menu_idle)
+write_clip('MenuIdle', IDLE_FRAMES, True, menu_idle)
 write_clip('Select', SELECT_FRAMES, False, select)
-report('MenuIdle', 180); report('Select', SELECT_FRAMES)
+report('MenuIdle', IDLE_FRAMES); report('Select', SELECT_FRAMES)
 bpy.ops.wm.save_as_mainfile(filepath=OUT)
 print('SAVED', OUT)

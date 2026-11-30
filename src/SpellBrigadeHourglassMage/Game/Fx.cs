@@ -46,6 +46,49 @@ internal static class Fx
         return m;
     }
 
+    private static Shader? _particleUnlit;
+    private static bool _searchedParticleUnlit;
+
+    /// <summary>
+    /// 0.8.12: a soft, LDR, alpha-blended card material for small glowing parts (the candle flame). URP's own
+    /// Particles/Unlit shader, set up as transparent alpha blending, so every camera draws it the same: the select
+    /// screen's UI camera drew the HDR MagicGlow and UI/Default copies black, and the lobby's bloom blew the HDR one up
+    /// into a disc. Colours stay at or under 1, so bloom never picks them up. Falls back to <see cref="TexturedMaterial"/>.
+    /// </summary>
+    public static Material? GlowCardMaterial(string name, Texture2D? tex, Color color, int queue)
+    {
+        if (!_searchedParticleUnlit)
+        {
+            _searchedParticleUnlit = true;
+            _particleUnlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            ModLog.Info(_particleUnlit != null ? "Glow cards use 'Universal Render Pipeline/Particles/Unlit'." : "URP Particles/Unlit not in the build; glow cards use the UI shader.");
+        }
+
+        if (_particleUnlit == null) return TexturedMaterial(name, tex, Clamp(color), queue);
+        var m = new Material(_particleUnlit) { name = name };
+        m.hideFlags = HideFlags.HideAndDontSave;
+        if (tex != null)
+        {
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
+        }
+
+        // transparent, alpha blended, no depth write, both faces
+        if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f);
+        if (m.HasProperty("_Blend")) m.SetFloat("_Blend", 0f);
+        if (m.HasProperty("_SrcBlend")) m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        if (m.HasProperty("_DstBlend")) m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 0f);
+        if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.renderQueue = queue;
+        SetColor(m, Clamp(color));
+        return m;
+    }
+
+    /// <summary>LDR: no channel over 1, so no bloom pass picks the colour up.</summary>
+    public static Color Clamp(Color c) => new(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b), Mathf.Clamp01(c.a));
+
     public static void SetColor(Material? m, Color c)
     {
         if (m == null) return;

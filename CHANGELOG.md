@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.12
+
+- Cuckoo Clock boots: each boot is now rigid on its foot bone, blending into the shin only over its top 5 cm. Before,
+  the heels were partly on the pelvis and the shafts on the shins, so a boot bent and swelled (up to 21 % in the run)
+  instead of lifting with the foot. BootShapeTests checks every frame of every clip: each boot keeps its rest-pose size
+  within 3 % in its foot's space (tools/boot_check.py prints the numbers).
+- Cuckoo Clock select screen, softer: the bob's body follows the bird's calls through a spring (it lags, overshoots and
+  settles, with a small lean back before each bob), the head follows the body through a looser one, the thumbs ride
+  the belt as he tips, and the hips shift his weight; the proud nod settles the same way (2.2 s). In the MenuIdle the
+  pendulum sway now travels up the body (chest and head lag the hips), the hands ride the hips and the wing-flaps are
+  smooth at their turns.
+- Pocket Watch Select at Horatio's pace: 2.5 s (was 1.8 s), the presenting hand rises over 0.6 s and the bow eases in
+  and out over 0.8 s. Peak arm speed is now 9.7 degrees a frame, against 15.4 in Horatio's Select (was 21.7).
+- Select screen, all skins: the Select clip eases in from the idle and back out over 0.3 s (was a 0.08 s linear cut,
+  kept for the in-game Flip's timing but now eased too).
+- tools/arm_speed.py: peak arm angular speed per clip.
+
 ## 0.8.11
 
 - Pocket Watch MenuIdle at Horatio's full range: the arms follow his clock path as it is, stopped only where a glove
