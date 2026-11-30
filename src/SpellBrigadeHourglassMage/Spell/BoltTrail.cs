@@ -138,7 +138,7 @@ internal static class BoltTrail
     /// speed and noise x the ratio (they fly as far, in proportion). The copy's world scale is 1, so every number is in
     /// metres. Null when the game's isn't reachable.
     /// </summary>
-    public static GameObject? CogSparks(Transform parent, ElementType element, ElementColors colours, float radius, bool mirrored = true)
+    public static GameObject? CogSparks(Transform parent, ElementType element, ElementColors colours, float radius, bool mirrored = false)
     {
         var (_, sparks) = Template(element);
         if (sparks == null) return null;
@@ -149,6 +149,11 @@ internal static class BoltTrail
             s.transform.localPosition = Vector3.zero;
             Strip(s);
             s.transform.localScale = new Vector3(mirrored ? -1f : 1f, 1f, 1f);
+            foreach (var ps in s.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var main = ps.main;
+                main.simulationSpace = ParticleSystemSimulationSpace.Local; // they turn with the object (FollowSpin)
+            }
             FitSparks(s, radius, sparks.transform.lossyScale.x);
             bool tint = !ElementLook.Split((int)element).HasValue && (int)element != 0 && !colours.IsGold;
             if (tint)
@@ -161,6 +166,17 @@ internal static class BoltTrail
             ModLog.ErrorThrottled("bt-sparks", ex, Time.unscaledTime, 30f);
             return null;
         }
+    }
+
+    /// <summary>
+    /// 0.9.18 spin check (the sparks flew straight out, not turning at all; the orbital velocity setters are stripped
+    /// from the build): the sparks simulate in their own space, and their object takes the spinning body's rotation
+    /// every frame, so the whole spark cloud turns with the cog.
+    /// </summary>
+    public static void FollowSpin(GameObject? s, Transform? spin)
+    {
+        if (s == null || spin == null) return;
+        s.transform.rotation = spin.rotation;
     }
 
     /// <summary>How big the cog's sparks are against the Sawblade's, after scaling by the cog's size (0.5: half).</summary>

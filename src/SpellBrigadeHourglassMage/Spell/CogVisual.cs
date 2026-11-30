@@ -87,23 +87,24 @@ internal sealed class CogVisual
             float k = (meshy != null ? FrameMeshes.CogHole : CoreRatio) * 1.0f / 1.05f;
             // 0.9.18 (Stefan: the buzzsaw's scroll turns clockwise while our cog turns the other way, so the motion
             // cancels out): mirrored on X, so the core's scroll turns WITH the cog (its material draws both faces)
-            t.localScale = new Vector3(-k, k, 1f);
+            t.localScale = new Vector3(k, k, 1f); // spin check: mirrored, its own turning scroll cancelled the body's turn
             _coreR = t.GetComponent<MeshRenderer>();
             // 0.9.18 round 13 (x1.6 colour left the middle as faint as before: its coverage is the shader's mask and
             // noise, not the colour): a second layer of the same core, turned 60 degrees and a little smaller, so the
             // middle is visibly denser and still see-through
             var t2 = MeshBuild.Part(Spin, "Core2", coreMesh, null, new Vector3(0f, 0f, -0.007f));
             t2.localRotation = Quaternion.Euler(0f, 0f, 60f);
-            t2.localScale = new Vector3(-k * 0.94f, k * 0.94f, 1f);
+            t2.localScale = new Vector3(k * 0.94f, k * 0.94f, 1f);
             _core2R = t2.GetComponent<MeshRenderer>();
         }
 
         var swirlMesh = GameVfx.FindMesh("VfxSwirlRim");
         if (swirlMesh != null)
         {
-            var t = MeshBuild.Part(Root, "Swirl", swirlMesh, null, Vector3.zero);
+            // spin check: on Root, only its own scroll moved it (against the stuck cog's turn): it rides the body too
+            var t = MeshBuild.Part(Spin, "Swirl", swirlMesh, null, Vector3.zero);
             float k = SwirlRatio / 1.05f;
-            t.localScale = new Vector3(-k, k, 1f); // 0.9.18: mirrored like the core, turning with the cog
+            t.localScale = new Vector3(k, k, 1f);
             _swirlR = t.GetComponent<MeshRenderer>();
         }
     }

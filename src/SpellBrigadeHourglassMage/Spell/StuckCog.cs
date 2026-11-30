@@ -97,12 +97,13 @@ internal sealed class StuckCog
         if (_root == null || _popAt >= 0f) return;
         if (at is { } p) _root.transform.position = p;
         Face();
-        _angle = (_angle + WoundMath.SpinFor(fill) * dt * VisualSelfTest.SpinScale) % 360f;
+        _angle = (_angle + WoundMath.SpinFor(fill) * VisualSelfTest.SpinScale * dt) % 360f;
         // 0.5 m fresh -> 1.0 m at the most ticks (Visual.StuckSizeMin/Max), pulsing on each tick
         float s = WoundMath.Size(fill, SpellConfig.StuckSizeMin.Value, SpellConfig.StuckSizeMax.Value) / 2f * WoundMath.Pulse(now - _hitAt) * WoundMath.Squash(now - _born);
         _face.localScale = new Vector3(s, s, s);
         float k = SpellConfig.Intensity.Value;
         _cog.Tick(fill, now, _angle, k);
+        BoltTrail.FollowSpin(_sparks, _cog.Spin); // the sparks turn with the cog
         if (_sparks != null && Mathf.Abs(s - _sparkRadius) > 0.03f)
         {
             _sparkRadius = s;

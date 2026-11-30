@@ -949,6 +949,7 @@ internal static partial class VisualSelfTest
         {
             _lineThrownHolder.rotation = Quaternion.Euler(90f, 0f, 0f);
             _lineThrown.Tick(0f, now, _lineSpin);
+            BoltTrail.FollowSpin(_lineSparks, _lineThrown.Spin);
         }
 
         _lineStuck?.Update(1f, now, Time.deltaTime, _lineStuckAt);

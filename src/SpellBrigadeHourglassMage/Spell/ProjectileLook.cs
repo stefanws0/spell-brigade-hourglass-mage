@@ -223,6 +223,10 @@ internal static class ProjectileLook
             // flat to the ground like the flying Sawblade; the body turns inside it (CogVisual), the core and swirl stay
             look.Gear.rotation = Quaternion.Euler(90f, 0f, 0f);
             look.Cog.Tick(0f, Time.time, look.Spin);
+            // the sparks turn with the cog (their object follows the spinning body; they simulate in its space)
+            foreach (var tkv in look.Trails)
+                if (tkv.Value != null && tkv.Value.activeSelf)
+                    BoltTrail.FollowSpin(tkv.Value.transform.Find("Sparks")?.gameObject, look.Cog.Spin);
             float lossy = Mathf.Max(0.0001f, look.Projectile.transform.lossyScale.x);
             look.Gear.localScale = Vector3.one * (SpellConfig.BoltSize.Value / 2f / lossy * WoundMath.Squash(Time.time - look.Born));
         }
