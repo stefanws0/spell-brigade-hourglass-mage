@@ -883,7 +883,7 @@ internal static class WoundSystem
                 ModLog.WarnOnce("bt-statues", $"Borrowed Time: couldn't look for objective statues ({ex.Message}); Chain/Overkill/the burst skip them.");
             }
 
-            if (Found.Count > 0 && _logged++ < 2) ModLog.Info($"Borrowed Time: {Found.Count} objective statue(s) standing: Chain, Overkill and the pop burst can reach them.");
+            if (Found.Count > 0 && _logged++ < 2) ModLog.Info($"Borrowed Time: {Found.Count} objective statue(s) and structure(s) standing: Chain, Overkill and the pop burst can reach them (enemies first).");
             return Found;
         }
     }
