@@ -477,6 +477,8 @@ internal static class WoundSystem
             Paying = false;
         }
 
+        if (SpellConfig.PopBurstFactor.Value > 0f) Safe("pop burst", () => PopBurst(w, target, at, amount * SpellConfig.PopBurstFactor.Value, playerStats));
+
         LastPopAt = Time.time;
         if ((int)w.Payload.Element is 101 or 102) EarthPops.Add((at, Time.time));
         if (SpellConfig.VerboseLog.Value || _loggedPops < 8)
@@ -485,6 +487,58 @@ internal static class WoundSystem
             ModLog.Info(FormattableString.Invariant(
                 $"Borrowed Time: wound of client {w.Owner} popped: {amount:0.#} ({_s.Mode}: {w.Ticks} ticks / {w.Recorded:0} recorded) as one {w.Payload.Element} hit on '{target.gameObject.name}'."));
         }
+    }
+
+    private static int _loggedBursts;
+    public static int BurstHits, BurstTicks;
+
+    /// <summary>
+    /// 0.9.22: the pop's area burst (like the Orb's impact): every other live enemy within Wound.PopBurstRadius takes
+    /// <paramref name="damage"/> as one tagged hit of the cast's element (Paying: the damage hook neither sticks a cog nor
+    /// counts a tick from it, and no proc chains), and a wounded one gains 1 tick directly. Pops only come from timers,
+    /// so a burst never sets off another pop.
+    /// </summary>
+    private static void PopBurst(Wound<Refs> w, EnemyHealthContainer target, Vector3 at, float damage, IPlayerStats stats)
+    {
+        var all = Enemy.AllEnemies;
+        if (all == null || damage <= 0f) return;
+        float r = SpellConfig.PopBurstRadius.Value, r2 = r * r;
+        var hits = new List<(Hitbox Hb, EnemyHealthContainer H)>();
+        foreach (var e in all)
+        {
+            if (e == null || !e.gameObject.activeInHierarchy) continue;
+            var hb = e.hitbox;
+            var h = hb != null ? hb.HealthContainer?.TryCast<EnemyHealthContainer>() : null;
+            if (h == null || h.Pointer == target.Pointer || !Alive(h)) continue;
+            var d = e.transform.position - at;
+            d.y = 0f;
+            if (d.sqrMagnitude > r2) continue;
+            hits.Add((hb!, h));
+        }
+
+        if (hits.Count == 0) return;
+        Paying = true;
+        try
+        {
+            foreach (var (hb, h) in hits)
+            {
+                var info = WoundInfo(w.Owner, stats, damage, w.Payload.Element, rollCrit: false);
+                hb.Hit(info);
+                BurstHits++;
+                if (Book.Record(Key(h), damage, _s.Mode, _s.WoundRecord, _s.MaxTicks))
+                {
+                    BurstTicks++;
+                    Book.Get(Key(h))?.Payload.Cog?.Hit();
+                }
+            }
+        }
+        finally
+        {
+            Paying = false;
+        }
+
+        if (_loggedBursts++ < 4)
+            ModLog.Info(FormattableString.Invariant($"Borrowed Time: pop burst: {damage:0} to {hits.Count} enemy(ies) within {r:0.#} m ({w.Payload.Element})."));
     }
 
     private static void Effects(Wound<Refs> w, Vector3 at)
@@ -874,7 +928,7 @@ internal static class WoundSystem
     /// <summary>0.9.17 Soak: how many pops, their average counted ticks and payout so far.</summary>
     public static string DebugPopStats() => _pops == 0
         ? "no pops"
-        : FormattableString.Invariant($"{_pops} pops, {(float)_popTicks / _pops:0.0} ticks counted on average, {_popPaid / _pops:0} paid on average, party level {PartyLevel()}");
+        : FormattableString.Invariant($"{_pops} pops, {(float)_popTicks / _pops:0.0} ticks counted on average, {_popPaid / _pops:0} paid on average, {BurstHits} burst hits, {BurstTicks} burst ticks, party level {PartyLevel()}");
 
     /// <summary>0.9.17 self-test: the centre and radius of the live cog with the most ticks (null: none).</summary>
     public static (Vector3 Centre, float Radius)? DebugFullestCog()

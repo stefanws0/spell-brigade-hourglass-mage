@@ -65,7 +65,7 @@ internal static class SpellConfig
     public static ConfigEntry<float> EarthTickCooldown = null!, TickNearFullAt = null!;
     public static ConfigEntry<int> LightningTickBounces = null!;
     public static ConfigEntry<float> OtherPlayerTickWeight = null!;
-    public static ConfigEntry<float> TickProcEvery = null!, TickPairFactor = null!, PopFactor = null!;
+    public static ConfigEntry<float> TickProcEvery = null!, TickPairFactor = null!, PopFactor = null!, PopBurstFactor = null!, PopBurstRadius = null!;
     public static ConfigEntry<bool> Sounds = null!;
     public static ConfigEntry<bool> PopShake = null!;
     public static ConfigEntry<string> SoundStick = null!, SoundHit = null!, SoundPop = null!;
@@ -134,6 +134,11 @@ internal static class SpellConfig
             new ConfigDescription("0.9.22: the least time between two Lightning, Acid or Air tick procs of one wound, in seconds (0 = every tick; 0.9.6-0.9.21: 1).", new AcceptableValueRange<float>(0f, 5f)));
         TickPairFactor = cfg.Bind(W, "TickPairFactor", 1.0f,
             new ConfigDescription("0.9.22: a pair combo's tick procs: each of its two elements at this x the single's strength (0.9.6-0.9.21: 0.7).", new AcceptableValueRange<float>(0f, 2f)));
+        PopBurstFactor = cfg.Bind(W, "PopBurstFactor", 0f,
+            new ConfigDescription("0.9.22: the pop's area burst: every other enemy within PopBurstRadius takes this x the pop (one hit of the cast's element, tagged: " +
+                                  "it sticks no cog and counts no tick by itself) and its own cog, if it has one, gains 1 tick. 0 = no burst.", new AcceptableValueRange<float>(0f, 2f)));
+        PopBurstRadius = cfg.Bind(W, "PopBurstRadius", 2f,
+            new ConfigDescription("0.9.22: the pop's area burst radius, in metres.", new AcceptableValueRange<float>(0f, 10f)));
         PopFactor = cfg.Bind(W, "PopFactor", 1.0f,
             new ConfigDescription("0.9.22: the pop pays this x its ticks x the cog's damage (paying for the loosened tick procs).", new AcceptableValueRange<float>(0f, 3f)));
         OtherPlayerTickWeight = cfg.Bind(W, "OtherPlayerTickWeight", 0.5f,
