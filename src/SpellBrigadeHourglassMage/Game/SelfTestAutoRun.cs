@@ -31,6 +31,15 @@ internal static class SelfTestAutoRun
             return;
         }
 
+        // a run the self-test quit in the middle greets the next start with the "we recovered your gold" modal
+        var modal = Find<RunProgressRecoveryModal>();
+        if (modal != null && modal.isActiveAndEnabled)
+        {
+            modal.Hide();
+            modal.gameObject.SetActive(false);
+            ModLog.Info("Self-test auto-run: closed the run recovery message.");
+        }
+
         var menu = Find<StartMenuViewModel>();
         if (real >= _nextDiag)
         {
@@ -75,13 +84,57 @@ internal static class SelfTestAutoRun
                 var mm = MainMenuManager.Instance;
                 bool already = mm != null && mm.IsInitialized && mm.IsLocalPlayerReady();
                 ModLog.Info($"Self-test auto-run: lobby: {(already ? "already ready, waiting for the run" : "ready")}.");
-                if (!already) ready.SetIsReady(true);
+                if (!already)
+                {
+                    SelectHoratio();
+                    ready.SetIsReady(true);
+                }
             }
         }
         else
         {
             _lobbySeen = -1f;
         }
+    }
+
+    private static CharacterId? _origChar;
+
+    /// <summary>
+    /// 0.9.18 (a round ran as Reginald: the game's own save, shared by every profile, had him selected): the lobby's
+    /// character set to Horatio, with his saved skin, before ready. The save's own choice is remembered and put back by
+    /// <see cref="RestoreCharacter"/> before the self-test quits.
+    /// </summary>
+    private static void SelectHoratio()
+    {
+        var lp = SingletonPersistent<LocalPlayer>.Instance;
+        if (lp == null) return;
+        var cur = lp.selectedCharacter;
+        if (cur == CharacterSetup.Id) return;
+        _origChar ??= cur;
+        lp.SetSelectedCharacter(CharacterSetup.Id);
+        LobbyPatches.EnsureEntries(lp);
+        SkinId skin;
+        try { skin = lp.selectedSkinPerCharacter[CharacterSetup.Id]; } catch { skin = CharacterSetup.SkinIdValue; }
+        MainMenuManager.Instance?.SyncCharacter(CharacterSetup.Id, skin);
+        ModLog.Info($"Self-test auto-run: lobby: the save had character {(int)cur} selected; Horatio (skin {(int)skin}) for the test, put back at the end.");
+    }
+
+    /// <summary>Puts the save's selected character back (before the self-test quits the game).</summary>
+    public static void RestoreCharacter()
+    {
+        if (_origChar is not { } c) return;
+        try
+        {
+            var lp = SingletonPersistent<LocalPlayer>.Instance;
+            if (lp != null) lp.SetSelectedCharacter(c);
+            ModLog.Info($"Self-test auto-run: character {(int)c} selected again, as the save had it.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Self-test auto-run: couldn't put character {(int)c} back ({ex.Message}).");
+        }
+
+        _origChar = null;
     }
 
     private static T? Find<T>() where T : UnityEngine.Object
