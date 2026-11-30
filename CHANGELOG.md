@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.14
+
+- The flying cog's inside is the vanilla Sawblade's translucent energy core (Stefan: the basic attack lacked the
+  vanilla spells' see-through, moving inside): the Sawblade's own VfxSwirl mesh with a SawBlade_Core MagicCone material
+  (alpha-blended, its noise scrolling through a gradient), in the exact colours of the element's vanilla Sawblade core
+  when it has one (else the look's: Earth, Air, the Elements mod's pairs), flickering +-15 % at about 6 Hz
+  (Visual.BoltVanillaCore; off: the old Dice face). The painted cog stays solid.
+- Bits off the teeth: the vanilla Ps_SparksLoop now sprays from the cog's teeth (radius = the cog's), 18 a second,
+  a little smaller, instead of 0.9 m out.
+- Earth tick cracks at most once per 1.5 s per enemy (was 1.0; Wound.EarthTickCooldown).
+- Self-test (WoundOnly): after the cogs and the flicker, the flying cog per element in flight, and the vanilla
+  Sawblade and Orb beside Horatio for comparison.
+
 ## 0.9.13
 
 - Cog teeth rim on warm elements (Default, Fire, Fire+Fire, Earth): three quarters of the way to the hot (1, 0.9, 0.6)

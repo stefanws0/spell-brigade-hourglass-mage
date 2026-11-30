@@ -36,6 +36,9 @@ internal static class ProjectileLook
         public float Born;
         public readonly Dictionary<int, GameObject> Trails = new(); // the vanilla Sawblade trail per element (BoltTrail)
         public Material? FieldMat, SwirlMat, SmearMat, RimMat, HotMat;
+        public Color Core1, Core2; // 0.9.14: the vanilla core's colours, flickered every frame
+        public bool VanillaCore;
+        public float Seed;
         public int Element = -1;
         public bool ClearTrail;
         public ulong Owner; // a pooled bolt: clear its trail again once the game has placed it
@@ -168,16 +171,38 @@ internal static class ProjectileLook
         float hole = meshy != null ? FrameMeshes.CogHole : 0.3f;
         var field = MeshBuild.New("HourglassMage_CogField");
         MeshBuild.Swirl(field, Solids.Swirl(0f, hole, 1f, 0f, 32, 3));
-        var fm = Field.Create("CogField", 3001);
-        look.FieldMat = fm;
-        Field.Set(fm, (1f, 0.82f, 0.30f), 1.5f, 1f);
-        MeshBuild.Part(holder.transform, "Field", field, fm, Vector3.zero);
-        var fo = Field.Overlay("CogFieldSwirl", 3002);
-        look.SwirlMat = fo;
-        if (fo != null)
+        look.Seed = UnityEngine.Random.value * 100f;
+        if (SpellConfig.BoltVanillaCore.Value)
         {
-            Field.Set(fo, (1f, 0.82f, 0.30f), 1.5f, Field.OverlayFade);
-            MeshBuild.Part(holder.transform, "FieldSwirl", field, fo, new Vector3(0f, 0f, -0.01f));
+            // 0.9.14 (Stefan: the basic attack lacked the vanilla spells' see-through, moving inside): the Sawblade's own
+            // CenterEffect: its VfxSwirl mesh with a SawBlade_Core MagicCone material (alpha-blended, a noise scrolling
+            // through a gradient at _animate_Speed (0, 1.5)), in the hole; recoloured per element in Colour()
+            var core = SpellMaterials.Energy("CogCore", SpellMaterials.CoreName, 3001, out _);
+            look.FieldMat = core;
+            look.VanillaCore = true;
+            var swirlMesh = GameVfx.FindMesh("VfxSwirl");
+            if (swirlMesh != null)
+            {
+                // VfxSwirl is 2.1 across in its XY: its outer edge on the hole's
+                var t = MeshBuild.Part(holder.transform, "Core", swirlMesh, core, new Vector3(0f, 0f, -0.006f));
+                float k = hole / 1.05f * 1.04f;
+                t.localScale = new Vector3(k, k, 1f);
+            }
+            else MeshBuild.Part(holder.transform, "Core", field, core, new Vector3(0f, 0f, -0.006f));
+        }
+        else
+        {
+            var fm = Field.Create("CogField", 3001);
+            look.FieldMat = fm;
+            Field.Set(fm, (1f, 0.82f, 0.30f), 1.5f, 1f);
+            MeshBuild.Part(holder.transform, "Field", field, fm, Vector3.zero);
+            var fo = Field.Overlay("CogFieldSwirl", 3002);
+            look.SwirlMat = fo;
+            if (fo != null)
+            {
+                Field.Set(fo, (1f, 0.82f, 0.30f), 1.5f, Field.OverlayFade);
+                MeshBuild.Part(holder.transform, "FieldSwirl", field, fo, new Vector3(0f, 0f, -0.01f));
+            }
         }
         // the hot centre of the gap field (soft additive glow) and a VfxSwirlRim-style ring around the cog
         var hotMat = SpellMaterials.Halo("CogHot", Color.white, 3004);
@@ -276,6 +301,12 @@ internal static class ProjectileLook
                 BoltTrail.Clear(look.Trails);
             }
             look.Spin = (look.Spin + SpellConfig.BoltSpin.Value * dt) % 360f;
+            if (look.VanillaCore)
+            {
+                // the vanilla spells' flicker: +-15 % brightness on Perlin noise at about 6 Hz, over the shader's own scroll
+                float f = 1f + 0.15f * (2f * Mathf.PerlinNoise(Time.time * 6f, look.Seed) - 1f);
+                SpellMaterials.SetEnergy(look.FieldMat, look.Core1, look.Core2, f, 0.9f);
+            }
             look.Gear.rotation = Quaternion.Euler(0f, look.Spin, 0f) * Quaternion.Euler(90f, 0f, 0f);
             float lossy = Mathf.Max(0.0001f, look.Projectile.transform.lossyScale.x);
             look.Gear.localScale = Vector3.one * (SpellConfig.BoltSize.Value / 2f / lossy * WoundMath.Squash(Time.time - look.Born));
@@ -312,8 +343,21 @@ internal static class ProjectileLook
         look.Element = (int)element;
         var c = ElementColorsGame.For(element);
         var b = c.Base;
-        Field.Set(look.FieldMat, (b.R, b.G, b.B), 1.1f, 1f);
-        Field.SetSwirl(look.SwirlMat, c.Swirl1.Normalized(), c.Swirl2.Normalized(0.7f), 1f, 0.5f);
+        if (look.VanillaCore)
+        {
+            // the vanilla Sawblade core of this element when the game has one (its exact colours), else the look's own
+            var (c1, c2, from) = VanillaCore(element, c);
+            look.Core1 = c1;
+            look.Core2 = c2;
+            SpellMaterials.SetEnergy(look.FieldMat, c1, c2, 1f, 0.9f);
+            if (_loggedCores.Add((int)element))
+                ModLog.Info($"Borrowed Time: flying cog core for {element}: {from} (_Color1 {c1}, _Color2 {c2}).");
+        }
+        else
+        {
+            Field.Set(look.FieldMat, (b.R, b.G, b.B), 1.1f, 1f);
+            Field.SetSwirl(look.SwirlMat, c.Swirl1.Normalized(), c.Swirl2.Normalized(0.7f), 1f, 0.5f);
+        }
         // a small centre highlight only, in the element's own colour (0.7.20 review: Default's hole read cream)
         var h = c.Base.Lerp(new Rgb(1f, 1f, 1f), 0.35f);
         SpellMaterials.SetColor(look.HotMat, new Color(h.R * 0.2f, h.G * 0.2f, h.B * 0.2f, 0.2f));
@@ -321,6 +365,41 @@ internal static class ProjectileLook
         // distance (0.7.19 self-test: at 60 % and 1.2x the cogs still read gold)
         SpellMaterials.SetEnergy(look.RimMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2), 0.85f, 0.7f);
         SpellMaterials.SetEnergy(look.SmearMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2.Normalized()), 1f, WoundMath.SmearFade(SpellConfig.BoltSpin.Value));
+    }
+
+    private static readonly HashSet<int> _loggedCores = new();
+
+    /// <summary>
+    /// The core colours for <paramref name="element"/>: the element's own vanilla Sawblade variant's CenterEffect
+    /// material (SawBlade_Core_*: _Color1 HDR, _Color2) when the element has one, else from the look (Earth, Air, the
+    /// Elements mod's pairs): the swirl colour as the bright end, the field as the base, kept under clipping.
+    /// </summary>
+    private static (Color C1, Color C2, string From) VanillaCore(ElementType element, ElementColors look)
+    {
+        try
+        {
+            int v = (int)element;
+            if (v == 0 || ElementLook.Split(v).HasValue)
+            {
+                var box = CharacterInfoDisplay.GetSpellData(SpellType.Sawblade)?.Configuration?.PrefabContainer;
+                var prefab = box != null ? box.GetPrefab(element) : null;
+                if (prefab != null)
+                    foreach (var r in prefab.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        var m = r != null ? r.sharedMaterial : null;
+                        if (m == null || r.gameObject.name != "CenterEffect" || !m.HasProperty("_Color1")) continue;
+                        return (m.GetColor("_Color1"), m.HasProperty("_Color2") ? m.GetColor("_Color2") : m.GetColor("_Color1"), $"the game's '{m.name}'");
+                    }
+            }
+        }
+        catch (Exception)
+        {
+            // fall through to the look's colours
+        }
+
+        var s = look.Swirl1.Normalized(2f);
+        var f = look.Base.Normalized();
+        return (new Color(s.R, s.G, s.B, 0f), new Color(f.R, f.G, f.B, 0f), "the element's look (no vanilla Sawblade core)");
     }
 
     private static Mesh GearMesh()

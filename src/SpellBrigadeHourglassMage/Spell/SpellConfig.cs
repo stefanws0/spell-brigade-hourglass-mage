@@ -61,6 +61,8 @@ internal static class SpellConfig
     public static ConfigEntry<float> CogGap = null!;
     public static ConfigEntry<FrameMaterialMode> FrameMaterial = null!;
     public static ConfigEntry<FieldStyleMode> FieldStyle = null!;
+    public static ConfigEntry<bool> BoltVanillaCore = null!;
+    public static ConfigEntry<float> EarthTickCooldown = null!;
     public static ConfigEntry<bool> Sounds = null!;
     public static ConfigEntry<bool> PopShake = null!;
     public static ConfigEntry<string> SoundStick = null!, SoundHit = null!, SoundPop = null!;
@@ -111,6 +113,8 @@ internal static class SpellConfig
             "0.9.10: how far the tick procs may go. Capped: Dark ticks stop at half the corruption threshold, Ice ticks only chill. " +
             "NearFull: as Capped below 70 % fill; from 70 % Dark ticks may corrupt fully and Ice ticks have an 8 % freeze chance (half the vanilla " +
             "freeze, its immunity respected). Always: no Dark cap, the 8 % freeze from any fill.");
+        EarthTickCooldown = cfg.Bind(W, "EarthTickCooldown", 1.5f,
+            new ConfigDescription("0.9.14: the least time between two Earth tick cracks on the same enemy, in seconds (0.9.7-0.9.13: 1.0).", new AcceptableValueRange<float>(0.5f, 10f)));
         TickProcMin = cfg.Bind(W, "TickProcMin", 0.5f,
             new ConfigDescription("The tick procs' strength at an empty cog (x the small hit's damage).", new AcceptableValueRange<float>(0f, 3f)));
         TickProcMax = cfg.Bind(W, "TickProcMax", 1.0f,
@@ -143,6 +147,9 @@ internal static class SpellConfig
                 new AcceptableValueRange<float>(-1f, 3f)));
         FrameMaterial = cfg.Bind(V, "FrameMaterial", FrameMaterialMode.Meshy,
             "What the cog is painted with: Meshy (its own painted texture in the game's lit Sawblade shader) or Sawblade (the Sawblade's own painted gold).");
+        BoltVanillaCore = cfg.Bind(V, "BoltVanillaCore", true,
+            "0.9.14: the flying cog's inside is the vanilla Sawblade's translucent energy core (its VfxSwirl mesh and the element's own " +
+            "SawBlade_Core material: a noise scrolling through a gradient, flickering a little), not the solid Dice face; sparks spray off its teeth.");
         FieldStyle = cfg.Bind(V, "FieldStyle", FieldStyleMode.DiceSwirl,
             "The magic inside the cog's hole: DiceSwirl (a glowing face with the Sawblade's swirl over it), Dice or Swirl.");
         Intensity = cfg.Bind(V, "Intensity", 1f,

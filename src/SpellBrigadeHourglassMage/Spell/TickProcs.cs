@@ -52,7 +52,7 @@ internal static class TickProcs
         if (v is 101 or 102)
         {
             long key = w.Enemy;
-            if (EarthAt.TryGetValue(key, out var last) && now - last < 1f) return;
+            if (EarthAt.TryGetValue(key, out var last) && now - last < SpellConfig.EarthTickCooldown.Value) return; // 0.9.14: 1.5 s (was 1.0)
             EarthAt[key] = now;
             if (EarthAt.Count > 512) EarthAt.Clear();
             var exec = hc.ElementEffectExecutor;

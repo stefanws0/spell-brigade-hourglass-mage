@@ -48,6 +48,8 @@ internal static class VisualSelfTest
     private static bool _shotRicochet, _shotFire, _shotEnd;
     private static float _closedAt = -1f, _lastReal;
     private static int _flick;
+    private static readonly int[] BoltElements = { 0, 1, 3, 15, 16, 101, 103, 5 };
+    private static readonly string[] BoltNames = { "Default", "Fire", "Lightning", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
     private static readonly int[] WoundElements = { 0, 1, 10, 3, 6, 15, 16, 101, 103, 5 };
     private static readonly string[] WoundNames = { "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
     private static bool _pauseLogged, _kitLogged;
@@ -183,9 +185,44 @@ internal static class VisualSelfTest
                     ParkCogs = false;
                     WoundSystem.DebugClearWounds();
                     DebugElement = null;
-                    _step = 999;
+                    _el = 0;
+                    _step = 210; // 0.9.14: the flying cogs and the vanilla comparison
                 }
 
+                break;
+
+            // ---- 0.9.14: the flying cog per element (in flight, normal camera; crops offline), then vanilla beside it
+            case 210:
+                if (_el >= BoltElements.Length)
+                {
+                    DebugElement = null;
+                    _step = 212;
+                    break;
+                }
+
+                DebugElement = BoltElements[_el];
+                _deadline = real + 6f;
+                _step = 211;
+                break;
+            case 211:
+                if (ProjectileLook.BoltInFlight(0.12f, 0.3f) || real > _deadline)
+                {
+                    Shot($"boltcore_{BoltNames[_el]}");
+                    _el++;
+                    _step = 210;
+                    _waitUntil = real + 0.1f;
+                }
+
+                break;
+            case 212:
+                ModLog.Info($"Visual self-test: vanilla comparison: {ShowVanillaPair()}.");
+                _step = 213;
+                _waitUntil = real + 0.6f;
+                break;
+            case 213:
+                Shot("vanilla_sawblade_orb");
+                if (_ref != null) UnityEngine.Object.Destroy(_ref);
+                _step = 999;
                 break;
 
             // ---- 0.9.6: TickProcs scope: one wound per element and combo, its tick procs logged, no captures
@@ -599,6 +636,45 @@ internal static class VisualSelfTest
         catch (Exception)
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// The vanilla Sawblade and Orb (Default) beside Horatio, their Visuals only (scripts stripped, nothing networked),
+    /// for a side-by-side shot with the flying cog.
+    /// </summary>
+    private static string ShowVanillaPair()
+    {
+        try
+        {
+            if (_ref != null) UnityEngine.Object.Destroy(_ref);
+            var me = Horatios.LocalHoratio != null ? Horatios.LocalHoratio.currentGameplayPlayer : null;
+            if (me == null) return "no Horatio";
+            _ref = new GameObject("HourglassMage_SelfTestVanillaPair");
+            var at = me.transform.position;
+            string done = "";
+            foreach (var (type, side) in new[] { (SpellType.Sawblade, 1.6f), (SpellType.Orb, -1.6f) })
+            {
+                var prefab = CharacterInfoDisplay.GetSpellData(type)?.Configuration?.PrefabContainer?.DefaultPrefab;
+                if (prefab == null) continue;
+                Transform? visuals = null;
+                for (int i = 0; i < prefab.transform.childCount; i++)
+                    if (prefab.transform.GetChild(i).name.StartsWith("Visual"))
+                        visuals = prefab.transform.GetChild(i);
+                var copy = UnityEngine.Object.Instantiate((visuals ?? prefab.transform).gameObject, _ref.transform, false);
+                foreach (var mb in copy.GetComponentsInChildren<MonoBehaviour>(true))
+                    if (mb != null)
+                        UnityEngine.Object.Destroy(mb);
+                copy.transform.position = at + me.transform.right * side + Vector3.up * 1.2f;
+                copy.SetActive(true);
+                done += $"{type} '{prefab.name}'{(visuals != null ? "/" + visuals.name : "")} ";
+            }
+
+            return done.Length > 0 ? done.Trim() : "no vanilla prefabs reachable";
+        }
+        catch (Exception ex)
+        {
+            return $"failed ({ex.Message})";
         }
     }
 

@@ -92,6 +92,14 @@ internal static class BoltTrail
                 {
                     var em = ps.emission;
                     em.rateOverTimeMultiplier = 12f; // vanilla 5/s (Fire 6): denser behind the cog
+                    // 0.9.14 (Stefan: the Sawblade's teeth throw small bits): the vanilla ring of sparks sits at 0.9 of a
+                    // 2 m blade; on our cog it starts at its teeth (radius BoltSize / 2), a few more, a little smaller
+                    var sh = ps.shape;
+                    float lossy = Mathf.Max(0.0001f, ps.transform.lossyScale.x);
+                    sh.radius = SpellConfig.BoltSize.Value / 2f / lossy;
+                    var main = ps.main;
+                    main.startSizeMultiplier = 0.7f;
+                    em.rateOverTimeMultiplier = 18f;
                 }
 
                 if (tint)
