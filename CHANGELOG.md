@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.21
+
+- The stick reads: when a cog sticks, the pop's own ring flash and sparks (in the element's look, 0.7x a fresh cog's
+  size) play with the Sawblade's hit sparks.
+- Merged the skins' eadf543: the Cuckoo Clock's tagline fits on one line ("Black Forest oak. Calls on the hour.").
+
 ## 0.9.20
 
 - Spin at a glance: one pale rivet on the cog's rim ring turns with the body (the only asymmetric thing on the cog).

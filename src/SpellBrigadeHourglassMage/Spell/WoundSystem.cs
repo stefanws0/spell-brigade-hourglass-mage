@@ -289,6 +289,9 @@ internal static class WoundSystem
             // 0.9.20 (review: the stick had no impact): the vanilla Sawblade's hit sparks in the element's colour, at the
             // cog's size, and a punch on the cog (its +6 % pulse)
             BoltTrail.SparkBurst(at, w.Payload.Element, 12, SpellConfig.StuckSizeMin.Value); // round 3: at the cog's own radius the bits were 2 cm and didn't show
+            // 0.9.21 (review: the stick burst barely read): plus the pop's own ring flash and sparks (BurstFx), small,
+            // in the element's look
+            BurstFx.Play(at, SpellConfig.StuckSizeMin.Value * 0.7f, false, w.Payload.Look, sparks: true);
             w.Payload.Cog?.Hit();
         }
 
