@@ -177,7 +177,8 @@ internal static class VisualSelfTest
 
                 if (WoundSystem.LastPopAt > _mark && Time.time - WoundSystem.LastPopAt < 0.3f)
                 {
-                    if (_el == 0) Shot("pop_Default");
+                    if (Time.time - WoundSystem.LastPopAt < 0.04f) break; // the white-hot flash peaks just after the pop
+                    if (_el == 0 || Names[_el] == "Fire" || Names[_el] == "Dark") Shot($"pop_{Names[_el]}");
                     Next(real, 1.2f);
                 }
                 else if (real > _deadline) Next(real, 0f);

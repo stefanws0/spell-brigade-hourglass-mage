@@ -58,6 +58,7 @@ internal static class SpellConfig
     public static ConfigEntry<FrameMaterialMode> FrameMaterial = null!;
     public static ConfigEntry<FieldStyleMode> FieldStyle = null!;
     public static ConfigEntry<bool> Sounds = null!;
+    public static ConfigEntry<bool> PopShake = null!;
     public static ConfigEntry<string> SoundStick = null!, SoundHit = null!, SoundPop = null!;
     public static ConfigEntry<float> Intensity = null!;
 
@@ -130,6 +131,7 @@ internal static class SpellConfig
             "The magic inside the cog's hole: DiceSwirl (a glowing face with the Sawblade's swirl over it), Dice or Swirl.");
         Intensity = cfg.Bind(V, "Intensity", 1f,
             new ConfigDescription("How strongly the wound and pop effects are drawn (0 = invisible).", new AcceptableValueRange<float>(0f, 2f)));
+        PopShake = cfg.Bind(V, "PopShake", true, "A small screen shake (the game's own) when a wound pops with 7 or more ticks.");
         Sounds = cfg.Bind(S, "Sounds", true, "Game sounds for Borrowed Time: the cog sticking, its hit, the pop.");
         SoundStick = cfg.Bind(S, "StickSound", "timertick", "FMOD event when a cog sticks (words that must all be in the event path, or a full event:/ path; logged).");
         SoundHit = cfg.Bind(S, "HitSound", "buzzsaw impact", "FMOD event when a cog hits.");

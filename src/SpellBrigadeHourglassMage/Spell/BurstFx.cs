@@ -16,10 +16,16 @@ internal static class BurstFx
 {
     private const float Life = WoundMath.RingTime; // one ring, 0.3 -> 1.4 m in 0.35 s
 
+    // 0.8.6 (AAA notes): the flash is white-hot for 0.1 s, then fades over 0.35 s
+    private const float FlashHot = 0.1f, FlashFade = 0.35f, End = FlashHot + FlashFade;
+
+    // the ring's glow x3 (brightness scaled as a whole, never per channel, so Dark doesn't clip to magenta)
+    private const float RingBoost = 3f;
+
     private sealed class Burst
     {
         public GameObject Root = null!;
-        public Transform Ring = null!, Flash = null!;
+        public Transform Ring = null!, Ring2 = null!, Flash = null!;
         public Material? RingMat, FlashMat;
         public ParticleSystem Sand = null!;
         public Vector3 Pos;
@@ -55,12 +61,12 @@ internal static class BurstFx
             b.Strong = strong;
             look ??= ElementLook.Gold;
             if (look.IsGold)
-                (b.RingTint, b.RingGlow, b.FlashTint, b.FlashGlow) = (RingTint, RingGlow, FlashTint, FlashGlow);
+                (b.RingTint, b.RingGlow, b.FlashTint, b.FlashGlow) = (RingTint, RingGlow * RingBoost, FlashTint, FlashGlow);
             else
             {
                 var n = look.Base;
                 b.RingTint = ElementColorsGame.ToColor(n);
-                b.RingGlow = ElementColorsGame.ToColor(look.Core1.Normalized(3.5f));
+                b.RingGlow = ElementColorsGame.ToColor(look.Core1.Normalized(3.5f * RingBoost));
                 b.FlashTint = ElementColorsGame.ToColor(n.Lerp(new Rgb(1f, 1f, 1f), 0.4f));
                 b.FlashGlow = ElementColorsGame.ToColor(look.Core1.Normalized(3f));
             }
@@ -91,8 +97,9 @@ internal static class BurstFx
 
     private static void Update(Burst b, float now)
     {
-        float t = (now - b.Start) / Life;
-        if (t >= 1f)
+        float age = now - b.Start;
+        float t = age / Life;
+        if (age >= End)
         {
             if (b.Sand.particleCount == 0 || t > 3f)
             {
@@ -101,29 +108,44 @@ internal static class BurstFx
             }
 
             b.Ring.localScale = Vector3.zero;
+            b.Ring2.localScale = Vector3.zero;
             b.Flash.localScale = Vector3.zero;
             return;
         }
 
         float k = SpellConfig.Intensity.Value * (b.Strong ? 1f : 0.5f);
-        var (rr, ra) = WoundMath.Ring(t * Life);
+        var (rr, ra) = t < 1f ? WoundMath.Ring(age) : (0f, 0f);
         float d = b.RingIsQuad ? rr * 2f : rr; // metres: the quad is 1 m across, the ring mesh has radius 1
         b.Ring.localScale = new Vector3(d, d, 1f);
+        // 1.5x thicker: a second copy of the soft ring just inside the first
+        float d2 = d * 0.93f;
+        b.Ring2.localScale = new Vector3(d2, d2, 1f);
         float ringA = ra * k;
-        float flashT = Mathf.Clamp01(t / 0.35f);
-        float fd = b.Radius * (0.6f + 0.6f * flashT);
+        // white-hot for the first 0.1 s, then the element colour fading over 0.35 s
+        float hot = age < FlashHot ? 1f : 0f;
+        float flashT = Mathf.Clamp01((age - FlashHot) / FlashFade);
+        float fd = b.Radius * (0.6f + 0.6f * Mathf.Clamp01(age / End));
         b.Flash.localScale = new Vector3(fd, fd, 1f);
         float flashA = (1f - flashT) * k;
+        var flashTint = Color.Lerp(b.FlashTint, Color.white, hot);
+        var flashGlow = hot > 0f ? WhiteHot(b.FlashGlow) : b.FlashGlow;
         if (GameVfx.Available)
         {
             GameVfx.SetGlow(b.RingMat, b.RingTint, b.RingGlow, ringA);
-            GameVfx.SetGlow(b.FlashMat, b.FlashTint, b.FlashGlow, flashA * 0.8f);
+            GameVfx.SetGlow(b.FlashMat, flashTint, flashGlow, flashA * 0.8f);
         }
         else
         {
             Fx.SetColor(b.RingMat, new Color(b.RingTint.r, b.RingTint.g, b.RingTint.b, ringA));
-            Fx.SetColor(b.FlashMat, new Color(b.FlashTint.r, b.FlashTint.g, b.FlashTint.b, flashA * 0.6f));
+            Fx.SetColor(b.FlashMat, new Color(flashTint.r, flashTint.g, flashTint.b, flashA * 0.6f));
         }
+    }
+
+    /// <summary>White at the glow's own brightness (its brightest channel on every channel).</summary>
+    private static Color WhiteHot(Color glow)
+    {
+        float m = Mathf.Max(glow.r, Mathf.Max(glow.g, glow.b));
+        return new Color(m, m, m, 1f);
     }
 
     // vanilla gold: the Sawblade's HDR (4, 2.84, 0) on a saturated gold tint
@@ -150,12 +172,17 @@ internal static class BurstFx
         b.FlashMat = glow ? GameVfx.Glow("BT_BurstFlash", flashTex, FlashTint, FlashGlow, 3104) : null;
         b.FlashMat ??= Fx.TexturedMaterial("HourglassMage_BT_BurstFlash", flashTex as Texture2D, Color.white, 3104);
         if (ringTex != null)
+        {
             b.Ring = Flat("Ring", b.Root.transform, b.RingMat); // a quad: the texture is the soft ring
+            b.Ring2 = Flat("Ring2", b.Root.transform, b.RingMat);
+        }
         else
         {
             _ringMesh ??= RingMesh();
             b.Ring = MeshBuild.Part(b.Root.transform, "Ring", _ringMesh, b.RingMat, Vector3.zero);
             b.Ring.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            b.Ring2 = MeshBuild.Part(b.Root.transform, "Ring2", _ringMesh, b.RingMat, Vector3.zero);
+            b.Ring2.localRotation = Quaternion.Euler(90f, 0f, 0f);
         }
 
         b.RingIsQuad = ringTex != null;

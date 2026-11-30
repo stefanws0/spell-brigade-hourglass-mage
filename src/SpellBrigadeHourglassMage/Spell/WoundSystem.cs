@@ -356,6 +356,18 @@ internal static class WoundSystem
         bool streaks = BoltTrail.SparkBurst(at + Vector3.up * 0.4f, w.Payload.Element, 14);
         BurstFx.Play(at, 1f, WoundMath.Payout(w, _s.Mode) > 0f, w.Payload.Look, sparks: !streaks);
         SpellSound.Pop(at);
+        if (SpellConfig.PopShake.Value && w.Ticks >= 7)
+        {
+            try
+            {
+                var cs = Singleton<CameraShaker>.Instance;
+                if (cs != null) cs.StartScreenShake(0.15f, 25f, 0.12f, at);
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarnOnce("bt-popshake", $"Borrowed Time: screen shake unavailable ({ex.Message}).");
+            }
+        }
     }
 
     /// <summary>

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.6
+
+- Fire and FireDouble: the field takes the fire Sawblade trail's orange (1, 0.45, 0.05), the swirl and sparks a redder
+  (1, 0.25, 0.03). Combos keep the vanilla combo glow rule.
+- The pop: the ring's glow x3 (brightness scaled as a whole, so Dark keeps its hue) and 1.5x thicker, in the element's
+  colour; the flash is white-hot for 0.1 s, then fades over 0.35 s. A pop with 7 or more ticks gives a small screen
+  shake (the game's own, 0.15 for 0.12 s; Visual.PopShake).
+- Self-test: the pop shot waits for the white-hot flash; Fire and Dark pops are shot too.
+
 ## 0.8.5
 
 - The wound's cog lies FLAT over the enemy like a halo (Stefan): face up, spinning backwards about the vertical, no

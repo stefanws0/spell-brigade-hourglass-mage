@@ -34,8 +34,9 @@ internal static class ElementColorsGame
             if (orb != null && split is { First: ElementLook.Fire, Second: ElementLook.Fire })
                 orb = orb with
                 {
-                    Core1 = new Rgb(2f, 0.9f, 0.1f), Halo = new Rgb(1f, 0.45f, 0.05f), Swirl1 = new Rgb(2.5f, 1.1f, 0.12f),
-                    Swirl2 = new Rgb(1.5f, 0.68f, 0.08f), Spark = new Rgb(1.5f, 0.68f, 0.1f), Trail = new Rgb(1.5f, 0.68f, 0.08f),
+                    // 0.8.6 (AAA notes): the field the fire Sawblade trail's (1, 0.45, 0.05), the swirl and sparks redder
+                    Core1 = new Rgb(2f, 0.9f, 0.1f), Halo = new Rgb(1f, 0.45f, 0.05f), Swirl1 = new Rgb(2.5f, 0.625f, 0.075f),
+                    Swirl2 = new Rgb(1.5f, 0.375f, 0.045f), Spark = new Rgb(1.5f, 0.375f, 0.045f), Trail = new Rgb(1.5f, 0.68f, 0.08f),
                 };
             final = orb != null || Time.realtimeSinceStartup > 120f; // the prefabs load with the run: keep trying a while
             look = orb ?? ElementLook.For(v);
