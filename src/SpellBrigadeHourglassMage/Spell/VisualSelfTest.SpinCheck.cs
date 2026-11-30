@@ -7,7 +7,7 @@ using UnityEngine;
 
 /// <summary>
 /// 0.9.18 (Stefan: the effects on the cogs still turn clockwise while the cog turns counter-clockwise): the spin check.
-/// On the side-by-side lineup (Default), for the thrown and the stuck cog, each layer is shown ALONE (the painted body,
+/// On the side-by-side lineup (Lightning: its blue swirl wisps can be tracked), for the thrown and the stuck cog, each layer is shown ALONE (the painted body,
 /// the core, the rim swirl, the sparks; everything else hidden), a background frame is taken with the layer hidden,
 /// then 4 frames 0.05 s apart while the cogs turn at 35 % speed. Each frame minus the background is unwrapped round
 /// the cog's centre (<see cref="SpinMath"/>) and the angular shift between consecutive frames found (counter-clockwise
@@ -78,7 +78,7 @@ internal static partial class VisualSelfTest
             SpinSteps.Clear();
             SpinRs.Clear();
             mine.ShowOnly(layer == "sparks" ? "none" : layer);
-            if (layer == "swirl") mine.DebugSwirlBoost(4f); // Default's swirl is faint at this size
+            if (layer == "swirl") mine.DebugSwirlBoost(2f); // a little brighter, still its own wisps
             if (mySparks != null) mySparks.SetActive(layer == "sparks");
             _spinPhase = 1;
             _waitUntil = real + 0.15f;

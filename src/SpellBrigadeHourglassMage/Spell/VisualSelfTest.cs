@@ -60,6 +60,7 @@ internal static partial class VisualSelfTest
     private static StuckCog? _lineStuck;
     private static Vector3 _lineCentre, _lineStuckAt;
     private static GameObject? _lineSparks, _lineVanilla;
+    private static bool _spinDone;
     private static float _lineSpin;
     private static readonly int[] WoundElements = { 0, 1, 10, 3, 6, 15, 16, 101, 103, 5 };
     private static readonly string[] WoundNames = { "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
@@ -305,8 +306,10 @@ internal static partial class VisualSelfTest
                 // round 6 review: the parked flicker cog was hidden behind the player: 6 frames of the free-standing
                 // stuck Lightning cog here, 0.12 s apart, the camera still
                 // 0.9.18: the spin check: 3 close-ups of the thrown cog 0.05 s apart (body vs core/swirl rotation)
-                if (LineupElements[_el] == 0 && _lineup != null)
+                // round 6: Default's swirl is a smooth yellow glow the check can't track: Lightning's blue wisps it can
+                if (LineupElements[_el] == 3 && _lineup != null && !_spinDone)
                 {
+                    _spinDone = true;
                     SpinCheckBegin();
                     _step = 217;
                     _waitUntil = real + 0.3f;
@@ -328,8 +331,8 @@ internal static partial class VisualSelfTest
             case 217:
                 if (SpinCheckStep(real))
                 {
-                    _el++;
-                    _step = 214;
+                    _step = 215; // then this element's flicker frames as usual
+                    _waitUntil = real + 0.3f;
                 }
 
                 break;
