@@ -26,7 +26,14 @@ param(
     [ValidateRange(0, 100)]
     [int]$PopMinTicks = -1,
     [ValidateRange(60, 1800)]
-    [int]$TimeoutSeconds = 600
+    [int]$TimeoutSeconds = 600,
+    # balance rounds: play as a vanilla wizard (-1 = Horatio), start at a party level, a longer in-mod watchdog
+    [ValidateRange(-1, 99)]
+    [int]$Character = -1,
+    [ValidateRange(0, 40)]
+    [int]$StartLevel = 0,
+    [ValidateRange(2, 10)]
+    [int]$WatchdogMinutes = 4
 )
 
 $ErrorActionPreference = 'Stop'
@@ -97,10 +104,12 @@ function Set-Key([string]$t, [string]$section, [string]$key, [string]$value) {
 $text = Set-Key $text 'Debug' 'VisualSelfTest' 'true'
 $text = Set-Key $text 'Debug' 'SelfTestAutoRun' 'true'
 $text = Set-Key $text 'Debug' 'SelfTestScope' $Scope
-$text = Set-Key $text 'Debug' 'SelfTestWatchdogMinutes' '4'  # the mod quits its own game after 4 min
+$text = Set-Key $text 'Debug' 'SelfTestWatchdogMinutes' "$WatchdogMinutes"  # the mod quits its own game after this
+$text = Set-Key $text 'Debug' 'SelfTestCharacter' "$Character"
+$text = Set-Key $text 'Debug' 'SelfTestStartLevel' "$StartLevel" 
 if ($PopMinTicks -ge 0) { $text = Set-Key $text 'BorrowedTime.Wound' 'PopMinTicks' "$PopMinTicks" }
 [IO.File]::WriteAllText($Cfg, $text, (New-Object Text.UTF8Encoding($false)))
-Write-Output ("Armed: " + ((Select-String -Path $Cfg -Pattern '^(VisualSelfTest|SelfTestAutoRun|SelfTestScope|SelfTestWatchdogMinutes|PopMinTicks) = ').Line -join ', '))
+Write-Output ("Armed: " + ((Select-String -Path $Cfg -Pattern '^(VisualSelfTest|SelfTestAutoRun|SelfTestScope|SelfTestWatchdogMinutes|SelfTestCharacter|SelfTestStartLevel|PopMinTicks) = ').Line -join ', '))
 
 # 4. launch with the TEST profile and wait
 $started = Get-Date
@@ -143,6 +152,12 @@ Write-Output ("Game closed after {0:0} s." -f ((Get-Date) - $started).TotalSecon
 # keep this round's log before another thread's game in the same profile overwrites it
 $keep = Join-Path $Captures ("round_{0:yyyyMMdd_HHmmss}.log" -f $started)
 try { if (-not (Test-Path $Captures)) { New-Item -ItemType Directory -Path $Captures | Out-Null }; Copy-Item -LiteralPath $Log -Destination $keep -Force; Write-Output "Round log: $keep" } catch { Write-Output "Round log not kept ($($_.Exception.Message))." }
+# and the Test Kit's damage log of this round (balance rounds), read-only copy
+$dmg = Join-Path $BepInEx 'SpellBrigadeTestKit-damage.log'
+if ((Test-Path $dmg) -and (Get-Item $dmg).LastWriteTime -ge $started) {
+    $keepDmg = Join-Path $Captures ("round_{0:yyyyMMdd_HHmmss}_damage.log" -f $started)
+    Copy-Item -LiteralPath $dmg -Destination $keepDmg -Force; Write-Output "Damage log: $keepDmg"
+}
 if ((Get-LockPid) -in (@($ids) + $PID)) { Remove-Item $Lock -ErrorAction SilentlyContinue; Write-Output 'Game lock released.' }
 
 # 5. results
