@@ -136,7 +136,7 @@ internal static class WoundSystem
         {
             var cog = w.Payload.Cog;
             if (cog == null) continue;
-            cog.Update(VisualSelfTest.DebugFill ?? WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp), now, dt, Above(w.Payload, cog.Radius));
+            cog.Update(VisualSelfTest.DebugFill ?? WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp), now, dt, Above(w.Payload, cog.HalfThickness));
         }
     }
 
@@ -460,7 +460,7 @@ internal static class WoundSystem
     }
 
     /// <summary>Where a cog first appears: above the enemy (see <see cref="Above"/>).</summary>
-    private static Vector3 StickPoint(Refs r) => Above(r, SpellConfig.StuckSizeMin.Value / 2f);
+    private static Vector3 StickPoint(Refs r) => Above(r, StuckCog.FreshHalfThickness);
 
     /// <summary>Where the 0.8.1 cog stuck: 60 % up the visible model, pushed into the body (kept for reference).</summary>
     private static Vector3 InBody(Refs r)

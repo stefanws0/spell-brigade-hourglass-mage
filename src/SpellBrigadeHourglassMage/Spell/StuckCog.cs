@@ -8,8 +8,7 @@ using UObject = UnityEngine.Object;
 
 /// <summary>
 /// The cog stuck in a wounded enemy (Temporal Wound): Stefan's Meshy cog, its hole filled with the cast element's
-/// field, parented under the enemy's visualsRoot about 60 % up its body and a little towards the camera, facing the
-/// camera with a slight tilt. While it records it spins BACKWARDS (-120°/s empty, -600°/s full), grows 1.0 -> 1.6x
+/// field, floating CogGap above the enemy's model and lying flat like a halo (0.8.5). While it records it spins BACKWARDS (-120°/s empty, -600°/s full), grows 1.0 -> 1.6x
 /// and its field brightens; every recorded hit pulses it +6 % for 80 ms. At the pop it flies up 1.2 m in a 0.45 s arc,
 /// spinning forwards, and shrinks away. Nothing else is drawn on the enemy.
 /// </summary>
@@ -27,6 +26,9 @@ internal sealed class StuckCog
     private Vector3 _popFrom;
     private float _popScale;
 
+    /// <summary>Half the cog's thickness at radius 1 (its mesh's depth), for keeping its underside above the enemy.</summary>
+    private readonly float _halfDepth = 0.06f;
+
     private StuckCog(Transform? parent, Vector3 worldPos, ElementColors look)
     {
         _look = look;
@@ -40,14 +42,19 @@ internal sealed class StuckCog
         _spin.SetParent(_face, false);
         var meshy = FrameMeshes.Get(FrameMeshes.CogName);
         float hole = meshy != null ? FrameMeshes.CogHole : 0.3f;
-        if (meshy != null) MeshBuild.Part(_spin, "Body", meshy, FrameMeshes.Material(FrameMeshes.CogName), Vector3.zero);
+        if (meshy != null)
+        {
+            MeshBuild.Part(_spin, "Body", meshy, FrameMeshes.Material(FrameMeshes.CogName), Vector3.zero);
+            _halfDepth = Mathf.Clamp(meshy.bounds.extents.z, 0.01f, 0.5f);
+        }
+
         var field = MeshBuild.New("HourglassMage_StuckCogField");
         MeshBuild.Swirl(field, Solids.Swirl(0f, hole, 1f, 0f, 32, 3));
         _field = Field.Create("StuckCogField", 3001);
         MeshBuild.Part(_spin, "Field", field, _field, new Vector3(0f, 0f, -0.01f));
         _overlay = Field.Overlay("StuckCogSwirl", 3002);
         if (_overlay != null) MeshBuild.Part(_spin, "FieldSwirl", field, _overlay, new Vector3(0f, 0f, -0.02f));
-        // the "about to pop" halo: a soft disc in the element's colour, 1.4x the cog, behind it (hidden until 70 %)
+        // the "about to pop" halo: a soft disc in the element's colour, 1.4x the cog, lying flat just under it (hidden until 70 %)
         _halo = SpellMaterials.Halo("StuckCogHalo", Color.black, 2995);
         _haloGo = Fx.Primitive(PrimitiveType.Quad, "Halo", _face, _halo);
         _haloGo.transform.localPosition = new Vector3(0f, 0f, 0.05f);
@@ -81,6 +88,12 @@ internal sealed class StuckCog
     /// <summary>The cog's radius now (it grows with the fill), for keeping its bottom above the enemy.</summary>
     public float Radius => _face != null ? _face.localScale.x : SpellConfig.StuckSizeMin.Value / 2f;
 
+    /// <summary>Half its thickness now (0.8.5: it lies flat, so this is what sits between its centre and the gap).</summary>
+    public float HalfThickness => Radius * _halfDepth;
+
+    /// <summary>Half the thickness of a fresh cog (for where it first appears).</summary>
+    public static float FreshHalfThickness => SpellConfig.StuckSizeMin.Value / 2f * 0.06f;
+
     /// <summary>Every frame while it records: <paramref name="fill"/> 0..1 of the way to fully grown; <paramref name="at"/> where it floats.</summary>
     public void Update(float fill, float now, float dt, Vector3? at = null)
     {
@@ -88,7 +101,7 @@ internal sealed class StuckCog
         if (at is { } p) _root.transform.position = p;
         Face();
         _angle = (_angle + WoundMath.SpinFor(fill) * dt) % 360f;
-        _spin.localRotation = Quaternion.Euler(0f, 0f, -_angle); // backwards as the camera sees it
+        _spin.localRotation = Quaternion.Euler(0f, 0f, -_angle); // backwards (clockwise seen from above)
         // 0.5 m fresh -> 1.0 m at the most ticks (Visual.StuckSizeMin/Max), pulsing on each tick
         float s = WoundMath.Size(fill, SpellConfig.StuckSizeMin.Value, SpellConfig.StuckSizeMax.Value) / 2f * WoundMath.Pulse(now - _hitAt) * WoundMath.Squash(now - _born);
         _face.localScale = new Vector3(s, s, s);
@@ -165,13 +178,14 @@ internal sealed class StuckCog
         Popping.Clear();
     }
 
-    /// <summary>Faces the camera (yaw), tilted about 25° towards it.</summary>
+    /// <summary>
+    /// 0.8.5 (Stefan): lies FLAT like a halo, its face up (the quad's front, local -Z, points to the sky) and spinning
+    /// about the vertical; only its yaw follows the camera, so the pop's sideways arc stays screen-right.
+    /// </summary>
     private void Face()
     {
         var cam = Camera.main;
-        if (cam == null) return;
-        var e = cam.transform.eulerAngles;
-        float pitch = e.x > 180f ? e.x - 360f : e.x;
-        _face.rotation = Quaternion.Euler(Mathf.Clamp(pitch, 0f, 89f) - 25f, e.y, 0f);
+        float yaw = cam != null ? cam.transform.eulerAngles.y : 0f;
+        _face.rotation = Quaternion.Euler(90f, yaw, 0f);
     }
 }

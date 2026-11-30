@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.5
+
+- The wound's cog lies FLAT over the enemy like a halo (Stefan): face up, spinning backwards about the vertical, no
+  camera tilt. The "about to pop" halo lies flat just under it. The CogGap is measured from the cog's underside (its
+  thickness), not its radius.
+
 ## 0.8.4
 
 - Wounds hurt while stuck (Wound.DotMode, default TicksPlusPop): a small hit of the cast's element every 0.5 s
