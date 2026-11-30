@@ -109,22 +109,42 @@ internal static class VisualSelfTest
                 LastGrainSystem.DebugRequest = true;
                 Next(real, 0.1f);
                 break;
-            case 2: Shot("lastgrain_0.1s"); Next(real, 0.5f); break;
-            case 3: // 0.9.0: a wounded pack inside the shrine, and the time ghosts behind the slowed enemies
-                WoundSystem.DebugWoundNearest(now, 4);
-                _step = 30;
-                _waitUntil = real + 0.9f;
+            // 0.9.3: the Last Grain shots go by the bubble's own (game) time: the 0.8.5/0.9.2 runs shot them during a
+            // level-up pause, when real time ran on and the bubble didn't
+            case 2:
+                if (GrainAge(now) >= 0.1f || real > _waitUntil + 12f)
+                {
+                    Shot("lastgrain_0.1s");
+                    Next(real, 0f);
+                }
+
+                break;
+            case 3: // a wounded pack inside the bubble: the cogs and the slowed enemies' gold rim together
+                if (GrainAge(now) >= 0.6f || real > _waitUntil + 12f)
+                {
+                    WoundSystem.DebugWoundNearest(now, 4);
+                    _step = 30;
+                }
+
                 break;
             case 30:
-                Shot("lastgrain_wounded_pack_ghosts");
-                ModLog.Info($"Visual self-test: Last Grain at 1.5 s: {WoundSystem.Count} wound(s), time ghosts on {TimeGhosts.Count} enemies.");
-                Next(real, 0.5f);
+                if (GrainAge(now) >= 1.5f || real > _waitUntil + 12f)
+                {
+                    Shot("lastgrain_wounded_pack_rim");
+                    ModLog.Info($"Visual self-test: Last Grain at 1.5 s: {WoundSystem.Count} wound(s), gold rim on {GoldRim.Count} enemies, biggest slowed enemy {LastGrainSystem.BiggestSlowed()}.");
+                    Next(real, 0f);
+                }
+
                 break;
             case 31:
-                Shot("lastgrain_2.0s");
-                _closedAt = -1f;
-                _shotEnd = false;
-                Next(real, 0f);
+                if (GrainAge(now) >= 2.0f || real > _waitUntil + 12f)
+                {
+                    Shot("lastgrain_2.0s");
+                    _closedAt = -1f;
+                    _shotEnd = false;
+                    Next(real, 0f);
+                }
+
                 break;
             case 32: // the end: just before the close, then the ring flash just after it
             {
@@ -356,6 +376,13 @@ internal static class VisualSelfTest
                     $"halo {look.Base}, trail {(split != null || v == 0 ? "vanilla Sawblade " + name : "Sawblade Default tinted " + look.Name)}; " +
                     $"effect on cog hit / dot / pop: {effect}; per-tick ricochet {(lightning ? "yes" : "no")}; " +
                     $"Dark corruption recording {(dark ? (SpellConfig.DarkRecordsCorruptedDamage.Value ? "yes" : "yes when the toggle is on") : "n/a")}.");
+    }
+
+    /// <summary>Seconds (game time) since the local Last Grain opened; 0 when it isn't open.</summary>
+    private static float GrainAge(float now)
+    {
+        var st = LastGrainSystem.LocalState;
+        return st != null && st.State == SpellBrigadeHourglassMage.Core.GrainState.Active ? now - st.StateStart : 0f;
     }
 
     private static void LogFrames(string what)

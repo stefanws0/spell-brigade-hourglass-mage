@@ -310,6 +310,21 @@ internal static class LastGrainSystem
         }
         else if (TimeGhosts.Count > 0) TimeGhosts.Clear();
 
+        // 0.9.3 (Stefan's pick): a gold rim light on the slowed enemies instead of the sand (Visual.SlowedLook)
+        if (ModConfig.SlowedLook.Value == SlowedLookMode.GoldRim)
+        {
+            var lit = new List<Enemy>(byPtr.Values);
+            if (lit.Count > GoldRim.MaxEnemies && ActiveCenters.Count > 0)
+            {
+                var c0 = ActiveCenters[0];
+                lit.Sort((a, b) => Flat(a, c0).CompareTo(Flat(b, c0)));
+            }
+
+            GoldRim.Update(lit, Time.time, Time.deltaTime);
+            inside.Clear();
+        }
+        else if (GoldRim.Count > 0) GoldRim.Clear();
+
         var (entered, left) = Marked.Update(inside);
         if (!_checked && _checkFx != null && Time.realtimeSinceStartup >= _checkAt)
         {
@@ -346,6 +361,31 @@ internal static class LastGrainSystem
                 ModLog.ErrorThrottled("markfx", ex, Time.realtimeSinceStartup);
             }
         }
+    }
+
+    /// <summary>Self-test: the slowed enemy with the largest model inside a bubble (name and size), or "none".</summary>
+    public static string BiggestSlowed()
+    {
+        string best = "none";
+        float size = 0f;
+        if (Enemy.AllEnemies == null) return best;
+        foreach (var e in Enemy.AllEnemies)
+        {
+            if (e == null || !e.gameObject.activeInHierarchy || !IsInAnyBubble(e.transform.position)) continue;
+            var root = e.visualsRoot != null ? e.visualsRoot : e.transform;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(false))
+            {
+                if (r == null) continue;
+                float s = r.bounds.size.magnitude;
+                if (s > size)
+                {
+                    size = s;
+                    best = $"'{e.gameObject.name}' ({s:0.0} m)";
+                }
+            }
+        }
+
+        return best;
     }
 
     private static float Flat(Enemy e, Vector2 c)

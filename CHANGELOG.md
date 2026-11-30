@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.9.3
+
+- Slowed enemies inside Last Grain get a gold rim light instead of the sand (Stefan's pick; Visual.SlowedLook): the
+  enemy shader's own fresnel rim, gold (HDR x1.5, strength 0.6, pulsing 0.65-1.0 at 0.8 Hz), fading in over 0.15 s and
+  out over 0.2 s, always gold. It's a copy of each enemy's own material, so it follows every animation, and the game's
+  hit flash still wins. At most 24 enemies.
+- Balance (Stefan): the wound's small hits set off no element effect (Element None); the cog hit and the pop keep the
+  element. Every hit the wound makes is tagged, so its procs (the Lightning ricochet's bounces, its hits' element
+  effects) never count as ticks on another wound or stick a cog: the ricochet loop between wounds is gone. Earth bursts
+  never stick cogs, and the bursts of a wound's own Earth pop never add ticks. The small hits and the ricochet never
+  roll a crit; the pop keeps its forced crit (or none when PayoutAsCrit is off). Each wound logs once a second what fed
+  it and what was suppressed.
+- Dark+Dark matches the vanilla DarkDouble spell (Stefan: too pink): its Orb's Glow is plain white, so the table's
+  single-Dark magenta was used; now a near-black core with the deep purple rim (orb_dark_double _OuterColor) on the
+  swirl, halo and trail, and the Sawblade's dark violet-grey sparks. The stuck cog's "about to pop" halo uses the
+  element's halo colour. No ThemeResource colour is used for any vanilla element or combo.
+- Border (0.9.2 captures): the edge shows only the MagicCircleEdge texture's bright band on a ring over the plates
+  (the full plane washed the whole inside yellow, and white at the end flash); the plates are lighter (the game's stone
+  albedo is dark: tint x2).
+- No more warning on every launch: Explosion.TickDamage is a coroutine, so its iterator's MoveNext is what gets marked
+  as damage over time; anything that can't be marked is logged at Info.
+- Self-test: the Last Grain shots go by the bubble's game time (a level-up pause froze them before); the wounded pack
+  shot shows the cogs with the gold rim and logs the biggest slowed enemy.
+
 ## 0.9.2
 
 - Stefan's direction: Last Grain keeps the 0.8.x brass dial inside (sepia, markers, hand, sand) and gets only the new

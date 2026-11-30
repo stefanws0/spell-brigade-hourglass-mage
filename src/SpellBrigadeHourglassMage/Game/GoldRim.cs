@@ -1,0 +1,187 @@
+namespace SpellBrigadeHourglassMage.Game;
+
+using System;
+using System.Collections.Generic;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using UnityEngine;
+using UObject = UnityEngine.Object;
+
+/// <summary>
+/// Gold rim light on the enemies a Last Grain bubble slows (0.9.3, Stefan's pick; replaces the sand). The game's own
+/// enemy shaders (Shader Graphs/BakedVertexAnimation_Lit and kin) already have a fresnel rim: the Dark-corruption glow
+/// (_DarkCorruption, _DarkGlow, _DarkFresnelStrenght). While an enemy is slowed its renderers draw with a copy of their
+/// own material in which that rim is gold (HDR x1.5, strength 0.6, pulsing 0.65-1.0 at 0.8 Hz) and the corruption's
+/// dark albedo and emission are the enemy's normal ones, so only the rim (and a faint gold sheen) shows. A copy of the
+/// material, not a second renderer: the game's vertex-animation, slow-down and hit-flash property blocks stay on the
+/// same renderer, so the rim follows every animation (skinned or baked) and the hit flash still shows; while the
+/// renderer's block has a hit flash on, the rim steps back. Always gold, whatever the element. Fades in over 0.15 s,
+/// out over 0.2 s, then the enemy's own materials go back. At most <see cref="MaxEnemies"/> enemies at once; enemies
+/// already corrupted (Dark) or whose shader has no such rim are left alone (logged once per shader).
+/// </summary>
+internal static class GoldRim
+{
+    public const int MaxEnemies = 24;
+    private const float FadeIn = 0.15f, FadeOut = 0.2f;
+    private static readonly Color Gold = new Color(1.6f, 1.15f, 0.32f, 1f) * 1.5f;
+    private const float Strength = 0.6f;
+
+    private sealed class Slot
+    {
+        public Renderer R = null!;
+        public Il2CppReferenceArray<Material> Original = null!;
+        public Material?[] Rim = Array.Empty<Material?>();
+    }
+
+    private sealed class Lit
+    {
+        public GameObject Go = null!;
+        public readonly List<Slot> Slots = new();
+        public float Fade;
+        public bool Inside;
+    }
+
+    private static readonly Dictionary<IntPtr, Lit> Live = new();
+    private static readonly HashSet<string> Skipped = new();
+    private static MaterialPropertyBlock? _mpb;
+    private static int _logged;
+
+    public static int Count => Live.Count;
+
+    /// <summary>Every frame from LastGrainSystem with the enemies inside a bubble (empty when there's none).</summary>
+    public static void Update(IList<Enemy> inside, float now, float dt)
+    {
+        foreach (var l in Live.Values) l.Inside = false;
+        int n = 0;
+        foreach (var e in inside)
+        {
+            if (e == null) continue;
+            if (!Live.TryGetValue(e.Pointer, out var l))
+            {
+                if (n + Live.Count >= MaxEnemies) continue;
+                l = Make(e);
+                if (l == null) continue;
+                Live[e.Pointer] = l;
+            }
+
+            n++;
+            l.Inside = true;
+        }
+
+        if (Live.Count == 0) return;
+        float pulse = 0.825f + 0.175f * Mathf.Sin(now * 0.8f * 2f * Mathf.PI); // 0.65 .. 1.0 at 0.8 Hz
+        List<IntPtr>? done = null;
+        foreach (var kv in Live)
+        {
+            var l = kv.Value;
+            bool alive = l.Go != null && l.Go.activeInHierarchy;
+            l.Fade = alive && l.Inside ? Mathf.Min(1f, l.Fade + dt / FadeIn) : Mathf.Max(0f, l.Fade - dt / FadeOut);
+            if (!alive || l.Fade <= 0f && !l.Inside)
+            {
+                Restore(l); // gone (pooled or dead) or faded out: its own materials back at once
+                (done ??= new List<IntPtr>()).Add(kv.Key);
+                continue;
+            }
+
+            try
+            {
+                Apply(l, pulse);
+            }
+            catch (Exception ex)
+            {
+                ModLog.ErrorThrottled("goldrim", ex, Time.realtimeSinceStartup, 30f);
+            }
+        }
+
+        if (done != null)
+            foreach (var k in done)
+                Live.Remove(k);
+    }
+
+    public static void Clear()
+    {
+        foreach (var l in Live.Values) Restore(l);
+        Live.Clear();
+    }
+
+    private static Lit? Make(Enemy e)
+    {
+        var root = e.visualsRoot != null ? e.visualsRoot : e.transform;
+        var l = new Lit { Go = e.gameObject };
+        foreach (var r in root.GetComponentsInChildren<Renderer>(false))
+        {
+            if (r == null || !r.enabled) continue;
+            if (r.TryCast<SkinnedMeshRenderer>() == null && r.TryCast<MeshRenderer>() == null) continue;
+            var mats = r.sharedMaterials;
+            if (mats == null || mats.Length == 0) continue;
+            var rim = new Material?[mats.Length];
+            bool any = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var m = mats[i];
+                if (m == null) continue;
+                if (!m.HasProperty("_DarkCorruption") || !m.HasProperty("_DarkGlow"))
+                {
+                    if (m.shader != null && Skipped.Add(m.shader.name)) ModLog.Info($"Gold rim: shader '{m.shader.name}' (on '{e.gameObject.name}') has no rim; left as it is.");
+                    continue;
+                }
+
+                if (m.GetFloat("_DarkCorruption") > 0.01f) continue; // already corrupted: the game's own look wins
+                var c = new Material(m) { name = m.name + "_HourglassGoldRim" };
+                c.hideFlags = HideFlags.HideAndDontSave;
+                // the corruption's dark albedo and emission are the enemy's normal ones: only the rim changes
+                if (c.HasProperty("_BaseMap") && c.HasProperty("_DarkColor")) c.SetTexture("_DarkColor", c.GetTexture("_BaseMap"));
+                if (c.HasProperty("_EmissionMap") && c.HasProperty("_DarkEmmision")) c.SetTexture("_DarkEmmision", c.GetTexture("_EmissionMap"));
+                c.SetFloat("_DarkCorruption", 0f);
+                rim[i] = c;
+                any = true;
+            }
+
+            if (!any) continue;
+            l.Slots.Add(new Slot { R = r, Original = mats, Rim = rim });
+        }
+
+        if (l.Slots.Count == 0) return null;
+        foreach (var s in l.Slots)
+        {
+            var arr = new Il2CppReferenceArray<Material>(s.Original.Length);
+            for (int i = 0; i < arr.Length; i++) arr[i] = s.Rim[i] ?? s.Original[i];
+            s.R.sharedMaterials = arr;
+        }
+
+        if (_logged++ < 6) ModLog.Info($"Gold rim on '{e.gameObject.name}': {l.Slots.Count} renderer(s), shader '{l.Slots[0].Original[0]?.shader?.name}'.");
+        return l;
+    }
+
+    private static void Apply(Lit l, float pulse)
+    {
+        _mpb ??= new MaterialPropertyBlock();
+        float k = l.Fade * Strength;
+        foreach (var s in l.Slots)
+        {
+            if (s.R == null) continue;
+            // the game's hit flash wins: while the renderer's block has it on, the rim steps back
+            s.R.GetPropertyBlock(_mpb);
+            bool flashing = _mpb.HasFloat("_HitFlash") && _mpb.GetFloat("_HitFlash") > 0.01f;
+            float kk = flashing ? 0f : k;
+            foreach (var m in s.Rim)
+            {
+                if (m == null) continue;
+                m.SetFloat("_DarkCorruption", kk);
+                m.SetColor("_DarkGlow", Gold * pulse);
+            }
+        }
+    }
+
+    private static void Restore(Lit l)
+    {
+        foreach (var s in l.Slots)
+        {
+            if (s.R != null) s.R.sharedMaterials = s.Original;
+            foreach (var m in s.Rim)
+                if (m != null)
+                    UObject.Destroy(m);
+        }
+
+        l.Slots.Clear();
+    }
+}

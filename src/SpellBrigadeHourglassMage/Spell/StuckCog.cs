@@ -116,7 +116,7 @@ internal sealed class StuckCog
         if (_haloGo != null)
         {
             _haloGo.SetActive(halo > 0.01f);
-            var c = _look.Base;
+            var c = _look.Halo; // 0.9.3: the element's halo colour (DarkDouble: its deep purple rim, not the near-black core)
             if (halo > 0.01f) SpellMaterials.SetColor(_halo, new Color(c.R * halo, c.G * halo, c.B * halo, halo));
         }
     }

@@ -20,7 +20,15 @@ internal static class DotGuard
     {
         Hook(harmony, typeof(FireEffectHandler), nameof(FireEffectHandler.HandleDamageTick), "FireEffectHandler.HandleDamageTick");
         Hook(harmony, typeof(HomingTornado), nameof(HomingTornado.TickDamage), "HomingTornado.TickDamage");
-        Hook(harmony, typeof(Explosion), nameof(Explosion.TickDamage), "Explosion.TickDamage");
+        // Explosion.TickDamage(DamageInfo, ExplosionEffectOnCaster) is a coroutine: the damage is dealt in its iterator's
+        // MoveNext (Explosion+_TickDamage_d__14), so that is what gets marked (0.9.3: the old parameterless lookup found
+        // nothing and warned on every launch)
+        Type? iter = null;
+        foreach (var t in typeof(Explosion).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
+            if (t.Name.Contains("TickDamage"))
+                iter = t;
+        if (iter != null) Hook(harmony, iter, "MoveNext", "Explosion.TickDamage (its coroutine)");
+        else ModLog.Info("Borrowed Time: Explosion.TickDamage has no coroutine class in this game version; nothing to mark there.");
     }
 
     private static void Hook(Harmony harmony, Type type, string name, string label)
@@ -29,9 +37,15 @@ internal static class DotGuard
         {
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
             var m = type.GetMethod(name, flags, null, Type.EmptyTypes, null);
-            if (m == null || !NativeCode.CanPatch(m, label, out var why))
+            if (m == null)
             {
-                ModLog.Warn($"Borrowed Time: not marking {label} as damage over time; its ticks may count as hits on a wound.");
+                ModLog.Info($"Borrowed Time: {label} isn't in this game version; nothing to mark there.");
+                return;
+            }
+
+            if (!NativeCode.CanPatch(m, label, out var why))
+            {
+                ModLog.Info($"Borrowed Time: {label} can't be patched in this build ({why}); its ticks may count as hits on a wound.");
                 return;
             }
 

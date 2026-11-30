@@ -40,6 +40,20 @@ internal static class ElementColorsGame
                 };
             final = orb != null || Time.realtimeSinceStartup > 120f; // the prefabs load with the run: keep trying a while
             look = orb ?? ElementLook.For(v);
+            // 0.9.3 (Stefan: Dark+Dark too pink): the DarkDouble Orb's Glow is plain white (Default-Particle), so the
+            // table's single-Dark magenta was used. What the vanilla DarkDouble Orb and Sawblade show: a near-black core
+            // (orb_dark_double _Core_Color 0, _BaseColor 0.22 grey), a deep purple rim (_OuterColor 0.11, 0.05, 0.23)
+            // and dark violet-grey sparks (SawBlade_dots_Dark_Double 0.12, 0.10, 0.20). No theme colour anywhere.
+            if (v == 16)
+            {
+                look = new ElementColors("DarkDouble",
+                    Core1: new Rgb(0.08f, 0.04f, 0.16f), Core2: new Rgb(0.11f, 0.05f, 0.23f),
+                    Swirl1: new Rgb(0.66f, 0.30f, 1.38f), Swirl2: new Rgb(0.33f, 0.15f, 0.69f),
+                    Spark: new Rgb(0.36f, 0.30f, 0.60f), Halo: new Rgb(0.33f, 0.15f, 0.69f), Trail: new Rgb(0.33f, 0.15f, 0.69f));
+                final = true;
+                ModLog.Info("Borrowed Time: DarkDouble colours from the vanilla DarkDouble Orb/Sawblade materials (field near-black core, " +
+                            "swirl/halo/trail the deep purple rim _OuterColor, sparks the Sawblade's dark dots); the trail itself is the vanilla Sawblade_Dark_double's; no ThemeResource colour.");
+            }
             // combos: the vanilla combo glow as the field, the swirl from the half that differs most from it
             if (split is { } s && s.First != s.Second)
             {

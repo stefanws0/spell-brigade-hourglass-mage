@@ -30,6 +30,16 @@ public enum DialStyleMode
     Shrine,
 }
 
+/// <summary>How the enemies a Last Grain bubble slows look (0.9.3).</summary>
+public enum SlowedLookMode
+{
+    /// <summary>A gold rim light (the enemy shader's own fresnel rim, gold), pulsing.</summary>
+    GoldRim,
+
+    /// <summary>The 0.8.x sand around them.</summary>
+    Sand,
+}
+
 public enum VertexColorMode
 {
     None,
@@ -66,6 +76,7 @@ internal static class ModConfig
     /// <summary>True when this start moved the old default DialStyle (Game) to BrassSepia.</summary>
     public static bool DialStyleMigrated;
     public static ConfigEntry<bool> ShrineBorder = null!, ShrineStrokes = null!, TimeGhosts = null!;
+    public static ConfigEntry<SlowedLookMode> SlowedLook = null!;
     public static ConfigEntry<float> SepiaStrength = null!;
     public static ConfigEntry<bool> FeelShake = null!, FeelSounds = null!, FeelHaptics = null!, FeelSnapshot = null!;
     public static ConfigEntry<string> SoundActivation = null!, SoundTick = null!, SoundFinalTick = null!, SoundEnd = null!, SoundSnapshot = null!;
@@ -129,6 +140,8 @@ internal static class ModConfig
         ShrineBorder = cfg.Bind("Visual", "ShrineBorder", true,
             "0.9.2: the shrine border around Last Grain's dial: one ring of painted brass plates with gold glowing gaps, the game's magic-circle edge and a low gold wall.");
         ShrineStrokes = cfg.Bind("Visual", "ShrineStrokes", false, "DialStyle Shrine only: the 0.9.1 brushed ticks and hand.");
+        SlowedLook = cfg.Bind("Visual", "SlowedLook", SlowedLookMode.GoldRim,
+            "0.9.3: how the enemies a Last Grain bubble slows look: GoldRim (a pulsing gold rim light, always gold) or Sand (the 0.8.x sand).");
         TimeGhosts = cfg.Bind("Visual", "TimeGhosts", false,
             "Gold afterimages behind slowed enemies instead of the sand (0.9.1 experiment, off: a replacement for the sand is being designed).");
         SepiaStrength = cfg.Bind("Visual", "SepiaStrength", 0.7f,

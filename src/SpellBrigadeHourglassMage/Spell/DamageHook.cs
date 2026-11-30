@@ -85,8 +85,21 @@ internal static class DamageHook
 
             float after = __instance.CurrentHealth;
             float lost = Math.Max(0f, __state - after);
+            var spellInfo = damageSource != null ? damageSource.TryCast<PlayerSpellDamageInfo>() : null;
+            // 0.9.3: the wound's own procs (its ricochet's bounces, the effects of its small hits and pop: tagged) and
+            // the Earth bursts of a wound's Earth pop never feed a wound or stick a cog
+            bool woundProc = WoundSystem.IsWoundHit(spellInfo);
+            bool burst = ElementsMod.Bursting;
+            bool woundBurst = burst && WoundSystem.FromWoundEarth(__instance.transform.position);
+            if (woundProc || woundBurst)
+            {
+                if (lost > 0f && WoundSystem.HasWound(__instance))
+                    WoundSystem.OnSuppressed(__instance, woundBurst ? "Earth burst of a wound's pop" : $"{(spellInfo != null ? spellInfo.Element : ElementType.None)} proc of a wound");
+                return;
+            }
+
             // a hit on a wounded enemy (any source; damage-over-time ticks don't count) adds a tick
-            if (lost > 0f && !DotGuard.Active && WoundSystem.HasWound(__instance)) WoundSystem.OnDamage(__instance, lost, SourceKey(damageSource));
+            if (lost > 0f && !DotGuard.Active && WoundSystem.HasWound(__instance)) WoundSystem.OnDamage(__instance, lost, SourceKey(damageSource), Kind(damageSource, burst));
             // Dark (toggle): a corrupted wounded enemy's damage to other enemies goes into its own wound
             if (lost > 0f && damageSource != null)
             {
@@ -94,8 +107,8 @@ internal static class DamageHook
                 if (fromEnemy != null) WoundSystem.OnEnemyDealtDamage(fromEnemy.AttackerObjectId, lost);
             }
 
-            if (after <= 0f || damageSource == null) return;
-            var spell = damageSource.TryCast<PlayerSpellDamageInfo>();
+            if (after <= 0f || damageSource == null || burst) return; // an Earth burst is no cog hit
+            var spell = spellInfo;
             if (spell == null || spell.Spell != Horatios.Host || !Horatios.IsHoratio(spell.OwnerClientId)) return;
             _boltHits++;
             if (!_sawBolt)
@@ -122,6 +135,17 @@ internal static class DamageHook
         var e = d.TryCast<EnemyDamageInfo>();
         if (e != null) return 2_000_000L + (long)e.AttackerObjectId;
         return d.GetIl2CppType().Name.GetHashCode();
+    }
+
+    /// <summary>What kind of hit it was, for the per-second wound log.</summary>
+    private static string Kind(DamageInfo? d, bool burst)
+    {
+        if (d == null) return "unknown";
+        if (burst) return "Earth burst";
+        var s = d.TryCast<PlayerSpellDamageInfo>();
+        if (s != null) return $"{s.Spell}{(s.Element != ElementType.None ? " " + s.Element : "")}";
+        if (d.TryCast<EnemyDamageInfo>() != null) return "enemy";
+        return d.GetIl2CppType().Name;
     }
 
     public static string Stats() => $"{_calls} enemy damage events, {_boltHits} bolt hits";

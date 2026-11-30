@@ -18,14 +18,16 @@ using UObject = UnityEngine.Object;
 ///     MagicCircle_b in memory (each plate shows a window of its stone detail; the mod ships no game art), tinted dark
 ///     brass so the gold pops; over them a shading layer (darker bevels along the inner and outer edges, a light top
 ///     edge, each plate ±10 % brightness) and a gold glowing rim;
-///  3. the game's MagicGlow edge plane (MagicCircleEdge) at the rim, alpha 0.5;
+///  3. the bright band of the game's MagicGlow edge (MagicCircleEdge) on a ring over the plates, alpha 0.5;
 ///  4. the game shrine's MagicCone wall (its MagicCircleVfxWall mesh and gradient), low (0.35 m) and gold;
 ///  5. (Visual.ShrineStrokes, off) the 0.9.1 brushed ticks and hand, only when the shrine stands alone.
 /// At the end the wall drops and the ring flashes (the wounds' ripple is WoundSystem's).
 /// </summary>
 internal sealed class ShrineVisual : IGrainVisual
 {
-    private static readonly Color StoneTint = new(1.1f, 0.78f, 0.38f, 1f);     // the game's grey-green stone -> about (0.62, 0.45, 0.20)
+    // the game's stone albedo is dark (about 80, 80, 64 of 255 where the windows sit; 0.9.2 capture: near-black plates):
+    // x (2.0, 1.45, 0.8) gives about (0.62, 0.45, 0.20) before lighting
+    private static readonly Color StoneTint = new(2.0f, 1.45f, 0.8f, 1f);
     private static readonly Color OwnTint = new(0.65f, 0.58f, 0.43f, 1f);      // the fallback ShrinePlate.png brass -> the same
     private static readonly Color RimGold = new(3.2f, 2.1f, 0.42f, 1f);
     private static readonly Color GapTint = new(1.0f, 0.78f, 0.3f, 1f);
@@ -49,7 +51,6 @@ internal sealed class ShrineVisual : IGrainVisual
     private const float WinU = 0.13f, WinV = 0.045f;
 
     // the vanilla shrine's proportions (crawl): stones 7.14 m, edge plane 7.98 m, wall 3.034 x a 1.025 m mesh radius, 0.891 m tall
-    private const float EdgeOverStones = 7.98f / 7.14f;
     private const float WallMeshRadius = 1.025f, WallMeshHeight = 0.891f, WallRadius = 0.95f, WallHeight = 0.35f;
     private const float Intro = 0.3f, EndTime = 0.5f;
     private const float HandLen = 0.62f, HandWidth = 0.2f, HubAt = 0.11f;
@@ -66,7 +67,7 @@ internal sealed class ShrineVisual : IGrainVisual
     private float _lastT, _radius = 1f, _endAt = -1f, _tickAt = -10f;
 
     private static readonly List<ShrineVisual> Ending = new();
-    private static Mesh? _gameUvPlates, _ownUvPlates, _shadeMesh, _rimMesh, _gapMesh;
+    private static Mesh? _gameUvPlates, _ownUvPlates, _shadeMesh, _rimMesh, _gapMesh, _edgeMesh;
     private static Texture2D? _band;
     private static bool _loggedParts;
 
@@ -119,12 +120,10 @@ internal sealed class ShrineVisual : IGrainVisual
 
         // 3. the edge plane (the game's magiccircle_edge material: MagicCircleEdge on MagicGlow)
         _edgeMat = GameVfx.Glow("ShrineEdge", GameVfx.Texture("MagicCircleEdge"), EdgeTint, EdgeGlow, 2502, edge: true);
-        if (_edgeMat != null)
-        {
-            var go = Fx.Primitive(PrimitiveType.Plane, "Edge", _root.transform, _edgeMat);
-            go.transform.localPosition = new Vector3(0f, 0.05f, 0f);
-            _edge = go.transform;
-        }
+        // 0.9.3: only the texture's bright band (radius 0.62-0.82 of it) on a ring over the plates, never the whole plane
+        // (0.9.2 capture: the full plane washed the whole inside yellow, and white at the end flash)
+        _edgeMesh ??= BandRing(PlateIn - 0.03f, PlateOut + 0.05f, 0.31f, 0.41f);
+        if (_edgeMat != null) _edge = MeshBuild.Part(_root.transform, "Edge", _edgeMesh, _edgeMat, new Vector3(0f, 0.05f, 0f));
 
         // 4. the wall: the shrine's own mesh and MagicCone material, gold
         var wallMesh = GameVfx.FindMesh("MagicCircleVfxWall");
@@ -245,15 +244,9 @@ internal sealed class ShrineVisual : IGrainVisual
     private void Layout(float radius, float grow, float wall)
     {
         float s = radius * (0.92f + 0.08f * grow);
-        foreach (var p in new[] { _plates, _shade, _rim, _gap })
+        foreach (var p in new[] { _plates, _shade, _rim, _gap, _edge })
             if (p != null)
                 p.localScale = new Vector3(s, 1f, s);
-        if (_edge != null)
-        {
-            // the vanilla edge plane is 7.98 m for 7.14 m of stones: the same over our plate ring's outer edge
-            float e = EdgeOverStones * 2f * PlateOut * radius / 10f; // the Plane primitive is 10 m across
-            _edge.localScale = new Vector3(e, 1f, e);
-        }
 
         if (_wall != null)
         {
@@ -357,7 +350,7 @@ internal sealed class ShrineVisual : IGrainVisual
             Fx.SetColor(v._rimMat, RimGold * (1f + 2.5f * flash) * (1f - u) * k);
             Fx.SetColor(v._shadeMat, new Color(1f, 1f, 1f, 1f - u));
             GameVfx.SetGlow(v._gapMat, Color.white, GapGlow * 2f, Mathf.Clamp01(0.6f + 0.4f * flash) * (1f - u) * k);
-            GameVfx.SetGlow(v._edgeMat, Color.white, EdgeGlow * 2.5f, Mathf.Clamp01(0.5f + 0.5f * flash) * (1f - u * u) * k);
+            GameVfx.SetGlow(v._edgeMat, Color.Lerp(EdgeTint, Color.white, 0.5f), EdgeGlow * 2f, Mathf.Clamp01(0.5f + 0.4f * flash) * (1f - u * u) * k);
             GameVfx.SetGlow(v._tickHalo, HaloTint, HaloGlow, (0.6f + 0.4f * flash) * (1f - u) * k);
             GameVfx.SetGlow(v._tickMat, CoreTint, CoreGlow, (1f - u) * k);
             GameVfx.SetGlow(v._handHalo, HaloTint, HaloGlow, (1f - u) * k);
@@ -512,6 +505,46 @@ internal sealed class ShrineVisual : IGrainVisual
         }
 
         var m = MeshBuild.New("HourglassMage_ShrineGap");
+        m.vertices = v;
+        m.uv = uv;
+        m.triangles = tris;
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        return m;
+    }
+
+    /// <summary>
+    /// A flat ring (radius 1 = R) from <paramref name="r0"/> to <paramref name="r1"/> whose UVs take the radial band
+    /// <paramref name="t0"/>..<paramref name="t1"/> (texture half-widths) of a round texture centred at 0.5.
+    /// </summary>
+    private static Mesh BandRing(float r0, float r1, float t0, float t1)
+    {
+        const int n = 128;
+        var v = new Il2CppStructArray<Vector3>((n + 1) * 2);
+        var uv = new Il2CppStructArray<Vector2>((n + 1) * 2);
+        var tris = new Il2CppStructArray<int>(n * 6);
+        for (int k = 0; k <= n; k++)
+        {
+            float a = 2f * Mathf.PI * k / n, sx = Mathf.Sin(a), cz = Mathf.Cos(a);
+            v[k * 2] = new Vector3(sx * r0, 0f, cz * r0);
+            v[k * 2 + 1] = new Vector3(sx * r1, 0f, cz * r1);
+            uv[k * 2] = new Vector2(0.5f + sx * t0, 0.5f + cz * t0);
+            uv[k * 2 + 1] = new Vector2(0.5f + sx * t1, 0.5f + cz * t1);
+        }
+
+        int ti = 0;
+        for (int k = 0; k < n; k++)
+        {
+            int i0 = k * 2;
+            tris[ti++] = i0;
+            tris[ti++] = i0 + 1;
+            tris[ti++] = i0 + 2;
+            tris[ti++] = i0 + 2;
+            tris[ti++] = i0 + 1;
+            tris[ti++] = i0 + 3;
+        }
+
+        var m = MeshBuild.New("HourglassMage_ShrineEdge");
         m.vertices = v;
         m.uv = uv;
         m.triangles = tris;

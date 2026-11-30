@@ -30,9 +30,92 @@ internal static class WoundSystem
         public List<Renderer>? Body;
         public Vector3 LastPos;
         public float LastRicochet = -10f;
+
+        // 0.9.3: what fed this wound in the last second (logged once a second when anything happened)
+        public readonly Dictionary<string, int> TicksBy = new();
+        public int Suppressed;
+        public float LogAt;
+    }
+
+    /// <summary>
+    /// 0.9.3: the SpellId every hit the wound itself makes carries (its small hits, the pop, the Lightning ricochet).
+    /// The game passes the same info (or a shallow clone, which keeps the id) on to the element effects those hits set
+    /// off, so their ricochet bounces carry it too: <see cref="DamageHook"/> never counts a tagged hit as a tick or as a
+    /// cog hit, which breaks the loop where a wound's Lightning ricochet fed the other wounds, whose ricochets fed it.
+    /// </summary>
+    public static readonly Il2CppSystem.Guid WoundTag = Il2CppSystem.Guid.Parse("b0e7a11c-0b5e-4f1d-9c6e-7d1a2b3c4d5e");
+
+    /// <summary>A hit made by the wound itself, tagged (<see cref="WoundTag"/>).</summary>
+    private static PlayerSpellDamageInfo WoundInfo(ulong owner, IPlayerStats stats, float damage, ElementType element, bool rollCrit)
+    {
+        var info = new PlayerSpellDamageInfo(owner, Horatios.Host, stats) { Damage = damage, Element = element };
+        info.SpellId = WoundTag;
+        if (!rollCrit) info.CriticalChance = 0f; // the crit is already decided (or there is none): never rolled again
+        return info;
+    }
+
+    public static bool IsWoundHit(PlayerSpellDamageInfo? info) => info != null && info.SpellId == WoundTag;
+
+    /// <summary>From the damage hook: a wound-originated proc landed on a wounded enemy and was not counted.</summary>
+    public static void OnSuppressed(EnemyHealthContainer hc, string what)
+    {
+        var w = Book.Get(Key(hc));
+        if (w == null) return;
+        w.Payload.Suppressed++;
+        SuppressedKinds.Add(what);
+        LogFeed(w);
+    }
+
+    private static readonly HashSet<string> SuppressedKinds = new();
+
+    private static void LogFeed(Wound<Refs> w)
+    {
+        float now = Time.time;
+        if (now < w.Payload.LogAt) return;
+        var p = w.Payload;
+        if (p.TicksBy.Count == 0 && p.Suppressed == 0)
+        {
+            p.LogAt = now + 1f;
+            return;
+        }
+
+        var parts = new List<string>();
+        foreach (var kv in p.TicksBy) parts.Add($"{kv.Value} from {kv.Key}");
+        ModLog.Info($"Borrowed Time: wound on '{(p.Health != null ? p.Health.gameObject.name : "?")}' last second: +{Sum(p.TicksBy)} tick(s) " +
+                    $"({(parts.Count > 0 ? string.Join(", ", parts) : "none")}), {p.Suppressed} wound proc(s) suppressed" +
+                    $"{(SuppressedKinds.Count > 0 ? " (" + string.Join(", ", SuppressedKinds) + ")" : "")}; now {w.Ticks} ticks.");
+        p.TicksBy.Clear();
+        p.Suppressed = 0;
+        SuppressedKinds.Clear();
+        p.LogAt = now + 1f;
+    }
+
+    private static int Sum(Dictionary<string, int> d)
+    {
+        int n = 0;
+        foreach (var v in d.Values) n += v;
+        return n;
     }
 
     private static readonly WoundBook<Refs> Book = new();
+
+    /// <summary>Where and when a wound popped with Earth (the Elements mod's cracks burst there a moment later).</summary>
+    public static readonly List<(Vector3 At, float Time)> EarthPops = new();
+
+    /// <summary>A burst hit at <paramref name="p"/> now comes from a wound's Earth pop (within 4 m and 3 s of one).</summary>
+    public static bool FromWoundEarth(Vector3 p)
+    {
+        float now = Time.time;
+        EarthPops.RemoveAll(x => now - x.Time > 3f);
+        foreach (var (at, _) in EarthPops)
+        {
+            var d = at - p;
+            d.y = 0f;
+            if (d.sqrMagnitude < 16f) return true;
+        }
+
+        return false;
+    }
     private static BorrowedTimeSettings _s = new();
     private static int _loggedSticks, _loggedPops, _errors;
     private static bool _grainHooked;
@@ -188,7 +271,7 @@ internal static class WoundSystem
     /// From the damage hook: <paramref name="hc"/> lost <paramref name="lost"/> health from <paramref name="source"/>
     /// (not a damage-over-time tick). Each source adds at most one tick per 0.1 s.
     /// </summary>
-    public static void OnDamage(EnemyHealthContainer hc, float lost, long source)
+    public static void OnDamage(EnemyHealthContainer hc, float lost, long source, string kind = "?")
     {
         var w = Book.Get(Key(hc));
         if (w == null) return;
@@ -198,6 +281,8 @@ internal static class WoundSystem
         if (LastTick.Count > 4096) LastTick.Clear();
         if (!Book.Record(w.Enemy, lost, _s.Mode, _s.WoundRecord, _s.MaxTicks)) return;
         w.Payload.Cog?.Hit();
+        w.Payload.TicksBy[kind] = (w.Payload.TicksBy.TryGetValue(kind, out var had) ? had : 0) + 1;
+        LogFeed(w);
         if (SpellConfig.VerboseLog.Value)
             ModLog.Info(FormattableString.Invariant($"Borrowed Time: recorded {lost * _s.WoundRecord:0.#} of {lost:0.#} on '{hc.gameObject.name}' ({w.Recorded:0.#})."));
         // Lightning: every tick sets off the vanilla Lightning ricochet from this enemy (at most 4 a second)
@@ -237,7 +322,8 @@ internal static class WoundSystem
         Paying = true;
         try
         {
-            hb.Hit(new PlayerSpellDamageInfo(w.Owner, Horatios.Host, id.Stats) { Damage = dmg, Element = w.Payload.Element, CriticalChance = 0f });
+            // 0.9.3 (balance): the small hits set off no element effect (Element None) and never roll a crit
+            hb.Hit(WoundInfo(w.Owner, id.Stats, dmg, ElementType.None, rollCrit: false));
         }
         finally
         {
@@ -314,11 +400,7 @@ internal static class WoundSystem
         Paying = true;
         try
         {
-            var info = new PlayerSpellDamageInfo(w.Owner, Horatios.Host, playerStats)
-            {
-                Damage = amount,
-                Element = w.Payload.Element,
-            };
+            var info = WoundInfo(w.Owner, playerStats, amount, w.Payload.Element, rollCrit: true);
             if (SpellConfig.PayoutAsCrit.Value)
             {
                 // a certain crit, its damage bonus cancelled: the game's crit number, the same amount
@@ -334,6 +416,7 @@ internal static class WoundSystem
                 info.CriticalChance = info.CriticalChance > 1.5f || info.CriticalDamage > 10f ? 100f : 1f;
                 if (critMult > 1.0001f) info.Damage = amount / critMult;
             }
+            else info.CriticalChance = 0f; // a plain number: no second roll on top of the recorded hits
 
             hb.Hit(info);
         }
@@ -343,6 +426,7 @@ internal static class WoundSystem
         }
 
         LastPopAt = Time.time;
+        if ((int)w.Payload.Element is 101 or 102) EarthPops.Add((at, Time.time));
         if (SpellConfig.VerboseLog.Value || _loggedPops < 8)
         {
             _loggedPops++;
@@ -409,7 +493,7 @@ internal static class WoundSystem
         Paying = true;
         try
         {
-            var info = new PlayerSpellDamageInfo(w.Owner, Horatios.Host, identity.Stats) { Damage = damage, Element = w.Payload.Element };
+            var info = WoundInfo(w.Owner, identity.Stats, damage, w.Payload.Element, rollCrit: false);
             exec.Execute(damage, info, hc);
         }
         finally
