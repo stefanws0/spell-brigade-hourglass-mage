@@ -1,0 +1,99 @@
+namespace SpellBrigadeHourglassMage.Spell;
+
+using System;
+
+/// <summary>
+/// Temporal Wound (0.8.0, Stefan's pick): the cog sticks in the enemy, records a share of all the damage it takes, and
+/// pops for that as one hit. Its look and timing as plain functions (tested).
+/// </summary>
+public static class WoundMath
+{
+    /// <summary>The vanilla Sawblade's blade spin: its "Rotation" clip turns SawBlade/Blades 360° in 0.8333 s.</summary>
+    public const float CogSpin = 432f;
+
+    public const float SquashTime = 0.08f;
+    public const float PulseTime = 0.08f;
+    public const float PulseScale = 1.06f;
+    public const float SpinStart = -120f;   // degrees per second, backwards while recording
+    public const float SpinFull = -600f;
+    public const float GrowTo = 1.6f;
+    public const float PopTime = 0.45f;
+    public const float PopHeight = 1.2f;
+    public const float RingTime = 0.35f;
+    public const float RingFrom = 0.3f;     // metres
+    public const float RingTo = 1.4f;
+    public const float ExtendBy = 1f;
+    public const float MaxStagger = 0.06f;
+
+    private static float Clamp01(float x) => x < 0f ? 0f : x > 1f ? 1f : x;
+
+    /// <summary>What a hit of <paramref name="damage"/> adds to the recording (junk and healing add nothing).</summary>
+    public static float Record(float recorded, float damage, float share)
+    {
+        if (damage <= 0f || share <= 0f || float.IsNaN(damage) || float.IsInfinity(damage)) return recorded;
+        return recorded + damage * share;
+    }
+
+    /// <summary>
+    /// The wound's payout by the mode: PercentOfDamage = what it recorded; HitTicks = ticks x the cog's damage x its
+    /// Chain scale. The one place the amount is decided.
+    /// </summary>
+    public static float Payout<T>(Wound<T> w, WoundMode mode) =>
+        mode == WoundMode.HitTicks ? w.Ticks * Math.Max(0f, w.TickDamage) * w.Scale : w.Recorded;
+
+    /// <summary>The wound's fill 0..1 for the cog's look, by the mode (HitTicks: ticks / max ticks).</summary>
+    public static float Fill<T>(Wound<T> w, WoundMode mode, int maxTicks, float growAt) =>
+        mode == WoundMode.HitTicks ? Clamp01((float)w.Ticks / Math.Max(1, maxTicks)) : Fill(w.Recorded, w.MaxHealth, growAt);
+
+    /// <summary>The cog's fill 0..1: the recording against <paramref name="growAt"/> x the enemy's max health.</summary>
+    public static float Fill(float recorded, float maxHealth, float growAt)
+    {
+        float full = Math.Max(1f, maxHealth) * Math.Max(0.01f, growAt);
+        return Clamp01(recorded / full);
+    }
+
+    /// <summary>Backwards spin in degrees per second: -120 empty, -600 full.</summary>
+    public static float Spin(float fill) => SpinStart + (SpinFull - SpinStart) * Clamp01(fill);
+
+    /// <summary>The stuck cog's scale: 1.0 empty, 1.6 full, ease-out.</summary>
+    public static float Scale(float fill)
+    {
+        float t = Clamp01(fill);
+        float e = 1f - (1f - t) * (1f - t);
+        return 1f + (GrowTo - 1f) * e;
+    }
+
+    /// <summary>The field's brightness: x1.0 empty, x1.8 full (the colour itself stays at or below 1: no clipping).</summary>
+    public static float Emission(float fill) => 1f + 0.8f * Clamp01(fill);
+
+    /// <summary>A recorded hit pulses the cog: +6 % for 80 ms.</summary>
+    public static float Pulse(float sinceHit) => sinceHit >= 0f && sinceHit < PulseTime ? PulseScale : 1f;
+
+    /// <summary>The thrown cog's launch squash: 1.2 -> 1.0 over 80 ms.</summary>
+    public static float Squash(float age) => 1f + 0.2f * (1f - Clamp01(age / SquashTime));
+
+    /// <summary>The thrown cog's rotational smear for its spin: 0.4 at 1400°/s, 0.12 at the vanilla 432°/s, never under 0.05.</summary>
+    public static float SmearFade(float spin) => MathF.Max(0.05f, MathF.Min(0.4f, 0.4f * MathF.Abs(spin) / 1400f));
+
+    /// <summary>A new cog on an already wounded enemy: +1 s, never past <paramref name="max"/>.</summary>
+    public static float Extend(float duration, float max) => Math.Max(duration, Math.Min(max, duration + ExtendBy));
+
+    /// <summary>The pop: the cog flies up 1.2 m in a 0.45 s arc and fades. Returns height, sideways drift, alpha.</summary>
+    public static (float Up, float Side, float Alpha) Pop(float age)
+    {
+        float u = Clamp01(age / PopTime);
+        float up = PopHeight * (2f * u - u * u); // decelerating rise
+        return (up, 0.35f * u, 1f - u * u);
+    }
+
+    /// <summary>The pop ring: radius 0.3 -> 1.4 m in 0.35 s (ease-out), alpha 1 -> 0.</summary>
+    public static (float Radius, float Alpha) Ring(float age)
+    {
+        float u = Clamp01(age / RingTime);
+        float e = 1f - (1f - u) * (1f - u) * (1f - u);
+        return (RingFrom + (RingTo - RingFrom) * e, 1f - u);
+    }
+
+    /// <summary>When Last Grain ends, frozen wounds pop 0-60 ms apart by their distance from its centre (the ripple).</summary>
+    public static float Stagger(float distance, float radius) => radius <= 0f ? 0f : MaxStagger * Clamp01(distance / radius);
+}

@@ -73,4 +73,24 @@ internal static class MeshBuild
         mr.receiveShadows = false;
         return go.transform;
     }
+
+    /// <summary>Sets a flat XY mesh from <see cref="Shapes"/> output; UV = 0.5 + position x <paramref name="uvScale"/>.</summary>
+    public static void Fill(Mesh mesh, (float[] Xy, int[] Tris) shape, float uvScale = 1f)
+    {
+        mesh.Clear();
+        int n = shape.Xy.Length / 2;
+        if (n == 0) return;
+        var v = new Il2CppStructArray<Vector3>(n);
+        var uv = new Il2CppStructArray<Vector2>(n);
+        for (int i = 0; i < n; i++)
+        {
+            float x = shape.Xy[i * 2], y = shape.Xy[i * 2 + 1];
+            v[i] = new Vector3(x, y, 0f);
+            uv[i] = new Vector2(0.5f + x * uvScale, 0.5f + y * uvScale);
+        }
+
+        mesh.vertices = v;
+        mesh.uv = uv;
+        mesh.triangles = (Il2CppStructArray<int>)shape.Tris;
+    }
 }

@@ -1,0 +1,150 @@
+namespace SpellBrigadeHourglassMage.Spell;
+
+using System;
+using System.Collections.Generic;
+
+/// <summary>One cog stuck in one enemy.</summary>
+public sealed class Wound<T>
+{
+    public long Enemy;
+    public ulong Owner;
+    public float Start;
+    public float Duration;
+    public float Recorded;
+    public float MaxHealth;
+
+    /// <summary>HitTicks: hits counted so far, and the cog's own damage per tick (its hit damage when it stuck).</summary>
+    public int Ticks;
+    public float TickDamage;
+
+    /// <summary>Scales the record share (a Chain bounce records 0.75x of the one before it).</summary>
+    public float Scale = 1f;
+
+    /// <summary>The cast this cog came from (one visited set per cast) and how many Chain bounces deep it is.</summary>
+    public long CastId;
+    public int Depth;
+
+    /// <summary>Inside a Last Grain dial: the timer is paused (Start slides along), it still records.</summary>
+    public bool Frozen;
+
+    public T Payload = default!;
+
+    public float DueAt => Start + Duration;
+}
+
+/// <summary>
+/// Every live wound, host side. Rules (Temporal Wound spec): ONE wound per enemy (whoever threw the first cog); a new
+/// cog on a wounded enemy adds a second (up to the max) instead of sticking another; a wound records a share of ALL
+/// damage its enemy takes; it is due when its time runs out, unless it is frozen.
+/// </summary>
+public sealed class WoundBook<T>
+{
+    private readonly Dictionary<long, Wound<T>> _wounds = new();
+
+    public int Count => _wounds.Count;
+
+    public IEnumerable<Wound<T>> All => _wounds.Values;
+
+    public bool Has(long enemy) => _wounds.ContainsKey(enemy);
+
+    public Wound<T>? Get(long enemy) => _wounds.TryGetValue(enemy, out var w) ? w : null;
+
+    /// <summary>Sticks a new wound, or extends the one already there. Returns the wound and whether it is new.</summary>
+    public (Wound<T> Wound, bool New) Stick(long enemy, ulong owner, float now, float duration, float maxDuration, float maxHealth, Func<T> payload)
+    {
+        if (_wounds.TryGetValue(enemy, out var w))
+        {
+            w.Duration = WoundMath.Extend(w.Duration, maxDuration);
+            return (w, false);
+        }
+
+        w = new Wound<T>
+        {
+            Enemy = enemy, Owner = owner, Start = now, Duration = Math.Max(0.05f, duration), MaxHealth = maxHealth,
+            Payload = payload(),
+        };
+        _wounds[enemy] = w;
+        return (w, true);
+    }
+
+    /// <summary>Records <paramref name="share"/> of <paramref name="damage"/> on the enemy's wound (PercentOfDamage). False = no wound.</summary>
+    public bool Record(long enemy, float damage, float share) => Record(enemy, damage, WoundMode.PercentOfDamage, share, 0);
+
+    /// <summary>Records a hit on the enemy's wound by the mode's rule. False = no wound (or nothing to count).</summary>
+    public bool Record(long enemy, float damage, WoundMode mode, float share, int maxTicks)
+    {
+        if (!_wounds.TryGetValue(enemy, out var w)) return false;
+        if (damage <= 0f || float.IsNaN(damage) || float.IsInfinity(damage)) return false;
+        if (mode == WoundMode.HitTicks) w.Ticks = Math.Min(Math.Max(1, maxTicks), w.Ticks + 1);
+        else w.Recorded = WoundMath.Record(w.Recorded, damage, share * w.Scale);
+        return true;
+    }
+
+    /// <summary>Removes and returns the wounds whose time is up (frozen ones wait), earliest first.</summary>
+    public List<Wound<T>> TakeDue(float now)
+    {
+        var due = new List<Wound<T>>();
+        foreach (var w in _wounds.Values)
+            if (!w.Frozen && now >= w.DueAt)
+                due.Add(w);
+        due.Sort((a, b) => a.DueAt.CompareTo(b.DueAt));
+        foreach (var w in due) _wounds.Remove(w.Enemy);
+        return due;
+    }
+
+    public Wound<T>? Remove(long enemy)
+    {
+        if (!_wounds.TryGetValue(enemy, out var w)) return null;
+        _wounds.Remove(enemy);
+        return w;
+    }
+
+    public List<Wound<T>> Clear()
+    {
+        var all = new List<Wound<T>>(_wounds.Values);
+        _wounds.Clear();
+        return all;
+    }
+}
+
+/// <summary>Borrowed Time's red upgrades for Temporal Wound (ids the game's SpellVariant enum doesn't use).</summary>
+public static class WoundVariants
+{
+    public const int Overkill = 204;
+    public const int Chain = 205;
+    public const int Haste = 206;
+    public const int ExtraCog = 207;
+
+    public const float OverkillRange = 4f;
+    public const float ChainRange = 6f;
+    public const float HasteDuration = 3f;
+    public const float HasteSoloDuration = 1.5f;
+    public const float HasteCastSpeed = 1.25f;
+    public const float HasteReach = 12f;
+    public const float ExtraFan = 12f; // degrees
+
+    public static readonly int[] Ours = { Overkill, Chain, Haste, ExtraCog };
+
+    public static string Name(int v) => v switch
+    {
+        Overkill => "Overkill",
+        Chain => "Chain",
+        Haste => "Haste",
+        ExtraCog => "+1 Cog",
+        _ => "?",
+    };
+
+    public static string Description(int v) => v switch
+    {
+        Overkill => "When a wounded enemy dies early, its cog jumps to the nearest enemy within 4 m, keeping what it recorded; its timer starts again.",
+        Chain => "When a wound pops, its cog bounces on to the nearest enemy it hasn't wounded yet and records again (75% as much), up to 2 bounces.",
+        Haste => "Each cast also throws a cog at a teammate: +25% cast speed for 3 s. Solo: each pop hastes you for 1.5 s.",
+        ExtraCog => "Each cast throws one more cog, at the next-nearest enemy.",
+        _ => "",
+    };
+
+    public static int MaxStacks(int v) => 1;
+
+    /// <summary>The record scale of a cog <paramref name="depth"/> Chain bounces deep.</summary>
+    public static float ChainScale(int depth, float falloff) => (float)Math.Pow(Math.Max(0f, falloff), Math.Max(0, depth));
+}

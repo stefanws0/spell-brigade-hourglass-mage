@@ -19,6 +19,7 @@ internal static class BorrowedTime
         }
 
         DamageHook.Install(harmony);
+        DotGuard.Install(harmony);
         SpellUi.Install(harmony);
         SpellIconHook.Install(harmony);
         ProjectileLook.Install(harmony);
@@ -43,19 +44,18 @@ public class BorrowedTimeRunner : MonoBehaviour
         Run("bt-horatios", Horatios.Tick, real);
         Run("bt-ui", () => SpellUi.Tick(real), real);
         Run("bt-icons", SpellIconHook.EndFrame, real);
-        Run("bt-clocks", () => ClockSystem.Tick(now), real);
-        Run("bt-dying", () => PocketWatch.TickDying(now), real);
-        Run("bt-impact", () => ImpactFx.Tick(now), real);
+        Run("bt-wounds", () => WoundSystem.Tick(now), real);
         Run("bt-bursts", () => BurstFx.Tick(now), real);
+        Run("bt-popping", () => StuckCog.TickPopping(now), real);
         Run("bt-gears", () => ProjectileLook.Tick(Time.deltaTime), real);
         Run("bt-selftest", () => VisualSelfTest.Tick(real), real);
-        Run("bt-red", () => RedVariants.Tick(now), real);
+        Run("bt-upgrades", () => WoundUpgrades.Tick(now), real);
     }
 
     /// <summary>The test hotkeys' message for 3 s (top centre).</summary>
     public void OnGUI()
     {
-        var msg = RedVariants.Banner;
+        var msg = WoundUpgrades.Banner;
         if (msg.Length == 0) return;
         GUI.Label(new Rect(Screen.width / 2f - 400f, 40f, 800f, 30f), msg);
     }
@@ -63,7 +63,7 @@ public class BorrowedTimeRunner : MonoBehaviour
     public void LateUpdate()
     {
         var real = Time.realtimeSinceStartup;
-        Run("bt-watches", () => ClockSystem.LateTick(Time.time), real);
+        Run("bt-cogs", () => WoundSystem.LateTick(Time.time), real);
     }
 
     private static void Run(string key, Action a, float real)

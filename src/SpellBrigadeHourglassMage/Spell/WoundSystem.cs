@@ -1,0 +1,566 @@
+namespace SpellBrigadeHourglassMage.Spell;
+
+using System;
+using System.Collections.Generic;
+using SpellBrigadeHourglassMage.Game;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// <summary>
+/// Temporal Wound (0.8.0), host side (enemy health is the host's): a Borrowed Time cog that hits an enemy STICKS in it
+/// (<see cref="StuckCog"/>), records <see cref="BorrowedTimeSettings.WoundRecord"/> of ALL the damage that enemy takes
+/// from any source for <see cref="BorrowedTimeSettings.WoundDuration"/> s, then pops: the recording as ONE hit of the
+/// cast's element (through the game's own Hitbox.Hit with a PlayerSpellDamageInfo of that Horatio: crits, element,
+/// popups, kill credit), a ring and sparks, the bell. One wound per enemy; another cog on it adds a second.
+/// Dies early: the cog pops at once and the recording goes to the nearest enemy within TransferRadius (else it's lost);
+/// with Overkill the cog jumps there instead and keeps recording. Inside Last Grain wounds don't run out; they pop when
+/// the dial ends, rippling outwards. Lightning: every recorded hit sets off the vanilla Lightning ricochet from the
+/// wounded enemy. Clients don't see the stuck cogs yet.
+/// </summary>
+internal static class WoundSystem
+{
+    internal sealed class Refs
+    {
+        public EnemyHealthContainer Health = null!;
+        public Enemy? Enemy;
+        public ElementColors Look = ElementLook.Gold;
+        public ElementType Element;
+        public StuckCog? Cog;
+        public List<Renderer>? Body;
+        public Vector3 LastPos;
+        public float LastRicochet = -10f;
+    }
+
+    private static readonly WoundBook<Refs> Book = new();
+    private static BorrowedTimeSettings _s = new();
+    private static int _loggedSticks, _loggedPops, _errors;
+    private static bool _grainHooked;
+    private static long _casts;
+    private static readonly Dictionary<ulong, long> CurrentCast = new();
+    private static readonly HashSet<(long Cast, long Enemy)> Visited = new();
+
+    /// <summary>A new cast of <paramref name="owner"/> (its bolts just left): a new visited set for its cogs.</summary>
+    public static long NewCast(ulong owner)
+    {
+        long id = ++_casts;
+        CurrentCast[owner] = id;
+        if (Visited.Count > 8192) Visited.Clear();
+        return id;
+    }
+
+    /// <summary>Has a cog of cast <paramref name="cast"/> already been in this enemy?</summary>
+    public static bool WasVisited(long cast, EnemyHealthContainer hc) => Visited.Contains((cast, Key(hc)));
+
+    public static long CastOf(ulong owner) => CurrentCast.TryGetValue(owner, out var c) ? c : NewCast(owner);
+
+    /// <summary>True while the mod's own payout or ricochet is being dealt: that damage is never recorded again.</summary>
+    public static bool Paying { get; private set; }
+
+    public static bool IsHost { get; private set; }
+
+    public static BorrowedTimeSettings Settings => _s;
+
+    public static int Count => Book.Count;
+
+    public static float LastPopAt = -10f;
+
+    public static bool HasWound(EnemyHealthContainer hc) => Book.Has(Key(hc));
+
+    public static long Key(EnemyHealthContainer hc) => hc.Pointer.ToInt64();
+
+    public static void Tick(float now)
+    {
+        _s = SpellConfig.Settings();
+        var nm = NetworkManager.Singleton;
+        IsHost = Horatios.Active && nm != null && nm.IsServer && Horatios.Count > 0;
+        if (!IsHost)
+        {
+            if (Book.Count > 0) ClearAll();
+            return;
+        }
+
+        if (!_grainHooked)
+        {
+            _grainHooked = true;
+            LastGrainSystem.LastGrainEnded += OnGrainEnded;
+        }
+
+        DotGuard.EndFrame();
+        if (SpellConfig.DebugHotkey.Value && CtrlB()) DebugWoundNearest(now);
+
+        // enemies that died before the pop: pop now (Overkill: the cog jumps on instead)
+        List<long>? dead = null;
+        foreach (var w in Book.All)
+            if (!Alive(w.Payload.Health))
+                (dead ??= new List<long>()).Add(w.Enemy);
+            else if (w.Payload.Enemy != null)
+                w.Payload.LastPos = w.Payload.Enemy.transform.position;
+        if (dead != null)
+            foreach (var e in dead)
+            {
+                var w = Book.Remove(e);
+                if (w != null) Safe("early", () => DiedEarly(w, now));
+            }
+
+        // Last Grain: wounds inside a dial don't run out (they still record); they pop when it ends (OnGrainEnded)
+        float dt = Time.deltaTime;
+        foreach (var w in Book.All)
+        {
+            bool inside = LastGrainSystem.IsInAnyBubble(Pos(w.Payload));
+            if (inside) w.Start += dt;
+            w.Frozen = inside;
+        }
+
+        foreach (var w in Book.TakeDue(now)) Safe("pop", () => Pop(w, now));
+    }
+
+    /// <summary>Late in the frame: the stuck cogs spin, grow and follow their enemies (and Air's lift).</summary>
+    public static void LateTick(float now)
+    {
+        if (!IsHost) return;
+        float dt = Time.deltaTime;
+        foreach (var w in Book.All)
+            w.Payload.Cog?.Update(VisualSelfTest.DebugFill ?? WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp), now, dt);
+    }
+
+    // ------------------------------------------------------------------ from the damage hook
+
+    /// <summary>A Borrowed Time cog of <paramref name="owner"/> hit <paramref name="hc"/>: stick a wound (or extend it).</summary>
+    public static void OnCogHit(EnemyHealthContainer hc, ulong owner, float now, ElementType element = ElementType.None, long cast = 0, int depth = 0)
+    {
+        if (!Alive(hc)) return;
+        if (cast == 0) cast = CastOf(owner);
+        Visited.Add((cast, Key(hc)));
+        if (VisualSelfTest.DebugElement is { } forced) element = (ElementType)forced;
+        var identity = Horatios.Get(owner);
+        var (lifeNow, lifeBase) = Horatios.Stat(identity, StatType.LifeTime);
+        float duration = BorrowedTimeMath.ScaleByStat(_s.WoundDuration, lifeNow, lifeBase);
+        var enemy = FindEnemy(hc);
+        var (w, isNew) = Book.Stick(Key(hc), owner, now, duration, _s.WoundMaxDuration, hc.MaxHealth, () => new Refs
+        {
+            Health = hc, Enemy = enemy, Element = element, Look = ElementColorsGame.For(element),
+        });
+        if (isNew)
+        {
+            // HitTicks: a tick is worth the cog's own hit (the host spell's damage now, with upgrades)
+            w.TickDamage = identity?.stats != null ? identity.stats.GetSpellValue(Horatios.Host, StatType.Damage) : 0f;
+            w.CastId = cast;
+            w.Depth = depth;
+            w.Scale = WoundVariants.ChainScale(depth, SpellConfig.ChainFalloff.Value);
+        }
+
+        var at = StickPoint(w.Payload);
+        if (isNew)
+        {
+            w.Payload.LastPos = enemy != null ? enemy.transform.position : hc.transform.position;
+            w.Payload.Cog = StuckCog.Create(enemy != null && enemy.visualsRoot != null ? enemy.visualsRoot : enemy?.transform, at, w.Payload.Look);
+        }
+
+        SpellSound.Stick(at);
+        if (SpellConfig.VerboseLog.Value || _loggedSticks < 5)
+        {
+            _loggedSticks++;
+            ModLog.Info(FormattableString.Invariant(
+                $"Borrowed Time: cog of client {owner} {(isNew ? "stuck in" : "extended on")} '{hc.gameObject.name}' ({w.Duration:0.#} s, element {element})."));
+        }
+    }
+
+    private static readonly Dictionary<(long Enemy, long Source), float> LastTick = new();
+
+    /// <summary>
+    /// From the damage hook: <paramref name="hc"/> lost <paramref name="lost"/> health from <paramref name="source"/>
+    /// (not a damage-over-time tick). Each source adds at most one tick per 0.1 s.
+    /// </summary>
+    public static void OnDamage(EnemyHealthContainer hc, float lost, long source)
+    {
+        var w = Book.Get(Key(hc));
+        if (w == null) return;
+        float t = Time.time;
+        if (LastTick.TryGetValue((w.Enemy, source), out var last) && t - last < 0.1f) return;
+        LastTick[(w.Enemy, source)] = t;
+        if (LastTick.Count > 4096) LastTick.Clear();
+        if (!Book.Record(w.Enemy, lost, _s.Mode, _s.WoundRecord, _s.MaxTicks)) return;
+        w.Payload.Cog?.Hit();
+        if (SpellConfig.VerboseLog.Value)
+            ModLog.Info(FormattableString.Invariant($"Borrowed Time: recorded {lost * _s.WoundRecord:0.#} of {lost:0.#} on '{hc.gameObject.name}' ({w.Recorded:0.#})."));
+        // Lightning: every tick sets off the vanilla Lightning ricochet from this enemy (at most 4 a second)
+        if (HasLightning(w.Payload.Element) && Time.time - w.Payload.LastRicochet > 0.25f)
+        {
+            w.Payload.LastRicochet = Time.time;
+            Safe("ricochet", () => Ricochet(w, lost));
+            VisualSelfTest.LastRicochetAt = Time.time;
+        }
+    }
+
+    /// <summary>Dark (toggle): damage a corrupted, wounded enemy deals to other enemies is recorded into its own wound.</summary>
+    public static void OnEnemyDealtDamage(ulong attackerObjectId, float lost)
+    {
+        if (!SpellConfig.DarkRecordsCorruptedDamage.Value || Book.Count == 0) return;
+        foreach (var w in Book.All)
+        {
+            var e = w.Payload.Enemy;
+            if (e == null || e.NetworkObjectId != attackerObjectId) continue;
+            Book.Record(w.Enemy, lost, _s.Mode, _s.WoundRecord, _s.MaxTicks);
+            w.Payload.Cog?.Hit();
+            return;
+        }
+    }
+
+    // ------------------------------------------------------------------ pop
+
+    private static void Pop(Wound<Refs> w, float now)
+    {
+        var refs = w.Payload;
+        var at = Pos(refs);
+        Payout(w, refs.Health, refs.Enemy, at);
+        refs.Cog?.Pop();
+        Effects(w, at);
+        WoundUpgrades.OnPop(w.Owner);
+        if (WoundUpgrades.Has(w.Owner, WoundVariants.Chain) && w.Depth < SpellConfig.ChainMaxBounces.Value) ChainOn(w, at, now);
+    }
+
+    private static void DiedEarly(Wound<Refs> w, float now)
+    {
+        var refs = w.Payload;
+        var from = refs.LastPos;
+        // Overkill: the cog jumps to the nearest enemy within 4 m, keeps what it recorded, its timer starts again
+        if (WoundUpgrades.Has(w.Owner, WoundVariants.Overkill))
+        {
+            var (h, e) = Nearest(from, WoundVariants.OverkillRange, except: w.Enemy, skipWounded: true, cast: w.CastId);
+            if (h != null)
+            {
+                var (nw, _) = Book.Stick(Key(h), w.Owner, now, w.Duration, _s.WoundMaxDuration, h.MaxHealth, () => new Refs
+                {
+                    Health = h, Enemy = e, Element = refs.Element, Look = refs.Look, Cog = refs.Cog,
+                    LastPos = e != null ? e.transform.position : h.transform.position,
+                });
+                nw.Recorded += w.Recorded;
+                nw.Ticks = Math.Min(_s.MaxTicks, nw.Ticks + w.Ticks);
+                nw.TickDamage = Math.Max(nw.TickDamage, w.TickDamage);
+                nw.Start = now;
+                nw.CastId = w.CastId; // the same cast (and visited set); an Overkill jump isn't a bounce
+                nw.Depth = w.Depth;
+                nw.Scale = w.Scale;
+                Visited.Add((w.CastId, Key(h)));
+                refs.Cog?.Reparent(e != null && e.visualsRoot != null ? e.visualsRoot : e?.transform, StickPoint(nw.Payload));
+                VisualSelfTest.LastOverkillAt = Time.time;
+                ModLog.Info(FormattableString.Invariant($"Borrowed Time: Overkill: the cog jumped to '{h.gameObject.name}' carrying {WoundMath.Payout(w, _s.Mode):0}."));
+                return;
+            }
+        }
+
+        // no Overkill (or nobody near): pop at once, the recording to the nearest enemy within TransferRadius
+        refs.Cog?.Pop();
+        Effects(w, from);
+        var (t, te) = Nearest(from, _s.TransferRadius, except: w.Enemy, skipWounded: false, cast: 0);
+        if (t != null) Payout(w, t, te, from);
+        else if (WoundMath.Payout(w, _s.Mode) > 0f && _loggedPops < 8)
+        {
+            _loggedPops++;
+            ModLog.Info(FormattableString.Invariant($"Borrowed Time: a wounded enemy died with {WoundMath.Payout(w, _s.Mode):0} to pay and nobody within {_s.TransferRadius:0.#} m: lost."));
+        }
+    }
+
+    /// <summary>The recording as one hit of the cast's element on <paramref name="target"/>.</summary>
+    private static void Payout(Wound<Refs> w, EnemyHealthContainer target, Enemy? targetEnemy, Vector3 at)
+    {
+        float amount = WoundMath.Payout(w, _s.Mode);
+        if (amount <= 0f || !Alive(target)) return;
+        var identity = Horatios.Get(w.Owner);
+        var playerStats = identity?.Stats;
+        var hb = targetEnemy != null ? targetEnemy.hitbox : FindEnemy(target)?.hitbox;
+        if (playerStats == null || hb == null) return;
+        Paying = true;
+        try
+        {
+            var info = new PlayerSpellDamageInfo(w.Owner, Horatios.Host, playerStats)
+            {
+                Damage = amount,
+                Element = w.Payload.Element,
+            };
+            hb.Hit(info);
+        }
+        finally
+        {
+            Paying = false;
+        }
+
+        LastPopAt = Time.time;
+        if (SpellConfig.VerboseLog.Value || _loggedPops < 8)
+        {
+            _loggedPops++;
+            ModLog.Info(FormattableString.Invariant(
+                $"Borrowed Time: wound of client {w.Owner} popped: {amount:0.#} ({_s.Mode}: {w.Ticks} ticks / {w.Recorded:0} recorded) as one {w.Payload.Element} hit on '{target.gameObject.name}'."));
+        }
+    }
+
+    private static void Effects(Wound<Refs> w, Vector3 at)
+    {
+        BurstFx.Play(at, 1f, WoundMath.Payout(w, _s.Mode) > 0f, w.Payload.Look);
+        SpellSound.Pop(at);
+    }
+
+    /// <summary>
+    /// Chain: the popped cog bounces on to the nearest enemy no cog of this cast has been in yet, and records there at
+    /// Falloff x the last one's share. No target: the chain ends. Up to Chain.MaxBounces bounces.
+    /// </summary>
+    private static void ChainOn(Wound<Refs> w, Vector3 at, float now)
+    {
+        var (h, _) = Nearest(at, WoundVariants.ChainRange, except: w.Enemy, skipWounded: true, cast: w.CastId);
+        if (h == null)
+        {
+            ModLog.Info($"Borrowed Time: Chain: cast {w.CastId} ends at depth {w.Depth} (no enemy left to bounce to).");
+            return;
+        }
+
+        OnCogHit(h, w.Owner, now, w.Payload.Element, w.CastId, w.Depth + 1);
+        VisualSelfTest.LastBounceAt = Time.time;
+        VisualSelfTest.LastBounceDepth = w.Depth + 1;
+        ModLog.Info(FormattableString.Invariant(
+            $"Borrowed Time: Chain: cast {w.CastId} bounce depth {w.Depth + 1} -> '{h.gameObject.name}', records x{WoundVariants.ChainScale(w.Depth + 1, SpellConfig.ChainFalloff.Value):0.###} (popped {WoundMath.Payout(w, _s.Mode):0.#})."));
+    }
+
+    // ------------------------------------------------------------------ elements
+
+    private static bool HasLightning(ElementType e)
+    {
+        int v = (int)e;
+        return v is 3 or 4 or 5 or 9 or 14 or 18;
+    }
+
+    /// <summary>The vanilla Lightning effect (its ricochet) run from the wounded enemy, as a Lightning hit would.</summary>
+    private static void Ricochet(Wound<Refs> w, float damage)
+    {
+        var hc = w.Payload.Health;
+        var exec = hc != null ? hc.ElementEffectExecutor : null;
+        var identity = Horatios.Get(w.Owner);
+        if (exec == null || identity?.Stats == null) return;
+        Paying = true;
+        try
+        {
+            var info = new PlayerSpellDamageInfo(w.Owner, Horatios.Host, identity.Stats) { Damage = damage, Element = w.Payload.Element };
+            exec.Execute(damage, info, hc);
+        }
+        finally
+        {
+            Paying = false;
+        }
+    }
+
+    // ------------------------------------------------------------------ Last Grain
+
+    private static void OnGrainEnded(ulong owner, Vector3 center)
+    {
+        if (!IsHost) return;
+        float now = Time.time, r = LastGrainSystem.Radius;
+        int n = 0;
+        foreach (var w in Book.All)
+        {
+            var d = Pos(w.Payload) - center;
+            d.y = 0f;
+            if (d.magnitude > r + 0.5f) continue;
+            w.Frozen = false;
+            w.Start = now + WoundMath.Stagger(d.magnitude, r) - w.Duration;
+            n++;
+        }
+
+        if (n > 0) ModLog.Info($"Borrowed Time: Last Grain ended: {n} wound(s) pop as a ripple (0-60 ms).");
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static Vector3 Pos(Refs r) => r.Enemy != null ? r.Enemy.transform.position : r.LastPos;
+
+    /// <summary>Where the cog sticks: 60 % up the visible model, a little towards the camera.</summary>
+    private static Vector3 StickPoint(Refs r)
+    {
+        var body = Body(r);
+        Vector3 c;
+        if (body != null)
+        {
+            Bounds b = default;
+            bool any = false;
+            foreach (var rd in body)
+            {
+                if (rd == null || !rd.enabled) continue;
+                if (!any)
+                {
+                    b = rd.bounds;
+                    any = true;
+                }
+                else b.Encapsulate(rd.bounds);
+            }
+
+            c = any ? new Vector3(b.center.x, b.min.y + 0.6f * b.size.y, b.center.z) : Pos(r) + Vector3.up * 0.6f;
+            var cam = Camera.main;
+            if (any && cam != null)
+            {
+                var toCam = -cam.transform.forward;
+                toCam.y = 0f;
+                c += toCam.normalized * Mathf.Min(b.extents.x, b.extents.z) * 0.8f;
+            }
+        }
+        else c = Pos(r) + Vector3.up * 0.6f;
+
+        return c;
+    }
+
+    private static List<Renderer>? Body(Refs r)
+    {
+        if (r.Body != null) return r.Body.Count > 0 ? r.Body : null;
+        r.Body = new List<Renderer>();
+        try
+        {
+            var root = r.Enemy != null ? (r.Enemy.visualsRoot != null ? r.Enemy.visualsRoot : r.Enemy.transform) : null;
+            if (root == null) return null;
+            foreach (var rd in root.GetComponentsInChildren<Renderer>(false))
+            {
+                if (rd == null) continue;
+                if (rd.TryCast<MeshRenderer>() == null && rd.TryCast<SkinnedMeshRenderer>() == null) continue;
+                r.Body.Add(rd);
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("bt-body", $"Borrowed Time: couldn't read an enemy's model bounds ({ex.Message}).");
+        }
+
+        return r.Body.Count > 0 ? r.Body : null;
+    }
+
+    private static IEnumerable<(EnemyHealthContainer h, Enemy e, float d)> Around(Vector3 at, float range)
+    {
+        var all = Enemy.AllEnemies;
+        if (all == null) yield break;
+        float r2 = range * range;
+        foreach (var e in all)
+        {
+            var hb = e != null ? e.hitbox : null;
+            var h = hb != null ? hb.HealthContainer?.TryCast<EnemyHealthContainer>() : null;
+            if (h == null || h.CurrentHealth <= 0f) continue;
+            var d = e!.transform.position - at;
+            d.y = 0f;
+            if (d.sqrMagnitude > r2) continue;
+            yield return (h, e, d.sqrMagnitude);
+        }
+    }
+
+    private static (EnemyHealthContainer? h, Enemy? e) Nearest(Vector3 at, float range, long except, bool skipWounded, long cast)
+    {
+        EnemyHealthContainer? best = null;
+        Enemy? bestE = null;
+        float bestD = float.MaxValue;
+        foreach (var (h, e, d) in Around(at, range))
+        {
+            long k = Key(h);
+            if (k == except || skipWounded && Book.Has(k) || cast != 0 && Visited.Contains((cast, k)) || d >= bestD) continue;
+            bestD = d;
+            best = h;
+            bestE = e;
+        }
+
+        return (best, bestE);
+    }
+
+    /// <summary>The (<paramref name="skip"/>+1)-th nearest enemy within <paramref name="range"/> no cog of <paramref name="cast"/> has been in.</summary>
+    public static EnemyHealthContainer? NearestFor(Vector3 from, float range, long cast, int skip)
+    {
+        var list = new List<(float d, EnemyHealthContainer h)>();
+        foreach (var (h, _, d) in Around(from, range))
+            if (!Visited.Contains((cast, Key(h))))
+                list.Add((d, h));
+        list.Sort((a, b) => a.d.CompareTo(b.d));
+        return list.Count > skip ? list[skip].h : list.Count > 0 ? list[list.Count - 1].h : null;
+    }
+
+    private static Enemy? FindEnemy(EnemyHealthContainer hc)
+    {
+        var all = Enemy.AllEnemies;
+        if (all == null) return null;
+        foreach (var e in all)
+        {
+            var hb = e != null ? e.hitbox : null;
+            var h = hb != null ? hb.HealthContainer : null;
+            if (h != null && h.Pointer == hc.Pointer) return e;
+        }
+
+        return null;
+    }
+
+    private static bool Alive(EnemyHealthContainer? hc)
+    {
+        try
+        {
+            return hc != null && !hc.WasCollected && hc.gameObject.activeInHierarchy && hc.CurrentHealth > 0f;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Ctrl+B / self-test: sticks a wound on the 6 enemies nearest to the local Horatio.</summary>
+    public static int DebugWoundNearest(float now, int count = 6)
+    {
+        var me = Horatios.LocalHoratio;
+        var body = me != null ? me.currentGameplayPlayer : null;
+        if (me == null || body == null)
+        {
+            ModLog.Info("Borrowed Time debug: Ctrl+B needs you to be the host, playing Horatio, alive in a run.");
+            return 0;
+        }
+
+        var list = new List<(float d, EnemyHealthContainer h)>();
+        foreach (var (h, _, d) in Around(body.transform.position, 60f)) list.Add((d, h));
+        list.Sort((a, b) => a.d.CompareTo(b.d));
+        int n = 0;
+        foreach (var (_, h) in list)
+        {
+            if (n++ >= count) break;
+            OnCogHit(h, me.OwnerClientId, now, me.stats != null ? me.stats.GetElement(Horatios.Host) : ElementType.None);
+        }
+
+        ModLog.Info($"Borrowed Time debug: wounds on {Math.Min(count, list.Count)} enemies ({Book.Count} live).");
+        return Math.Min(count, list.Count);
+    }
+
+    /// <summary>Self-test: the first wound's enemy is killed through the game's own hit.</summary>
+    public static string DebugKillWounded()
+    {
+        foreach (var w in Book.All)
+        {
+            var hb = w.Payload.Enemy != null ? w.Payload.Enemy.hitbox : null;
+            var id = Horatios.Get(w.Owner);
+            if (hb == null || id == null) continue;
+            hb.Hit(new PlayerSpellDamageInfo(w.Owner, Horatios.Host, id.Stats) { Damage = w.Payload.Health.CurrentHealth + 1000f });
+            return $"'{w.Payload.Health.gameObject.name}'";
+        }
+
+        return "none wounded";
+    }
+
+    private static bool CtrlB()
+    {
+        var k = Keyboard.current;
+        return k != null && (k.leftCtrlKey.isPressed || k.rightCtrlKey.isPressed) && k.bKey.wasPressedThisFrame;
+    }
+
+    public static void ClearAll()
+    {
+        foreach (var w in Book.Clear()) w.Payload.Cog?.Vanish();
+    }
+
+    private static void Safe(string what, Action a)
+    {
+        try
+        {
+            a();
+        }
+        catch (Exception ex)
+        {
+            _errors++;
+            ModLog.ErrorThrottled("bt:" + what, ex, Time.unscaledTime);
+        }
+    }
+}

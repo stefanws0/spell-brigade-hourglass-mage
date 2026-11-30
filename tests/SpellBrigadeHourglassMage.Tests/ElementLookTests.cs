@@ -61,23 +61,12 @@ public class ElementLookTests
     }
 
     [Fact]
-    public void ElementBankWarnsWithBrightnessThenPulse()
-    {
-        Assert.Equal((1f, 0f), WatchMath.ElementBank(0f, 0f));
-        Assert.Equal(1.4f, WatchMath.ElementBank(0.5f, 0f).Bright, 3);
-        Assert.True(WatchMath.ElementBank(0.99f, 0f).White == 0f);
-        var (b, w) = WatchMath.ElementBank(1f, 1f / 32f); // pulse peak at 8 Hz
-        Assert.InRange(b, 1.89f, 1.91f);
-        Assert.InRange(w, 0.59f, 0.61f);
-    }
-
-    [Fact]
     public void CogSpinsLikeTheVanillaSawbladeWithAFainterSmear()
     {
-        Assert.Equal(432f, WatchMath.CogSpin);
-        Assert.InRange(WatchMath.SmearFade(432f), 0.12f, 0.13f);
-        Assert.Equal(0.4f, WatchMath.SmearFade(2000f), 3);
-        Assert.Equal(0.05f, WatchMath.SmearFade(0f), 3);
+        Assert.Equal(432f, WoundMath.CogSpin);
+        Assert.InRange(WoundMath.SmearFade(432f), 0.12f, 0.13f);
+        Assert.Equal(0.4f, WoundMath.SmearFade(2000f), 3);
+        Assert.Equal(0.05f, WoundMath.SmearFade(0f), 3);
     }
 
     [Fact]

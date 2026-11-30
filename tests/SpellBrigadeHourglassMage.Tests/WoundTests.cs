@@ -1,0 +1,119 @@
+namespace SpellBrigadeHourglassMage.Tests;
+
+using SpellBrigadeHourglassMage.Spell;
+using Xunit;
+
+public class WoundTests
+{
+    [Fact]
+    public void DefaultsMatchTheSpec()
+    {
+        var s = new BorrowedTimeSettings();
+        Assert.Equal(4f, s.Cooldown);
+        Assert.Equal(3f, s.WoundDuration);
+        Assert.Equal(0.4f, s.WoundRecord);
+        Assert.Equal(5f, s.WoundMaxDuration);
+        Assert.Equal(0.5f, s.GrowAtFractionOfMaxHp);
+        Assert.Equal(3f, s.TransferRadius);
+        Assert.Equal(0.25f, BorrowedTimeMath.FireRateFor(4f), 5);
+    }
+
+    [Fact]
+    public void RecordsItsShareOfEveryHitAndIgnoresJunk()
+    {
+        float r = WoundMath.Record(0f, 50f, 0.4f);
+        r = WoundMath.Record(r, 25f, 0.4f);
+        Assert.Equal(30f, r, 4);
+        Assert.Equal(30f, WoundMath.Record(r, -5f, 0.4f));
+        Assert.Equal(30f, WoundMath.Record(r, float.NaN, 0.4f));
+    }
+
+    [Fact]
+    public void GrowsSpinsAndGlowsWithTheFill()
+    {
+        Assert.Equal(0.5f, WoundMath.Fill(25f, 100f, 0.5f), 4);
+        Assert.Equal(1f, WoundMath.Fill(500f, 100f, 0.5f));
+        Assert.Equal(-120f, WoundMath.Spin(0f));
+        Assert.Equal(-600f, WoundMath.Spin(1f));
+        Assert.Equal(1f, WoundMath.Scale(0f));
+        Assert.Equal(1.6f, WoundMath.Scale(1f), 4);
+        Assert.True(WoundMath.Scale(0.5f) > 1.3f); // ease-out: past halfway at half
+        Assert.Equal(1.8f, WoundMath.Emission(1f), 4);
+        Assert.Equal(1.06f, WoundMath.Pulse(0.03f));
+        Assert.Equal(1f, WoundMath.Pulse(0.1f));
+    }
+
+    [Fact]
+    public void OneWoundPerEnemyExtendsByASecondUpToTheMax()
+    {
+        var book = new WoundBook<int>();
+        var (w, isNew) = book.Stick(1, 7, 0f, 3f, 5f, 100f, () => 0);
+        Assert.True(isNew);
+        var (w2, again) = book.Stick(1, 8, 0.5f, 3f, 5f, 100f, () => 0);
+        Assert.False(again);
+        Assert.Same(w, w2);
+        Assert.Equal(4f, w.Duration);
+        book.Stick(1, 7, 1f, 3f, 5f, 100f, () => 0);
+        book.Stick(1, 7, 1f, 3f, 5f, 100f, () => 0);
+        Assert.Equal(5f, w.Duration);
+        Assert.Equal(7UL, w.Owner); // the first thrower keeps it
+    }
+
+    [Fact]
+    public void FrozenWoundsWaitAndThePopArcRises()
+    {
+        var book = new WoundBook<int>();
+        var (w, _) = book.Stick(1, 7, 0f, 1f, 5f, 100f, () => 0);
+        Assert.True(book.Record(1, 40f, 0.4f));
+        Assert.Equal(16f, w.Recorded, 4);
+        w.Frozen = true;
+        Assert.Empty(book.TakeDue(9f));
+        w.Frozen = false;
+        Assert.Single(book.TakeDue(9f));
+        Assert.Equal(1.2f, WoundMath.Pop(WoundMath.PopTime).Up, 3);
+        Assert.Equal(0f, WoundMath.Pop(WoundMath.PopTime).Alpha, 3);
+        Assert.Equal((0.3f, 1f), WoundMath.Ring(0f));
+        Assert.Equal(1.4f, WoundMath.Ring(WoundMath.RingTime).Radius, 3);
+        Assert.Equal(0.06f, WoundMath.Stagger(7f, 7f), 4);
+    }
+
+    [Fact]
+    public void RedUpgradesHaveCardsAndOneStackEach()
+    {
+        Assert.Equal(new[] { 204, 205, 206, 207 }, WoundVariants.Ours);
+        foreach (var v in WoundVariants.Ours)
+        {
+            Assert.NotEqual("?", WoundVariants.Name(v));
+            Assert.NotEmpty(WoundVariants.Description(v));
+            Assert.Equal(1, WoundVariants.MaxStacks(v));
+        }
+    }
+
+    [Fact]
+    public void ChainBouncesRecordLessEachTime()
+    {
+        Assert.Equal(1f, WoundVariants.ChainScale(0, 0.75f));
+        Assert.Equal(0.5625f, WoundVariants.ChainScale(2, 0.75f), 4);
+        var book = new WoundBook<int>();
+        var (w, _) = book.Stick(1, 7, 0f, 3f, 5f, 100f, () => 0);
+        w.Scale = 0.75f;
+        book.Record(1, 100f, 0.4f);
+        Assert.Equal(30f, w.Recorded, 3);
+    }
+
+    [Fact]
+    public void HitTicksCountHitsUpToTheMaxAndPayTicksTimesTheCog()
+    {
+        Assert.Equal(WoundMode.HitTicks, new BorrowedTimeSettings().Mode);
+        var book = new WoundBook<int>();
+        var (w, _) = book.Stick(1, 7, 0f, 3f, 5f, 100f, () => 0);
+        w.TickDamage = 20f;
+        for (int i = 0; i < 14; i++) book.Record(1, 5f, WoundMode.HitTicks, 0.4f, 10);
+        Assert.Equal(10, w.Ticks);
+        Assert.Equal(200f, WoundMath.Payout(w, WoundMode.HitTicks));
+        Assert.Equal(1f, WoundMath.Fill(w, WoundMode.HitTicks, 10, 0.5f));
+        w.Scale = 0.75f;
+        Assert.Equal(150f, WoundMath.Payout(w, WoundMode.HitTicks));
+        Assert.False(book.Record(1, -3f, WoundMode.HitTicks, 0.4f, 10)); // healing isn't a hit
+    }
+}

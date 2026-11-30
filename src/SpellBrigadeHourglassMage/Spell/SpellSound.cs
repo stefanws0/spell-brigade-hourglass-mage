@@ -9,7 +9,7 @@ using UnityEngine;
 /// <summary>
 /// Borrowed Time's sounds: the game's own FMOD events, picked from the loaded banks by the words in the
 /// BorrowedTime.Sound* settings (or a full "event:/..." path), like the Dash mod's FmodSound. The resolved paths are
-/// logged once. Tick sounds are rate-limited (several watches tick at once). Anything FMOD-related that fails stays silent.
+/// logged once. Stick ticks are rate-limited (several cogs at once). Anything FMOD-related that fails stays silent.
 /// </summary>
 internal static class SpellSound
 {
@@ -18,20 +18,17 @@ internal static class SpellSound
     private static bool _broken;
     private static float _lastTick = -10f;
 
-    public static void Pin(Vector3 pos) => Play(SpellConfig.SoundPin.Value, pos, "pin");
-
-    public static void Hit(Vector3 pos) => Play(SpellConfig.SoundHit.Value, pos, "bolt hit");
-
-    public static void Burst(Vector3 pos) => Play(SpellConfig.SoundBurst.Value, pos, "burst");
-
-    /// <summary>A watch ticking; at most one tick every 0.12 s across all watches.</summary>
-    public static void Tick(Vector3 pos)
+    public static void Stick(Vector3 pos)
     {
         float now = Time.time;
-        if (now - _lastTick < 0.12f) return;
+        if (now - _lastTick < 0.08f) return; // several cogs at once (Burst): one tick
         _lastTick = now;
-        Play(SpellConfig.SoundTick.Value, pos, "tick", "final");
+        Play(SpellConfig.SoundStick.Value, pos, "stick", "final");
     }
+
+    public static void Hit(Vector3 pos) => Play(SpellConfig.SoundHit.Value, pos, "cog hit");
+
+    public static void Pop(Vector3 pos) => Play(SpellConfig.SoundPop.Value, pos, "pop");
 
     private static void Play(string setting, Vector3 pos, string what, string? exclude = null)
     {

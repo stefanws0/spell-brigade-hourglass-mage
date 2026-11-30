@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.8.0
+
+Borrowed Time becomes Temporal Wound (Stefan's pick). The pocket watch over enemies, the clock bank and the old red
+upgrades are gone; the thrown cog, its trail, its element colours and the Last Grain fixes stay.
+- The cog sticks in the enemy it hits (about 60 % up its body, tilted to the camera) with a tick.
+- For 3 s (Wound.Duration, scaled by Lifetime) every hit that enemy takes, from anyone, winds the cog up by one tick,
+  at most one per source every 0.1 s and up to 10 (Wound.MaxTicks); damage over time (burning, lingering zones)
+  doesn't count. The stuck cog spins backwards faster, grows to 1.6x and glows brighter as it fills; each tick pulses
+  it.
+- Then it pops: it flies up and fades, and the enemy takes ticks x the cog's own damage as one hit of the cast's
+  element, with a ring, sparks and the bell. (Wound.Mode = PercentOfDamage instead records 40 % of all damage taken.)
+- One wound per enemy: another cog on it adds a second, up to 5 s.
+- A wounded enemy that dies first: the cog pops at once and pays the nearest enemy within 3 m, if any.
+- Last Grain: wounds inside the dial don't run out; they all pop when it ends, rippling outwards.
+- Lightning: every tick sets off the game's own Lightning ricochet from the wounded enemy. Dark (toggle
+  Wound.DarkRecordsCorruptedDamage): a corrupted wounded enemy's damage to other enemies counts on its own wound.
+- Red upgrades (in the variant shop for Horatio only): Overkill (a wounded enemy that dies early passes its cog to the
+  nearest enemy within 4 m, keeping its ticks, timer restarted), Chain (a pop bounces the cog on to an enemy no cog of
+  that cast has been in, up to 2 bounces, each 0.75x), Haste (each cast also hastes a teammate: +25 % cast speed for
+  3 s; solo, each pop hastes Horatio for 1.5 s), +1 Cog (one more cog per cast at the next-nearest enemy).
+- Test hotkeys (Debug.Hotkey): Ctrl+1 Overkill, Ctrl+2 Chain, Ctrl+3 Haste, Ctrl+4 +1 Cog, Ctrl+0 clears them;
+  Ctrl+B (BorrowedTime.DebugHotkey) sticks wounds on the 6 nearest enemies.
+- Not yet: other players don't see the stuck cogs; a remote teammate's Haste (its cast speed runs on their machine)
+  and Haste's move speed.
+
 ## 0.7.24
 
 - Borrowed Time casts every 4 s instead of 2.5 s (Stefan: too many watches). It's [BorrowedTime] Cooldown; configs

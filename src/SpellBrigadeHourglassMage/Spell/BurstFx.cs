@@ -14,7 +14,7 @@ using UObject = UnityEngine.Object;
 /// </summary>
 internal static class BurstFx
 {
-    private const float Life = WatchMath.RingTime; // one ring, 20 % -> 110 % of the splash radius in 0.35 s
+    private const float Life = WoundMath.RingTime; // one ring, 0.3 -> 1.4 m in 0.35 s
 
     private sealed class Burst
     {
@@ -72,7 +72,7 @@ internal static class BurstFx
             main.startColor = new ParticleSystem.MinMaxGradient(spark);
             b.Sand.transform.localPosition = new Vector3(0f, 0.6f, 0f);
             if (!b.Sand.isPlaying) b.Sand.Play();
-            b.Sand.Emit(strong ? 18 : 8);
+            b.Sand.Emit(14);
             Update(b, Time.time);
         }
         catch (Exception ex)
@@ -105,8 +105,8 @@ internal static class BurstFx
         }
 
         float k = SpellConfig.Intensity.Value * (b.Strong ? 1f : 0.5f);
-        var (rr, ra) = WatchMath.Ring(t * Life);
-        float d = b.Radius * rr; // the ring mesh has radius 1
+        var (rr, ra) = WoundMath.Ring(t * Life);
+        float d = rr; // metres (the ring mesh has radius 1)
         b.Ring.localScale = new Vector3(d, d, 1f);
         float ringA = ra * k;
         float flashT = Mathf.Clamp01(t / 0.35f);

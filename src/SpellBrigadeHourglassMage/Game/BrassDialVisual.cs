@@ -422,7 +422,7 @@ internal sealed class BrassDialVisual : IGrainVisual
     private Transform Flat(string name, (float[] Xy, int[] Tris) shape, Material? m, float z, Transform? parent = null)
     {
         var mesh = MeshBuild.New("Brass_" + name);
-        OverheadClock.Fill(mesh, shape);
+        MeshBuild.Fill(mesh, shape);
         return MeshBuild.Part(parent ?? _dial, name, mesh, m, new Vector3(0f, 0f, z));
     }
 

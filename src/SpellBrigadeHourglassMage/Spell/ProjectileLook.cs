@@ -88,6 +88,12 @@ internal static class ProjectileLook
                 look.Born = Time.time; // launch squash
                 Colour(look, element);
                 look.ClearTrail = true;
+                // Haste: one throw at a teammate per cast (a Burst's several bolts count once)
+                if (Time.time - LastCastAt(look.Owner) > 0.5f)
+                {
+                    Casts[look.Owner] = Time.time;
+                    WoundUpgrades.OnCast(look.Owner, __instance.transform.position, element, ElementColorsGame.For(element));
+                }
                 BoltTrail.Show(look.Projectile.transform, element, ElementColorsGame.For(element), look.Trails);
             }
 
@@ -99,6 +105,10 @@ internal static class ProjectileLook
             ModLog.ErrorThrottled("bt-look", ex, Time.unscaledTime, 30f);
         }
     }
+
+    private static readonly Dictionary<ulong, float> Casts = new();
+
+    private static float LastCastAt(ulong owner) => Casts.TryGetValue(owner, out var t) ? t : -10f;
 
     /// <summary>Self-test: the spin angle of the youngest flying bolt of ours (degrees), or -1.</summary>
     public static float DebugSpin()
@@ -184,7 +194,7 @@ internal static class ProjectileLook
         MeshBuild.Swirl(smear, Solids.Swirl(0.9f, 1.25f, 1f, 0f, 48, 2));
         var sm = SpellMaterials.Energy("CogSmear", SpellMaterials.RimSwirlName, 3003, out _);
         look.SmearMat = sm;
-        SpellMaterials.SetEnergy(sm, new Color(2.4f, 1.7f, 0.3f, 1f), new Color(1f, 0.8f, 0.3f, 1f), 1f, WatchMath.SmearFade(SpellConfig.BoltSpin.Value));
+        SpellMaterials.SetEnergy(sm, new Color(2.4f, 1.7f, 0.3f, 1f), new Color(1f, 0.8f, 0.3f, 1f), 1f, WoundMath.SmearFade(SpellConfig.BoltSpin.Value));
         MeshBuild.Part(holder.transform, "Smear", smear, sm, Vector3.zero);
         look.Gear = holder.transform;
         Looks[key] = look;
@@ -258,7 +268,6 @@ internal static class ProjectileLook
 
             if (!look.Ours || !look.Projectile.activeInHierarchy) continue;
             Hide(look);
-            RedVariants.Insurance.BoltAt(look.Owner, look.Projectile.transform.position, Time.time);
             if (look.ClearTrail)
             {
                 // GetProjectileInstance runs before the game moves the pooled bolt to its new start: clear once more
@@ -269,7 +278,7 @@ internal static class ProjectileLook
             look.Spin = (look.Spin + SpellConfig.BoltSpin.Value * dt) % 360f;
             look.Gear.rotation = Quaternion.Euler(0f, look.Spin, 0f) * Quaternion.Euler(90f, 0f, 0f);
             float lossy = Mathf.Max(0.0001f, look.Projectile.transform.lossyScale.x);
-            look.Gear.localScale = Vector3.one * (SpellConfig.BoltSize.Value / 2f / lossy * WatchMath.Squash(Time.time - look.Born));
+            look.Gear.localScale = Vector3.one * (SpellConfig.BoltSize.Value / 2f / lossy * WoundMath.Squash(Time.time - look.Born));
         }
 
         if (dead != null)
@@ -311,7 +320,7 @@ internal static class ProjectileLook
         // the rim ring (0.98-1.3x) at about 85 % of the vanilla swirl's brightness: it carries the element colour at game
         // distance (0.7.19 self-test: at 60 % and 1.2x the cogs still read gold)
         SpellMaterials.SetEnergy(look.RimMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2), 0.85f, 0.7f);
-        SpellMaterials.SetEnergy(look.SmearMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2.Normalized()), 1f, WatchMath.SmearFade(SpellConfig.BoltSpin.Value));
+        SpellMaterials.SetEnergy(look.SmearMat, ElementColorsGame.ToColor(c.Swirl1), ElementColorsGame.ToColor(c.Swirl2.Normalized()), 1f, WoundMath.SmearFade(SpellConfig.BoltSpin.Value));
     }
 
     private static Mesh GearMesh()

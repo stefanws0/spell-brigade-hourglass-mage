@@ -1,0 +1,430 @@
+namespace SpellBrigadeHourglassMage.Spell;
+
+using System;
+using System.Collections.Generic;
+using SpellBrigadeHourglassMage.Game;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UObject = UnityEngine.Object;
+
+/// <summary>
+/// Temporal Wound's red upgrades in the game: who has which (<see cref="Has"/>), the test hotkeys, the offers, and
+/// Haste and the +1 cog. Overkill and Chain themselves live in <see cref="WoundSystem"/>. (Burst is just the host
+/// spell's own vanilla variant: nothing of ours.)
+///
+/// Offers (as 0.7.21 did for the old set): runtime <c>SpellVariantData</c> (204 Overkill, 205 Chain, 206 Haste, 207 +1 cog:
+/// ids the game doesn't use) for the host spell's configuration, registered in <c>ImprovementsManager.spellVariants</c>
+/// on every peer, and their cards put in this client's variant shop only while the local player is a Horatio. A pick
+/// goes through the game (AddSpellVariant, its RPC, PlayerStats), which counts and syncs the stacks.
+/// </summary>
+internal static class WoundUpgrades
+{
+    private static readonly Dictionary<(ulong, int), bool> Grants = new();
+    private static readonly Dictionary<(ulong, int), int> Baseline = new();
+    private static readonly Dictionary<(ulong, int), (bool Has, float At)> Cache = new();
+    private static readonly Dictionary<int, SpellVariantData> Data = new();
+    private static readonly Dictionary<int, SpellVariantItem> Items = new();
+    private static StoreItemDatabase? _db;
+    private static IntPtr _imList, _dbList;
+    private static float _nextSync;
+    private static string _banner = "";
+    private static float _bannerUntil;
+
+    public static string TitleKey(int v) => $"HourglassMage_BT_Variant{v}";
+
+    public static string DescKey(int v) => $"HourglassMage_BT_Variant{v}_Description";
+
+    /// <summary>Does <paramref name="owner"/> have <paramref name="variant"/> (picked in the game, or a test grant)?</summary>
+    public static bool Has(ulong owner, int variant)
+    {
+        float t = Time.unscaledTime;
+        if (Cache.TryGetValue((owner, variant), out var hit) && t - hit.At < 0.5f) return hit.Has;
+        bool has = Grants.TryGetValue((owner, variant), out var g) && g || GameStacks(owner, variant) > Base(owner, variant);
+        Cache[(owner, variant)] = (has, t);
+        return has;
+    }
+
+    private static int Base(ulong owner, int v) => Baseline.TryGetValue((owner, v), out var b) ? b : 0;
+
+    /// <summary>The game's count of a variant on the host spell for <paramref name="owner"/> (allocates: callers cache).</summary>
+    public static int GameStacks(ulong owner, int variant)
+    {
+        try
+        {
+            var id = Horatios.Get(owner);
+            var list = id != null && id.stats != null ? id.stats.GetSpellVariants(Horatios.Host) : null;
+            int n = 0;
+            if (list != null)
+                foreach (var v in list)
+                    if ((int)v == variant)
+                        n++;
+            return n;
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("bt-variants", $"Borrowed Time: couldn't read spell variants ({ex.Message}).");
+            return 0;
+        }
+    }
+
+    public static void Tick(float now)
+    {
+        Hotkeys();
+        if (Time.unscaledTime >= _nextSync)
+        {
+            _nextSync = Time.unscaledTime + 2f;
+            try
+            {
+                SyncStore();
+            }
+            catch (Exception ex)
+            {
+                ModLog.ErrorThrottled("bt-wound-store", ex, Time.unscaledTime, 60f);
+            }
+        }
+
+        Hasted.Tick(now);
+        ExtraCogs.Tick(now);
+    }
+
+    /// <summary>A cast of ours (the bolt just left): a new visited set; the +1 cog; Haste's cog at a teammate.</summary>
+    public static void OnCast(ulong owner, Vector3 from, ElementType element, ElementColors look)
+    {
+        if (!WoundSystem.IsHost) return;
+        long cast = WoundSystem.NewCast(owner);
+        if (Has(owner, WoundVariants.ExtraCog)) ExtraCogs.Throw(owner, from, element, look, cast);
+        if (!Has(owner, WoundVariants.Haste)) return;
+        var mgr = GameplayPlayerManager.Instance;
+        if (mgr == null || mgr.AlivePlayers == null) return;
+        GameplayPlayer? best = null;
+        float bestD = WoundVariants.HasteReach * WoundVariants.HasteReach;
+        foreach (var p in mgr.AlivePlayers)
+        {
+            if (p == null || p.OwnerClientId == owner || Hasted.IsHasted(p.OwnerClientId)) continue;
+            float d = (p.transform.position - from).sqrMagnitude;
+            if (d < bestD)
+            {
+                bestD = d;
+                best = p;
+            }
+        }
+
+        if (best != null) Hasted.Start(best, WoundVariants.HasteDuration, look);
+    }
+
+    /// <summary>A wound of <paramref name="owner"/> popped: solo Haste hastes Horatio himself for 1.5 s.</summary>
+    public static void OnPop(ulong owner)
+    {
+        if (!Has(owner, WoundVariants.Haste)) return;
+        var mgr = GameplayPlayerManager.Instance;
+        if (mgr == null || mgr.AlivePlayers == null || mgr.AlivePlayers.Count > 1) return; // solo only
+        foreach (var p in mgr.AlivePlayers)
+            if (p != null && p.OwnerClientId == owner)
+                Hasted.Start(p, WoundVariants.HasteSoloDuration, ElementLook.Gold);
+    }
+
+    // ------------------------------------------------------------------ test hotkeys (Debug.Hotkey)
+
+    private static void Hotkeys()
+    {
+        if (!ModConfig.DebugHotkey.Value) return;
+        var k = Keyboard.current;
+        if (k == null || !(k.leftCtrlKey.isPressed || k.rightCtrlKey.isPressed)) return;
+        int v = k.digit1Key.wasPressedThisFrame ? WoundVariants.Overkill
+            : k.digit2Key.wasPressedThisFrame ? WoundVariants.Chain
+            : k.digit3Key.wasPressedThisFrame ? WoundVariants.Haste
+            : k.digit4Key.wasPressedThisFrame ? WoundVariants.ExtraCog
+            : k.digit0Key.wasPressedThisFrame ? -1 : -2;
+        if (v != -2) Grant(v);
+    }
+
+    /// <summary>The hotkeys' work (also the self-test's): 204-207 on, -1 = all off.</summary>
+    public static void Grant(int v)
+    {
+        var nm = NetworkManager.Singleton;
+        ulong me = nm != null ? nm.LocalClientId : 0UL;
+        Cache.Clear();
+        if (v == -1)
+        {
+            foreach (var o in WoundVariants.Ours)
+            {
+                Grants.Remove((me, o));
+                Baseline[(me, o)] = GameStacks(me, o); // what the game has now no longer counts
+            }
+
+            Say("Borrowed Time test: Overkill, Chain, Haste and +1 cog off.");
+            return;
+        }
+
+        Grants[(me, v)] = true;
+        Say($"Borrowed Time test: {WoundVariants.Name(v)} on.");
+    }
+
+    private static void Say(string msg)
+    {
+        ModLog.Info(msg);
+        _banner = msg;
+        _bannerUntil = Time.unscaledTime + 3f;
+    }
+
+    /// <summary>The last hotkey message, for 3 s (BorrowedTimeRunner.OnGUI draws it).</summary>
+    public static string Banner => Time.unscaledTime < _bannerUntil ? _banner : "";
+
+    // ------------------------------------------------------------------ offers
+
+    private static void SyncStore()
+    {
+        var im = NetworkSingleton<ImprovementsManager>.Instance;
+        if (im == null || im.spellVariants == null) return; // not in a run
+        var hostCfg = CharacterInfoDisplay.GetSpellData(Horatios.Host)?.Configuration;
+        if (hostCfg == null) return;
+        foreach (var v in WoundVariants.Ours)
+        {
+            if (Data.TryGetValue(v, out var d) && d != null && !d.WasCollected) continue;
+            d = ScriptableObject.CreateInstance(Il2CppInterop.Runtime.Il2CppType.Of<SpellVariantData>()).Cast<SpellVariantData>();
+            d.name = "HourglassMage_BT_" + WoundVariants.Name(v);
+            d.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            d.Configuration = hostCfg;
+            d.SpellVariant = (SpellVariant)v;
+            d.RepeatAmount = WoundVariants.MaxStacks(v);
+            d.UsesDynamicRepeatLogic = false;
+            d.HideForSinglePlayer = false;
+            d.StatModifiers = new Il2CppSystem.Collections.Generic.List<StaticStatModifier>();
+            d.Parameters = new Il2CppSystem.Collections.Generic.List<Parameter>();
+            d.TitleEntry = TitleKey(v);
+            d.DescriptionEntry = DescKey(v);
+            d.IsIncludedInDemo = true;
+            d.Disabled = false;
+            Data[v] = d;
+            Items.Remove(v);
+        }
+
+        if (im.spellVariants.Pointer != _imList)
+        {
+            _imList = im.spellVariants.Pointer;
+            foreach (var v in WoundVariants.Ours)
+                if (!im.spellVariants.Contains(Data[v]))
+                    im.spellVariants.Add(Data[v]);
+            ModLog.Info("Borrowed Time: red upgrades registered with the game's spell variants (Overkill 204, Chain 205, Haste 206, +1 cog 207).");
+        }
+
+        var db = Database();
+        if (db == null || db.spellVariantItems == null) return;
+        var list = db.spellVariantItems;
+        bool want = Horatios.LocalHoratio != null;
+        foreach (var v in WoundVariants.Ours)
+        {
+            if (!Items.TryGetValue(v, out var it) || it == null)
+                Items[v] = it = new SpellVariantItem(TitleKey(v), DescKey(v), Data[v]);
+            bool has = list.Contains(it);
+            if (want && !has) list.Add(it);
+            else if (!want && has) list.Remove(it);
+        }
+
+        if (list.Pointer != _dbList)
+        {
+            _dbList = list.Pointer;
+            ModLog.Info($"Borrowed Time: red upgrades {(want ? "offered in" : "kept out of")} this client's variant shop ({list.Count} variant cards).");
+        }
+    }
+
+    private static StoreItemDatabase? Database()
+    {
+        if (_db != null && !_db.WasCollected) return _db;
+        var sm = NetworkSingleton<StoreManager>.Instance;
+        var f = sm != null ? sm.storeInventoryGeneratorFactory?.TryCast<StoreInventoryGeneratorFactory>() : null;
+        _db = f?.storeItemDatabase?.TryCast<StoreItemDatabase>();
+        return _db;
+    }
+
+    // ------------------------------------------------------------------ +1 cog
+
+    /// <summary>
+    /// The +1 cog: one more cog per cast, thrown by the mod (the Orb has no vanilla Extra Projectile variant) at the
+    /// next-nearest enemy no cog of this cast has been in, leaving 12° off the line to it; on arrival it sticks a wound
+    /// (no hit of its own: the wound is the point).
+    /// </summary>
+    internal static class ExtraCogs
+    {
+        private sealed class Flight
+        {
+            public Transform T = null!;
+            public EnemyHealthContainer Target = null!;
+            public Vector3 From, Side;
+            public float Start;
+            public ulong Owner;
+            public long Cast;
+            public ElementType Element;
+        }
+
+        private const float FlightTime = 0.3f;
+        private static readonly List<Flight> Live = new();
+
+        public static void Throw(ulong owner, Vector3 from, ElementType element, ElementColors look, long cast)
+        {
+            var target = WoundSystem.NearestFor(from, 14f, cast, skip: 1);
+            if (target == null) return;
+            var go = new GameObject("HourglassMage_ExtraCog");
+            var cog = FrameMeshes.Get(FrameMeshes.CogName);
+            if (cog != null)
+            {
+                var body = MeshBuild.Part(go.transform, "Cog", cog, FrameMeshes.Material(FrameMeshes.CogName), Vector3.zero);
+                body.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                body.localScale = Vector3.one * (SpellConfig.BoltSize.Value / 2f);
+            }
+
+            var to = target.transform.position - from;
+            to.y = 0f;
+            var side = Quaternion.Euler(0f, WoundVariants.ExtraFan, 0f) * to - to; // the fan: an arc 12° off the line
+            Live.Add(new Flight { T = go.transform, Target = target, From = from + Vector3.up * 0.8f, Side = side * 0.5f, Start = Time.time, Owner = owner, Cast = cast, Element = element });
+        }
+
+        public static void Tick(float now)
+        {
+            for (int i = Live.Count - 1; i >= 0; i--)
+            {
+                var f = Live[i];
+                float u = (now - f.Start) / FlightTime;
+                bool gone = f.Target == null || f.Target.WasCollected || f.Target.CurrentHealth <= 0f;
+                if (u >= 1f || gone)
+                {
+                    if (!gone) WoundSystem.OnCogHit(f.Target, f.Owner, now, f.Element, f.Cast);
+                    if (f.T != null) UObject.Destroy(f.T.gameObject);
+                    Live.RemoveAt(i);
+                    continue;
+                }
+
+                var to = f.Target.transform.position + Vector3.up * 0.8f;
+                var p = Vector3.Lerp(f.From, to, u) + f.Side * (4f * u * (1f - u));
+                if (f.T != null)
+                {
+                    f.T.position = p;
+                    f.T.rotation = Quaternion.Euler(0f, now * SpellConfig.BoltSpin.Value % 360f, 0f);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Haste
+
+    /// <summary>
+    /// Hasted players: a cog orbiting their feet (r 0.6 m, fast spin, the cast's field) for the duration, and +25 % cast
+    /// speed: every spell's FireRate base value on THEIR stats x1.25, put back after. That only takes effect for a
+    /// player whose own game runs here (the host's own Horatio, solo); a remote teammate's casts run on their machine,
+    /// which this host can't reach without a network message of its own (not built). No move speed yet.
+    /// </summary>
+    internal static class Hasted
+    {
+        private sealed class Entry
+        {
+            public GameplayPlayer Player = null!;
+            public float Until;
+            public GameObject? Orbit;
+            public Transform? Spin;
+            public readonly List<(Stat Stat, float Before)> Boosted = new();
+        }
+
+        private static readonly List<Entry> Live = new();
+
+        public static int Count => Live.Count;
+
+        public static bool IsHasted(ulong client)
+        {
+            foreach (var e in Live)
+                if (e.Player != null && e.Player.OwnerClientId == client)
+                    return true;
+            return false;
+        }
+
+        public static void Start(GameplayPlayer p, float seconds, ElementColors look)
+        {
+            foreach (var e in Live)
+                if (e.Player != null && e.Player.Pointer == p.Pointer)
+                {
+                    e.Until = Math.Max(e.Until, Time.time + seconds);
+                    return;
+                }
+
+            var entry = new Entry { Player = p, Until = Time.time + seconds };
+            try
+            {
+                entry.Orbit = new GameObject("HourglassMage_HasteCog");
+                entry.Orbit.transform.SetParent(p.transform, false);
+                entry.Spin = new GameObject("Spin").transform;
+                entry.Spin.SetParent(entry.Orbit.transform, false);
+                var cog = FrameMeshes.Get(FrameMeshes.CogName);
+                if (cog != null)
+                {
+                    var body = MeshBuild.Part(entry.Spin, "Cog", cog, FrameMeshes.Material(FrameMeshes.CogName), new Vector3(0.6f, 0.15f, 0f));
+                    body.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    body.localScale = Vector3.one * (SpellConfig.BoltSize.Value * 0.35f);
+                }
+
+                var sparks = Fx.Sand(entry.Orbit.transform, "Sparkles", 0.6f, 14f, 0.1f, 0.05f, new Color(1f, 0.85f, 0.4f, 1f), ParticleSystemShapeType.Circle, 0.4f, speed: 0.4f);
+                sparks.Play();
+            }
+            catch (Exception ex)
+            {
+                ModLog.ErrorThrottled("bt-haste-fx", ex, Time.unscaledTime, 30f);
+            }
+
+            Boost(entry);
+            Live.Add(entry);
+            ModLog.Info(FormattableString.Invariant($"Borrowed Time: Haste on player {p.OwnerClientId} for {seconds:0.#} s ({entry.Boosted.Count} spell(s) x{WoundVariants.HasteCastSpeed:0.##} cast speed)."));
+        }
+
+        public static void Tick(float now)
+        {
+            for (int i = Live.Count - 1; i >= 0; i--)
+            {
+                var e = Live[i];
+                if (e.Player == null || e.Player.WasCollected || now >= e.Until)
+                {
+                    Unboost(e);
+                    if (e.Orbit != null) UObject.Destroy(e.Orbit);
+                    Live.RemoveAt(i);
+                    continue;
+                }
+
+                if (e.Spin != null) e.Spin.localRotation = Quaternion.Euler(0f, now * 540f % 360f, 0f);
+            }
+        }
+
+        private static void Boost(Entry e)
+        {
+            try
+            {
+                var nm = NetworkManager.Singleton;
+                if (nm == null || e.Player.OwnerClientId != nm.LocalClientId) return; // only this machine's own player
+                var mgr = GameplayPlayerManager.Instance;
+                GameplayPlayerIdentity? id = null;
+                if (mgr?.Identities != null)
+                    foreach (var i in mgr.Identities)
+                        if (i != null && i.OwnerClientId == e.Player.OwnerClientId)
+                            id = i;
+                var dict = id?.stats?.attributeForSpells;
+                if (dict == null) return;
+                foreach (var kv in dict)
+                {
+                    var stat = kv.Value?.GetStat(StatType.FireRate);
+                    if (stat == null) continue;
+                    e.Boosted.Add((stat, stat.baseValue));
+                    stat.baseValue *= WoundVariants.HasteCastSpeed;
+                }
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarnOnce("bt-haste", $"Borrowed Time: Haste couldn't change cast speed ({ex.Message}).");
+            }
+        }
+
+        private static void Unboost(Entry e)
+        {
+            foreach (var (stat, before) in e.Boosted)
+                if (stat != null)
+                    stat.baseValue = before;
+            e.Boosted.Clear();
+        }
+    }
+}

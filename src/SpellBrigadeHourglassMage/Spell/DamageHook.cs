@@ -58,7 +58,7 @@ internal static class DamageHook
     private static void Prefix(EnemyHealthContainer __instance, out float __state)
     {
         __state = -1f;
-        if (!ClockSystem.IsHost || _errors >= 5) return;
+        if (!WoundSystem.IsHost || _errors >= 5) return;
         try
         {
             if (__instance != null) __state = __instance.CurrentHealth;
@@ -81,11 +81,18 @@ internal static class DamageHook
                 ModLog.Step("Borrowed Time: first enemy damage seen by the hook");
             }
 
-            if (ClockSystem.Bursting) return; // our own burst: no loops
+            if (WoundSystem.Paying) return; // our own payout / ricochet: never recorded again
 
             float after = __instance.CurrentHealth;
             float lost = Math.Max(0f, __state - after);
-            if (lost > 0f && ClockSystem.HasClock(__instance)) ClockSystem.OnDamage(__instance, lost);
+            // a hit on a wounded enemy (any source; damage-over-time ticks don't count) adds a tick
+            if (lost > 0f && !DotGuard.Active && WoundSystem.HasWound(__instance)) WoundSystem.OnDamage(__instance, lost, SourceKey(damageSource));
+            // Dark (toggle): a corrupted wounded enemy's damage to other enemies goes into its own wound
+            if (lost > 0f && damageSource != null)
+            {
+                var fromEnemy = damageSource.TryCast<EnemyDamageInfo>();
+                if (fromEnemy != null) WoundSystem.OnEnemyDealtDamage(fromEnemy.AttackerObjectId, lost);
+            }
 
             if (after <= 0f || damageSource == null) return;
             var spell = damageSource.TryCast<PlayerSpellDamageInfo>();
@@ -98,12 +105,23 @@ internal static class DamageHook
                     $"Borrowed Time: first bolt hit seen (client {spell.OwnerClientId}, {amount:0.#} damage, {lost:0.#} health lost)."));
             }
 
-            ClockSystem.OnBoltHit(__instance, spell.OwnerClientId, Time.time, spell.Element);
+            WoundSystem.OnCogHit(__instance, spell.OwnerClientId, Time.time, spell.Element);
         }
         catch (Exception ex)
         {
             Fail(ex);
         }
+    }
+
+    /// <summary>Who dealt the damage, for "1 tick per source per 0.1 s": the player, the attacking enemy, or the kind of damage.</summary>
+    private static long SourceKey(DamageInfo? d)
+    {
+        if (d == null) return 0;
+        var p = d.TryCast<PlayerDamageInfo>();
+        if (p != null) return 1_000_000L + (long)p.OwnerClientId;
+        var e = d.TryCast<EnemyDamageInfo>();
+        if (e != null) return 2_000_000L + (long)e.AttackerObjectId;
+        return d.GetIl2CppType().Name.GetHashCode();
     }
 
     public static string Stats() => $"{_calls} enemy damage events, {_boltHits} bolt hits";

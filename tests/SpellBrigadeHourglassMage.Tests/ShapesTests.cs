@@ -84,14 +84,6 @@ public class ShapesTests
     }
 
     [Fact]
-    public void BankPieTurnsOrangeThenRed()
-    {
-        Assert.Equal(0, BorrowedTimeMath.BankBand(0.6f));
-        Assert.Equal(1, BorrowedTimeMath.BankBand(0.61f));
-        Assert.Equal(2, BorrowedTimeMath.BankBand(1f));
-    }
-
-    [Fact]
     public void GearUvsStayOnTheGoldBar()
     {
         var (pos, _, _) = Shapes.Gear(8, 0.72f, 1f, 0.3f, 0.3f);
