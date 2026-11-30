@@ -29,12 +29,25 @@ internal static class SkinCaptureTour
     private static bool _haveOrig;
     private static PlayerMotor? _motor;
     private static float _moveUntil = -1f, _moveFrom;
+    private static float _lastReal = -1f, _pausedSince = -1f, _nextPick;
 
     public static void Tick(float real)
     {
         if (!Parse() || _phase == Phase.Done) return;
         if (_start < 0f) _start = real;
         if (real - _start > 480f) { Finish("timed out after 8 minutes"); return; }
+        float step = _lastReal > 0f ? real - _lastReal : 0f;
+        _lastReal = real;
+        if (_runBuilt && Time.timeScale < 0.01f)
+        {
+            // a level-up store pauses the run: hold the shots and the walk, and pick a card the game's way after 1 s
+            if (_pausedSince < 0f) _pausedSince = real;
+            for (int i = 0; i < Steps.Count; i++) Steps[i] = (Steps[i].at + step, Steps[i].act);
+            if (_moveUntil > 0f) { _moveUntil += step; _moveFrom += step; }
+            if (real - _pausedSince > 1f && real >= _nextPick) { _nextPick = real + 3f; ModLog.Info($"Skin tour: run paused: {PickCard()}."); }
+            return;
+        }
+        _pausedSince = -1f;
         if (_moveUntil > 0f) Steer(real);
         for (int i = 0; i < Steps.Count; i++)
         {
@@ -243,6 +256,32 @@ internal static class SkinCaptureTour
         _phase = Phase.Done; Steps.Clear();
         ModLog.Info($"Skin tour: {why}; quitting the game.");
         Application.Quit();
+    }
+
+    /// <summary>The open level-up store's first plain card, confirmed the way clicking it does (else the game's own forced choice).</summary>
+    private static string PickCard()
+    {
+        try
+        {
+            var panel = Singleton<StorePanel>.Instance;
+            if (panel == null || !panel.isOpen) return "no store open";
+            if (panel.HasChosenCard) return "a card is already chosen";
+            var cards = panel.activeImprovementCards;
+            if (cards != null)
+                foreach (var card in cards)
+                {
+                    var item = card != null ? card.storeItem : null;
+                    if (item == null || item.TryCast<SpellVariantItem>() != null) continue;
+                    card.ConfirmChoice();
+                    return $"picked '{item.TitleEntry}'";
+                }
+            panel.ForceChoice();
+            return "the game's forced choice";
+        }
+        catch (Exception ex)
+        {
+            return $"couldn't pick ({ex.Message})";
+        }
     }
 
     private static MainMenuReadyButton? Ready() => Find<MainMenuReadyButton>();
