@@ -81,6 +81,10 @@ internal static class Fx
         if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 0f);
         if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
         m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        // 0.8.13: the texture's near-transparent border showed as a faint box round the flame in game: clip it
+        if (m.HasProperty("_AlphaClip")) m.SetFloat("_AlphaClip", 1f);
+        if (m.HasProperty("_Cutoff")) m.SetFloat("_Cutoff", 0.05f);
+        m.EnableKeyword("_ALPHATEST_ON");
         m.renderQueue = queue;
         SetColor(m, Clamp(color));
         return m;

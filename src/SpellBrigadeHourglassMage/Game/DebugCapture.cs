@@ -63,7 +63,7 @@ public static class DebugCapture
 
     private static void Shoot(string tag) => Shoot(tag, "");
 
-    private static void Shoot(string tag, string sub)
+    internal static void Shoot(string tag, string sub)
     {
         var dir = Path.Combine(Paths.BepInExRootPath, "HourglassCaptures", sub);
         Directory.CreateDirectory(dir);

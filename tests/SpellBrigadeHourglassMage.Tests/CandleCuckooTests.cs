@@ -33,7 +33,7 @@ public class FlameMotionTests
         f.Flare(6f);
         f.Update(0.3f);
         Assert.Equal(1f, f.FlareAmount, 3);
-        Assert.True(f.ScaleY > 1.4f);
+        Assert.True(f.ScaleY > 1.05f);                   // grows (FlareScale 1.2 with the flicker on top)
         f.Update(5.5f);
         Assert.Equal(1f, f.FlareAmount, 3);
         f.Update(0.25f);                                  // 6.05 s: on its way down

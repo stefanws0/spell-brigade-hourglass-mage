@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.13
+
+Checked in the real game for the first time: lobby, select screen and a solo run for every skin (Debug.SkinCaptureTour).
+- Candle Clock flame: the 0.8.12 material holds up in game. It is a small orange flame in the lobby, on the select
+  screen and in a run, with no black card and no bloom disc. The Select flare was too much on the real select screen
+  (a big pale cone over the head): it now grows to 1.2× (was 1.4×) and stays orange-gold.
+- Cuckoo Clock bird: seen from the front, sliding out of the door barely showed. It now comes further out
+  (0.30, was 0.21), a little up, and grows by 30 % while it is out.
+- Debug.SkinCaptureTour (developer aid, empty = off): "menus,1002" walks into a solo game, shows every skin in the lobby
+  and on the select screen, then plays a short run as skin 1002 (standing, running in a circle, standing), saves
+  screenshots into BepInEx/HourglassCaptures/tour and quits the game.
+
 ## 0.8.12
 
 - Cuckoo Clock boots: each boot is now rigid on its foot bone, blending into the shin only over its top 5 cm. Before,

@@ -23,6 +23,7 @@ public class HourglassRunner : MonoBehaviour
         Run("lastgrain", () => LastGrainSystem.Tick(now), real);
         Run("hud", () => HudMarker.Tick(now), real);
         Run("capture", () => DebugCapture.Tick(real), real);
+        Run("skintour", () => SkinCaptureTour.Tick(real), real);
     }
 
     private static void Run(string key, Action a, float real)

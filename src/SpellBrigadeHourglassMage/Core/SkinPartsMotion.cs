@@ -9,7 +9,8 @@ using System.Text.Json;
 /// </summary>
 public sealed class FlameMotion
 {
-    public const float FlareScale = 1.4f;
+    // 0.8.13: 1.4 read as a big pale cone over the head on the real select screen
+    public const float FlareScale = 1.2f;
     public const float FlareIn = 0.2f, FlareOut = 0.5f;
 
     private float _t, _flareLeft, _flareAge = -1f;

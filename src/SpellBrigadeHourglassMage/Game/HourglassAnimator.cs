@@ -47,14 +47,17 @@ public class HourglassAnimator : MonoBehaviour
     // Cuckoo Clock: the bird, and the level-up banner it calls on
     private Transform? _bird, _levelUp;
     private MeshRenderer? _birdRenderer;
-    private Vector3 _birdHidden, _birdOut;
+    private Vector3 _birdHidden, _birdOut, _birdScale = Vector3.one;
+
+    /// <summary>0.8.13: from the front, sliding out of the door reads as nothing; the bird also grows this much.</summary>
+    public const float BirdOutGrow = 0.3f;
     private readonly CuckooMotion _cuckoo = new();
     private bool _levelUpShown, _levelUpSearched;
     private float _lastIdlePhase = -1f, _birdPopIn = -1f;
 
     // 0.8.3: deeper gold and orange, so the flame stands out against the cream wax at in-game size
     private static readonly Color FlameGold = new(1f, 0.62f, 0.14f, 1f), FlameOrange = new(1f, 0.34f, 0.05f, 1f);
-    private static readonly Color FlareGold = new(1f, 0.80f, 0.22f, 1f);
+    private static readonly Color FlareGold = new(1f, 0.70f, 0.17f, 1f);   // 0.8.13: was .80/.22, read pale in game
     private readonly MotionTracker _motion = new();
     private bool _broken, _hasMoving, _hasSpeed, _menu;
 
@@ -159,6 +162,7 @@ public class HourglassAnimator : MonoBehaviour
                 _birdRenderer = _bird.GetComponent<MeshRenderer>();
                 _birdHidden = new Vector3(b.Hidden[0], b.Hidden[1], b.Hidden[2]);
                 _birdOut = new Vector3(b.Out[0], b.Out[1], b.Out[2]);
+                _birdScale = _bird.localScale;
             }
 
             var bones = new Transform[_anim.BoneCount];
@@ -350,6 +354,7 @@ public class HourglassAnimator : MonoBehaviour
         _cuckoo.Update(dt);
         if (_birdRenderer != null) _birdRenderer.enabled = _cuckoo.Visible;
         _bird!.localPosition = _birdHidden + _birdOut * _cuckoo.Out;
+        _bird.localScale = _birdScale * (1f + BirdOutGrow * _cuckoo.Out);
         _bird.localRotation = Quaternion.Euler(_cuckoo.Bob, 0f, 0f);
     }
 
