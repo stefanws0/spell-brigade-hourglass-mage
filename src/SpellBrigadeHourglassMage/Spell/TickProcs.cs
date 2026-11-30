@@ -178,7 +178,26 @@ internal static class TickProcs
                 float dmg = 0.5f * amount;
                 var info = WoundSystem.NewWoundInfo(owner, stats, dmg, ElementType.Lightning);
                 Il2CppSystem.Action<SpellTarget>? onBounce = null;
-                if (partner != 0)
+                if (SpellConfig.LightningArcCogs.Value && !w.Payload.ArcCog)
+                {
+                    // 0.9.23 option B: every enemy the arc jumps to gets a small cog (and the partner's mini, for pairs)
+                    int p0 = partner;
+                    float pAmt = amount * (partner == Dark ? 0.2f : 0.25f);
+                    try
+                    {
+                        onBounce = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<SpellTarget>>(new Action<SpellTarget>(t =>
+                        {
+                            if (p0 != 0) OnBounce(w, t, p0, pAmt, owner, stats);
+                            var thc = t != null ? t._HealthContainer_k__BackingField?.TryCast<EnemyHealthContainer>() : null;
+                            if (thc != null) WoundSystem.OnArcBounce(w, thc, Time.time);
+                        }));
+                    }
+                    catch (Exception ex)
+                    {
+                        ModLog.InfoOnce("bt-arc-cogs", $"Borrowed Time: tick arcs can't plant cogs ({ex.Message}).");
+                    }
+                }
+                else if (partner != 0)
                 {
                     float factor = partner == Dark ? 0.2f : 0.25f;
                     int p = partner;

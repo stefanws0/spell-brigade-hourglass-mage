@@ -161,13 +161,39 @@ public static class WoundVariants
     public static string Description(int v) => v switch
     {
         Overkill => "When a wounded enemy dies early, its cog jumps to the nearest enemy within 4 m, keeping what it recorded; its timer starts again.",
-        Chain => "When a wound pops, its cog bounces on to the nearest enemy it hasn't wounded yet and records again (75% as much), up to 2 bounces.",
+        Chain => "When a wound pops, its cog splits on to the 2 nearest enemies without a cog (60% as much each), up to 2 times; when a wounded enemy dies early, its cog moves on to the nearest one, keeping its ticks.",
         Haste => "Each cast also throws a cog at a teammate: +25% cast speed for 3 s. Solo: each pop hastes you for 1.5 s.",
         ExtraCog => "Each cast throws one more cog, at the next-nearest enemy.",
         _ => "",
     };
 
     public static int MaxStacks(int v) => 1;
+
+    /// <summary>0.9.23: how many cogs one cast's Chain can make at most: 1 + f + f^2 + ... over <paramref name="maxBounces"/> levels.</summary>
+    public static int ChainCogsPerCast(int fanOut, int maxBounces)
+    {
+        int total = 1, level = 1;
+        for (int d = 0; d < Math.Max(0, maxBounces); d++)
+        {
+            level *= Math.Max(1, fanOut);
+            total += level;
+        }
+
+        return total;
+    }
+
+    /// <summary>0.9.23: whether a cog bounces on from a pop <paramref name="depth"/> deep (and to how many enemies).</summary>
+    public static int ChainTargets(bool hasChain, int depth, int maxBounces, int fanOut) =>
+        hasChain && depth < maxBounces ? Math.Max(1, fanOut) : 0;
+
+    /// <summary>0.9.23: a wounded enemy that dies early hands its cog on (Overkill, or Chain with ChainCarriesOnDeath).</summary>
+    public static bool CarriesOnDeath(bool hasOverkill, bool hasChain, bool chainCarries) => hasOverkill || hasChain && chainCarries;
+
+    /// <summary>
+    /// 0.9.23 (option B, Wound.LightningArcCogs): a Lightning tick arc plants a small cog on an enemy it jumps to, if
+    /// that has none; never from a cog that was itself planted by an arc (no spreading loop).
+    /// </summary>
+    public static bool ArcPlants(bool enabled, bool sourceIsArcCog, bool targetWounded) => enabled && !sourceIsArcCog && !targetWounded;
 
     /// <summary>The record scale of a cog <paramref name="depth"/> Chain bounces deep.</summary>
     public static float ChainScale(int depth, float falloff) => (float)Math.Pow(Math.Max(0f, falloff), Math.Max(0, depth));

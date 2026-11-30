@@ -12,6 +12,12 @@
   got an unset corruption emission texture, which the shader reads as white, so the whole worm lit up gold. The rim
   now uses black there (no emission); only the rim glows, as on other enemies. The rim itself is toned down to a
   subtle LDR gold (1.1, 0.8, 0.25; was HDR 2.0, 1.4, 0.4) at most 0.7 strength, so bloom never blows it out.
+- Chain spreads (Stefan: "chain isn't what I expected"): a pop's cog splits on to the 2 nearest enemies without a cog
+  (Chain.FanOut 2, was 1), up to 2 bounces deep, so a cast makes up to 7 cogs; each bounce records 0.6x (Falloff, was
+  0.75; bounce cogs have no pop floor). With Chain, a wounded enemy that dies early hands its cog on to the nearest
+  enemy without one, keeping its ticks, as Overkill does (Chain.CarriesOnDeath). Option B, off: Wound.LightningArcCogs
+  plants a small cog (ArcCogScale 0.5, no floor) on every enemy a Lightning tick arc jumps to; those never spread
+  further (ChainSpreadTests).
 - Toggles for the glowing streak/arcs (Stefan: "the small snake that splits into 2 is completely glowing"), both off
   until he says which it is: Visual.SoftTrail (the thrown cog's streak as a soft alpha-blended trail in the element's
   colour, the cog as the solid core) and Wound.LightningArcEvery (with LightningTickBounces 1: fewer, single tick

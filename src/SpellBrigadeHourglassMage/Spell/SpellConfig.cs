@@ -54,6 +54,9 @@ internal static class SpellConfig
     public static ConfigEntry<int> MaxTicks = null!, PopMinTicks = null!, PopFloorFullUntilLevel = null!, PopFloorGoneAtLevel = null!;
     public static ConfigEntry<int> ChainMaxBounces = null!;
     public static ConfigEntry<float> ChainFalloff = null!;
+    public static ConfigEntry<int> ChainFanOut = null!;
+    public static ConfigEntry<bool> ChainCarriesOnDeath = null!, LightningArcCogs = null!;
+    public static ConfigEntry<float> ArcCogScale = null!;
 
     public static ConfigEntry<float> BoltSize = null!, BoltVisualScale = null!;
     public static ConfigEntry<bool> SoftTrail = null!;
@@ -160,8 +163,18 @@ internal static class SpellConfig
 
         ChainMaxBounces = cfg.Bind("BorrowedTime.Chain", "MaxBounces", 2,
             new ConfigDescription("Chain upgrade: how many times a popped cog bounces on to a new enemy (Overkill jumps don't count).", new AcceptableValueRange<int>(0, 10)));
-        ChainFalloff = cfg.Bind("BorrowedTime.Chain", "Falloff", 0.75f,
-            new ConfigDescription("Chain upgrade: each bounce records this times what the one before it did.", new AcceptableValueRange<float>(0f, 2f)));
+        ChainFalloff = cfg.Bind("BorrowedTime.Chain", "Falloff", 0.6f,
+            new ConfigDescription("Chain upgrade: each bounce records this times what the one before it did (0.9.23: 0.6, was 0.75).", new AcceptableValueRange<float>(0f, 2f)));
+        ChainFanOut = cfg.Bind("BorrowedTime.Chain", "FanOut", 2,
+            new ConfigDescription("0.9.23 (Stefan: cogs should spread): a popped cog bounces on to this many nearest enemies without a cog (1 = one, as before 0.9.23). " +
+                                  "With MaxBounces 2 a cast makes up to 1 + 2 + 4 = 7 cogs.", new AcceptableValueRange<int>(1, 4)));
+        ChainCarriesOnDeath = cfg.Bind("BorrowedTime.Chain", "CarriesOnDeath", true,
+            "0.9.23: with Chain, a wounded enemy that dies early hands its cog on to the nearest enemy without one (keeping its ticks, a fresh timer), as Overkill does, instead of popping at once.");
+        LightningArcCogs = cfg.Bind(W, "LightningArcCogs", false,
+            "0.9.23 option B: a Lightning tick arc plants a small cog on each enemy it jumps to that has none (ArcCogScale as much, no pop floor). " +
+            "Those cogs never plant more and never chain. With it, PopBurstFactor about 0.1.");
+        ArcCogScale = cfg.Bind(W, "ArcCogScale", 0.5f,
+            new ConfigDescription("0.9.23: what an arc-planted cog pays, x a normal cog.", new AcceptableValueRange<float>(0f, 2f)));
 
         SoftTrail = cfg.Bind(V, "SoftTrail", false,
             "0.9.23 (Stefan: the streak glows completely): the thrown cog's streak as a soft, alpha-blended trail in the element's colour " +

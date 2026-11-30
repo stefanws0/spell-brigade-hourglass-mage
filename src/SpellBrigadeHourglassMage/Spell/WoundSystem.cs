@@ -32,6 +32,9 @@ internal static class WoundSystem
 
         // 0.9.23: what the small hits and the pop go through (an Enemy's hitbox, or a statue's own)
         public Hitbox? Hitbox;
+
+        // 0.9.23 option B: planted by a Lightning tick arc (it plants no more and never chains)
+        public bool ArcCog;
         public float LastRicochet = -10f;
 
         // 0.9.3: what fed this wound in the last second (logged once a second when anything happened)
@@ -261,7 +264,7 @@ internal static class WoundSystem
     // ------------------------------------------------------------------ from the damage hook
 
     /// <summary>A Borrowed Time cog of <paramref name="owner"/> hit <paramref name="hc"/>: stick a wound (or extend it).</summary>
-    public static void OnCogHit(EnemyHealthContainer hc, ulong owner, float now, ElementType element = ElementType.None, long cast = 0, int depth = 0)
+    public static void OnCogHit(EnemyHealthContainer hc, ulong owner, float now, ElementType element = ElementType.None, long cast = 0, int depth = 0, bool arcCog = false)
     {
         if (!Alive(hc)) return;
         if (cast == 0) cast = CastOf(owner);
@@ -282,6 +285,13 @@ internal static class WoundSystem
             w.CastId = cast;
             w.Depth = depth;
             w.Scale = WoundVariants.ChainScale(depth, SpellConfig.ChainFalloff.Value);
+            if (arcCog)
+            {
+                // option B: a small cog, no pop floor (depth past 0), never chains (depth at the max)
+                w.Payload.ArcCog = true;
+                w.Depth = Math.Max(1, SpellConfig.ChainMaxBounces.Value);
+                w.Scale = SpellConfig.ArcCogScale.Value;
+            }
         }
 
         var at = StickPoint(w.Payload);
@@ -391,7 +401,8 @@ internal static class WoundSystem
         refs.Cog?.Pop();
         Effects(w, at);
         WoundUpgrades.OnPop(w.Owner);
-        if (WoundUpgrades.Has(w.Owner, WoundVariants.Chain) && w.Depth < SpellConfig.ChainMaxBounces.Value) ChainOn(w, at, now);
+        int fan = WoundVariants.ChainTargets(WoundUpgrades.Has(w.Owner, WoundVariants.Chain), w.Depth, SpellConfig.ChainMaxBounces.Value, SpellConfig.ChainFanOut.Value);
+        if (fan > 0) ChainOn(w, at, now, fan);
     }
 
     private static void DiedEarly(Wound<Refs> w, float now)
@@ -399,14 +410,14 @@ internal static class WoundSystem
         var refs = w.Payload;
         var from = refs.LastPos;
         // Overkill: the cog jumps to the nearest enemy within 4 m, keeps what it recorded, its timer starts again
-        if (WoundUpgrades.Has(w.Owner, WoundVariants.Overkill))
+        if (WoundVariants.CarriesOnDeath(WoundUpgrades.Has(w.Owner, WoundVariants.Overkill), WoundUpgrades.Has(w.Owner, WoundVariants.Chain), SpellConfig.ChainCarriesOnDeath.Value))
         {
             var (h, e) = Nearest(from, WoundVariants.OverkillRange, except: w.Enemy, skipWounded: true, cast: w.CastId);
             if (h != null)
             {
                 var (nw, _) = Book.Stick(Key(h), w.Owner, now, w.Duration, _s.WoundMaxDuration, h.MaxHealth, () => new Refs
                 {
-                    Health = h, Enemy = e, Hitbox = HitboxOf(h, e), Element = refs.Element, Look = refs.Look, Cog = refs.Cog,
+                    Health = h, Enemy = e, Hitbox = HitboxOf(h, e), Element = refs.Element, Look = refs.Look, Cog = refs.Cog, ArcCog = refs.ArcCog,
                     LastPos = e != null ? e.transform.position : h.transform.position,
                 });
                 nw.Recorded += w.Recorded;
@@ -564,22 +575,38 @@ internal static class WoundSystem
     /// Chain: the popped cog bounces on to the nearest enemy no cog of this cast has been in yet, and records there at
     /// Falloff x the last one's share. No target: the chain ends. Up to Chain.MaxBounces bounces.
     /// </summary>
-    private static void ChainOn(Wound<Refs> w, Vector3 at, float now)
+    private static int _loggedChain;
+
+    /// <summary>
+    /// Chain: the popped cog bounces on to the <paramref name="fan"/> nearest enemies (0.9.23: 2, was 1) that have no
+    /// cog and that no cog of this cast has been in, each recording at Falloff x the last one's share.
+    /// </summary>
+    private static void ChainOn(Wound<Refs> w, Vector3 at, float now, int fan)
     {
-        var (h, _) = Nearest(at, WoundVariants.ChainRange, except: w.Enemy, skipWounded: true, cast: w.CastId);
-        if (h == null)
+        int made = 0;
+        for (int i = 0; i < fan; i++)
         {
-            ModLog.Info($"Borrowed Time: Chain: cast {w.CastId} ends at depth {w.Depth} (no enemy left to bounce to).");
-            return;
+            var (h, _) = Nearest(at, WoundVariants.ChainRange, except: w.Enemy, skipWounded: true, cast: w.CastId);
+            if (h == null) break;
+            WoundUpgrades.ExtraCogs.FlyVisual(at + Vector3.up * 0.8f, h); // the bounce, for show
+            CogSync.HostFlight(at + Vector3.up * 0.8f, h, 0);
+            OnCogHit(h, w.Owner, now, w.Payload.Element, w.CastId, w.Depth + 1); // marks it visited and wounded
+            made++;
+            VisualSelfTest.LastBounceAt = Time.time;
+            VisualSelfTest.LastBounceDepth = w.Depth + 1;
+            if (_loggedChain++ < 40)
+                ModLog.Info(FormattableString.Invariant(
+                    $"Borrowed Time: Chain: cast {w.CastId} bounce depth {w.Depth + 1} -> '{h.gameObject.name}', records x{WoundVariants.ChainScale(w.Depth + 1, SpellConfig.ChainFalloff.Value):0.###} (popped {WoundMath.Payout(w, _s.Mode):0.#})."));
         }
 
-        WoundUpgrades.ExtraCogs.FlyVisual(at + Vector3.up * 0.8f, h); // the bounce, for show
-        CogSync.HostFlight(at + Vector3.up * 0.8f, h, 0);
-        OnCogHit(h, w.Owner, now, w.Payload.Element, w.CastId, w.Depth + 1);
-        VisualSelfTest.LastBounceAt = Time.time;
-        VisualSelfTest.LastBounceDepth = w.Depth + 1;
-        ModLog.Info(FormattableString.Invariant(
-            $"Borrowed Time: Chain: cast {w.CastId} bounce depth {w.Depth + 1} -> '{h.gameObject.name}', records x{WoundVariants.ChainScale(w.Depth + 1, SpellConfig.ChainFalloff.Value):0.###} (popped {WoundMath.Payout(w, _s.Mode):0.#})."));
+        if (made == 0 && _loggedChain++ < 40) ModLog.Info($"Borrowed Time: Chain: cast {w.CastId} ends at depth {w.Depth} (no enemy left to bounce to).");
+    }
+
+    /// <summary>0.9.23 option B: a Lightning tick arc reached <paramref name="hc"/>: plant a small cog there (see <see cref="WoundVariants.ArcPlants"/>).</summary>
+    public static void OnArcBounce(Wound<Refs> source, EnemyHealthContainer hc, float now)
+    {
+        if (!WoundVariants.ArcPlants(SpellConfig.LightningArcCogs.Value, source.Payload.ArcCog, Book.Has(Key(hc))) || !Alive(hc)) return;
+        OnCogHit(hc, source.Owner, now, source.Payload.Element, source.CastId, 0, arcCog: true);
     }
 
     // ------------------------------------------------------------------ elements
