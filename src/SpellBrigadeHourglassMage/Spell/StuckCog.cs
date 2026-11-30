@@ -84,8 +84,8 @@ internal sealed class StuckCog
         var b = _look.Base;
         Field.Set(_field, (b.R, b.G, b.B), glow, k);
         Field.SetSwirl(_overlay, _look.Swirl1.Normalized(), _look.Swirl2.Normalized(0.7f), 1f, k * 0.5f);
-        var h = b.Lerp(new Rgb(1f, 1f, 1f), 0.35f);
-        float ha = k * (0.15f + 0.35f * Mathf.Clamp01(fill));
+        var h = _look.Hot; // 30 % towards white: the field keeps its saturation
+        float ha = k * (0.08f + 0.22f * Mathf.Clamp01(fill));
         SpellMaterials.SetColor(_hot, new Color(h.R * ha, h.G * ha, h.B * ha, ha));
     }
 

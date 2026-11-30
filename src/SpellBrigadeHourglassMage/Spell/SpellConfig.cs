@@ -43,6 +43,7 @@ internal static class SpellConfig
     public static ConfigEntry<float> GrowAtFractionOfMaxHp = null!;
     public static ConfigEntry<float> TransferRadius = null!;
     public static ConfigEntry<bool> DarkRecordsCorruptedDamage = null!;
+    public static ConfigEntry<bool> PayoutAsCrit = null!;
     public static ConfigEntry<WoundMode> WoundModeSetting = null!;
     public static ConfigEntry<int> MaxTicks = null!;
     public static ConfigEntry<int> ChainMaxBounces = null!;
@@ -91,6 +92,8 @@ internal static class SpellConfig
             "up to MaxTicks) or PercentOfDamage (Record x all the damage it takes).");
         MaxTicks = cfg.Bind(W, "MaxTicks", 10,
             new ConfigDescription("HitTicks: the most hits a wound counts.", new AcceptableValueRange<int>(1, 100)));
+        PayoutAsCrit = cfg.Bind(W, "PayoutAsCrit", true,
+            "The pop's hit shows the game's own crit number: it is sent as a certain crit whose crit damage is cancelled out, so the amount stays the same.");
         DarkRecordsCorruptedDamage = cfg.Bind(W, "DarkRecordsCorruptedDamage", true,
             "Dark: while a wounded enemy is corrupted, the damage it deals to other enemies is recorded into its own wound too.");
 

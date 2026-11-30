@@ -25,6 +25,7 @@ internal static class BurstFx
         public Vector3 Pos;
         public float Radius, Start;
         public bool Strong;
+        public bool RingIsQuad;
         public Color RingTint, RingGlow, FlashTint, FlashGlow;
         public bool Busy;
     }
@@ -32,7 +33,7 @@ internal static class BurstFx
     private static readonly List<Burst> Pool = new();
     private static GameObject? _holder;
 
-    public static void Play(Vector3 pos, float radius, bool strong, ElementColors? look = null)
+    public static void Play(Vector3 pos, float radius, bool strong, ElementColors? look = null, bool sparks = true)
     {
         if (SpellConfig.Intensity.Value <= 0f) return;
         try
@@ -72,7 +73,7 @@ internal static class BurstFx
             main.startColor = new ParticleSystem.MinMaxGradient(spark);
             b.Sand.transform.localPosition = new Vector3(0f, 0.6f, 0f);
             if (!b.Sand.isPlaying) b.Sand.Play();
-            b.Sand.Emit(14);
+            if (sparks) b.Sand.Emit(14);
             Update(b, Time.time);
         }
         catch (Exception ex)
@@ -106,7 +107,7 @@ internal static class BurstFx
 
         float k = SpellConfig.Intensity.Value * (b.Strong ? 1f : 0.5f);
         var (rr, ra) = WoundMath.Ring(t * Life);
-        float d = rr; // metres (the ring mesh has radius 1)
+        float d = b.RingIsQuad ? rr * 2f : rr; // metres: the quad is 1 m across, the ring mesh has radius 1
         b.Ring.localScale = new Vector3(d, d, 1f);
         float ringA = ra * k;
         float flashT = Mathf.Clamp01(t / 0.35f);
@@ -142,13 +143,22 @@ internal static class BurstFx
         b.Root.transform.SetParent(_holder.transform, false);
         bool glow = GameVfx.Available;
         var flashTex = (Texture?)GameVfx.Texture("ps_circle_soft") ?? TextureFiles.Texture("Grain.png");
-        b.RingMat = glow ? GameVfx.Glow("BT_BurstRing", Texture2D.whiteTexture, RingTint, RingGlow, 3105, edge: true) : null;
-        b.RingMat ??= Fx.TexturedMaterial("HourglassMage_BT_BurstRing", null, Color.white, 3105);
+        // a soft ring (the game's ps_circle_soft_outline: a bright inner edge fading out) in the element's colour
+        var ringTex = (Texture?)GameVfx.Texture("ps_circle_soft_outline") ?? GameVfx.Texture("ps_circle_soft");
+        b.RingMat = glow && ringTex != null ? GameVfx.Glow("BT_BurstRing", ringTex, RingTint, RingGlow, 3105) : null;
+        b.RingMat ??= Fx.TexturedMaterial("HourglassMage_BT_BurstRing", ringTex as Texture2D, Color.white, 3105);
         b.FlashMat = glow ? GameVfx.Glow("BT_BurstFlash", flashTex, FlashTint, FlashGlow, 3104) : null;
         b.FlashMat ??= Fx.TexturedMaterial("HourglassMage_BT_BurstFlash", flashTex as Texture2D, Color.white, 3104);
-        _ringMesh ??= RingMesh();
-        b.Ring = MeshBuild.Part(b.Root.transform, "Ring", _ringMesh, b.RingMat, Vector3.zero);
-        b.Ring.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        if (ringTex != null)
+            b.Ring = Flat("Ring", b.Root.transform, b.RingMat); // a quad: the texture is the soft ring
+        else
+        {
+            _ringMesh ??= RingMesh();
+            b.Ring = MeshBuild.Part(b.Root.transform, "Ring", _ringMesh, b.RingMat, Vector3.zero);
+            b.Ring.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        }
+
+        b.RingIsQuad = ringTex != null;
         b.Flash = Flat("Flash", b.Root.transform, b.FlashMat);
         b.Sand = Fx.Sand(b.Root.transform, "Sand", 0.3f, 0f, 0.9f, 0.16f, new Color(1.5f, 1.15f, 0.4f, 1f),
             ParticleSystemShapeType.Sphere, lifetime: 0.8f, speed: 3f);

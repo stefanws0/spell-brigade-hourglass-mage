@@ -146,6 +146,58 @@ internal static class BoltTrail
         return res;
     }
 
+    private static readonly Dictionary<int, GameObject?> SparkTemplates = new();
+
+    /// <summary>
+    /// The pop's sparks as streaks: a copy of the vanilla Sawblade variant's "Ps_DespawnEffect" (stretched sparks; the
+    /// build strips the renderer's stretch setters, so ours can't be made to stretch), emitting <paramref name="count"/>.
+    /// False if the game's isn't reachable (the caller keeps its round sparks).
+    /// </summary>
+    public static bool SparkBurst(Vector3 at, ElementType element, int count)
+    {
+        try
+        {
+            int key = (int)element;
+            if (!SparkTemplates.TryGetValue(key, out var tpl))
+            {
+                var box = CharacterInfoDisplay.GetSpellData(SpellType.Sawblade)?.Configuration?.PrefabContainer;
+                bool vanilla = key == 0 || ElementLook.Split(key).HasValue;
+                GameObject? prefab = null;
+                try
+                {
+                    prefab = box != null ? box.GetPrefab(vanilla ? element : ElementType.None) : null;
+                }
+                catch (Exception)
+                {
+                    // an element the container doesn't know
+                }
+
+                prefab ??= box != null ? box.DefaultPrefab : null;
+                tpl = prefab != null ? Find(prefab.transform, "Ps_DespawnEffect") : null;
+                SparkTemplates[key] = tpl;
+            }
+
+            if (tpl == null) return false;
+            var go = UObject.Instantiate(tpl);
+            go.name = "HourglassMage_PopSparks";
+            go.transform.position = at;
+            Strip(go);
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                ps.Play();
+                ps.Emit(count);
+            }
+
+            UObject.Destroy(go, 1.5f);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("bt-popsparks", ex, Time.unscaledTime, 60f);
+            return false;
+        }
+    }
+
     private static GameObject? Find(Transform t, string name)
     {
         if (t.name == name) return t.gameObject;

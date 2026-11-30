@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.1
+
+- The stuck cog sits in the enemy (about 60 % up, pushed into the body, tilted to the camera), not in front of it.
+- Saturated fields: each element at its own brightness (Earth brown-gold, not peach), the white centre cut to about
+  30 %; Fire takes the vanilla fire Sawblade's orange (about 1, 0.45, 0.05).
+- The pop: a soft ring in the element's colour with a bright inner edge fading out; the sparks fly as streaks.
+- Haste: a bigger orbiting cog (about 0.3 m) at hip height with gold sparkles.
+- The pop's hit shows the game's own crit number (Wound.PayoutAsCrit): a certain crit with its bonus cancelled out.
+
 ## 0.8.0
 
 Borrowed Time becomes Temporal Wound (Stefan's pick). The pocket watch over enemies, the clock bank and the old red

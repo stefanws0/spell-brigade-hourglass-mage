@@ -50,14 +50,14 @@ public class ElementLookTests
     {
         var themed = ElementLook.For(101, new Rgb(0.2f, 0.8f, 0.3f));
         Assert.Equal("Earth", themed.Name);
-        Assert.Equal(new Rgb(0.25f, 1f, 0.375f), themed.Base);
+        Assert.Equal(new Rgb(0.2f, 0.8f, 0.3f), themed.Base);
         var earth = ElementLook.For(102, new Rgb(1f, 1f, 1f)); // white = no colour
-        Assert.Equal(ElementLook.EarthFallback.Normalized(), earth.Base);
+        Assert.Equal(ElementLook.EarthFallback, earth.Base); // brown-gold at its own brightness, not peach
         var air = ElementLook.For(103);
         Assert.Equal("Air", ElementLook.For(104).Name);
         Assert.Null(ElementLook.Split(103));
         Assert.True(ElementLook.For(-7).IsGold); // out-of-range values never throw
-        Assert.Equal(ElementLook.AirFallback.Normalized(), air.Base);
+        Assert.Equal(ElementLook.AirFallback, air.Base);
     }
 
     [Fact]

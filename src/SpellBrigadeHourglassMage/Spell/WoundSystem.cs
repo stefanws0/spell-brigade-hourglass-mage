@@ -36,6 +36,7 @@ internal static class WoundSystem
     private static BorrowedTimeSettings _s = new();
     private static int _loggedSticks, _loggedPops, _errors;
     private static bool _grainHooked;
+    private static bool _loggedCrit;
     private static long _casts;
     private static readonly Dictionary<ulong, long> CurrentCast = new();
     private static readonly HashSet<(long Cast, long Enemy)> Visited = new();
@@ -280,6 +281,20 @@ internal static class WoundSystem
                 Damage = amount,
                 Element = w.Payload.Element,
             };
+            if (SpellConfig.PayoutAsCrit.Value)
+            {
+                // a certain crit, its damage bonus cancelled: the game's crit number, the same amount
+                float critMult = info.CriticalDamage;
+                if (!_loggedCrit)
+                {
+                    _loggedCrit = true;
+                    ModLog.Info(FormattableString.Invariant($"Borrowed Time: payout crit: the cast's CriticalChance {info.CriticalChance:0.###}, CriticalDamage {critMult:0.###}."));
+                }
+
+                info.CriticalChance = 1f;
+                if (critMult > 1.0001f) info.Damage = amount / critMult;
+            }
+
             hb.Hit(info);
         }
         finally
@@ -298,7 +313,8 @@ internal static class WoundSystem
 
     private static void Effects(Wound<Refs> w, Vector3 at)
     {
-        BurstFx.Play(at, 1f, WoundMath.Payout(w, _s.Mode) > 0f, w.Payload.Look);
+        bool streaks = BoltTrail.SparkBurst(at + Vector3.up * 0.4f, w.Payload.Element, 14);
+        BurstFx.Play(at, 1f, WoundMath.Payout(w, _s.Mode) > 0f, w.Payload.Look, sparks: !streaks);
         SpellSound.Pop(at);
     }
 
@@ -400,7 +416,8 @@ internal static class WoundSystem
             {
                 var toCam = -cam.transform.forward;
                 toCam.y = 0f;
-                c += toCam.normalized * Mathf.Min(b.extents.x, b.extents.z) * 0.8f;
+                // on the side facing the camera, pushed ~30 % into the body so its back half is hidden (stuck in)
+                c += toCam.normalized * Mathf.Min(b.extents.x, b.extents.z) * 0.7f;
             }
         }
         else c = Pos(r) + Vector3.up * 0.6f;

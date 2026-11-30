@@ -371,12 +371,14 @@ internal static class WoundUpgrades
                 var cog = FrameMeshes.Get(FrameMeshes.CogName);
                 if (cog != null)
                 {
-                    var body = MeshBuild.Part(entry.Spin, "Cog", cog, FrameMeshes.Material(FrameMeshes.CogName), new Vector3(0.6f, 0.15f, 0f));
-                    body.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                    body.localScale = Vector3.one * (SpellConfig.BoltSize.Value * 0.35f);
+                    // about 0.3 m across, at hip height (0.8.1 review: the small cog at the feet was lost)
+                    var body = MeshBuild.Part(entry.Spin, "Cog", cog, FrameMeshes.Material(FrameMeshes.CogName), new Vector3(0.6f, 0.9f, 0f));
+                    body.localRotation = Quaternion.Euler(70f, 0f, 0f);
+                    body.localScale = Vector3.one * 0.15f;
                 }
 
-                var sparks = Fx.Sand(entry.Orbit.transform, "Sparkles", 0.6f, 14f, 0.1f, 0.05f, new Color(1f, 0.85f, 0.4f, 1f), ParticleSystemShapeType.Circle, 0.4f, speed: 0.4f);
+                var sparks = Fx.Sand(entry.Orbit.transform, "Sparkles", 0.6f, 18f, 0.05f, 0.05f, new Color(1.4f, 1.1f, 0.4f, 1f), ParticleSystemShapeType.Circle, 0.5f, speed: 0.4f);
+                sparks.transform.localPosition = new Vector3(0f, 0.9f, 0f);
                 sparks.Play();
             }
             catch (Exception ex)

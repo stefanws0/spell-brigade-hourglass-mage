@@ -26,10 +26,19 @@ public readonly record struct Rgb(float R, float G, float B)
 public sealed record ElementColors(string Name, Rgb Core1, Rgb Core2, Rgb Swirl1, Rgb Swirl2, Rgb Spark, Rgb Halo, Rgb Trail)
 {
     /// <summary>The plain colour of the field (the core's bright end, brightest channel 1); Default is the mod's gold.</summary>
-    public Rgb Base => Core1.Normalized();
+    public Rgb Base
+    {
+        get
+        {
+            // the element's own colour at its own brightness (0.8.1 review: normalising made Earth peach and Air pale);
+            // HDR table colours over 1 are brought back to 1
+            var h = Core1.Scale(0.5f);
+            return h.Max > 1f ? h.Normalized() : h;
+        }
+    }
 
     /// <summary>The field's hot centre: the base most of the way to white (vanilla cores are near-white in the middle).</summary>
-    public Rgb Hot => Base.Lerp(new Rgb(1f, 1f, 1f), 0.7f);
+    public Rgb Hot => Base.Lerp(new Rgb(1f, 1f, 1f), 0.3f);
 
     public bool IsGold => Name == "Default";
 }
@@ -117,14 +126,14 @@ public static class ElementLook
     public static ElementColors FromOrb(string name, Rgb glow, Rgb? muzzle)
     {
         var n = glow.Normalized();
-        return new ElementColors(name, n.Scale(2f), n.Scale(0.9f), n.Scale(2.5f), n.Scale(1.5f), (muzzle ?? glow).Normalized(1.5f), n, n.Scale(1.5f));
+        return new ElementColors(name, glow.Scale(2f), n.Scale(0.9f), n.Scale(2.5f), n.Scale(1.5f), (muzzle ?? glow).Normalized(1.5f), n, n.Scale(1.5f));
     }
 
     /// <summary>A whole look from one plain colour, scaled the way the vanilla cores are (bright end about 2.4).</summary>
     public static ElementColors FromBase(string name, Rgb c)
     {
         var n = c.Normalized();
-        return new ElementColors(name, n.Scale(2.4f), n.Scale(0.9f), n.Scale(3f), n.Scale(3.5f), n.Scale(1.5f), n, n.Scale(1.5f));
+        return new ElementColors(name, c.Scale(2f), n.Scale(0.9f), n.Scale(3f), n.Scale(3.5f), n.Scale(1.5f), n, n.Scale(1.5f));
     }
 
     /// <summary>False for the "no colour" answers (black, white or grey).</summary>

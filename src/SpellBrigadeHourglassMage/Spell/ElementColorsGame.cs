@@ -27,6 +27,10 @@ internal static class ElementColorsGame
         {
             // the game's own Orb variant for this element first (its Glow and muzzle-flash colours), the table if not
             var orb = FromOrb(element, ElementLook.For(v).Name);
+            // Fire's field (0.8.1 review): the Orb's fire glow (0.96, 0.65, 0) read like Default gold; the vanilla fire
+            // Sawblade trail (8, 3.6, 0) is clearly fire: about (1, 0.45, 0.05)
+            if (orb != null && ElementLook.Split(v) is { First: ElementLook.Fire })
+                orb = orb with { Core1 = new Rgb(2f, 0.9f, 0.1f), Halo = new Rgb(1f, 0.45f, 0.05f) };
             final = orb != null || Time.realtimeSinceStartup > 120f; // the prefabs load with the run: keep trying a while
             look = orb ?? ElementLook.For(v);
         }
