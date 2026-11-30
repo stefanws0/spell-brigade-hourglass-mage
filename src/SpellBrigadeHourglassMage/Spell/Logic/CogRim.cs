@@ -5,7 +5,7 @@ using System;
 /// <summary>
 /// 0.9.8: the stuck cog's teeth edge glow, as pure math. <see cref="Outline"/> finds the cog's silhouette (its largest
 /// radius per angle bin) from the mesh's own vertices, so the glow band hugs the real teeth; <see cref="Strength"/> is
-/// the glow's alpha: subtle fresh, strong nearly full, flickering ±25 % like the vanilla spells' noise.
+/// the glow's alpha: subtle fresh, strong nearly full, flickering ±40 % (0.9.16; was ±25 %, too faint to see).
 /// </summary>
 public static class CogRim
 {
@@ -53,9 +53,21 @@ public static class CogRim
     {
         float f = fill < 0f ? 0f : fill > 1f ? 1f : fill;
         float baseA = 0.18f + 0.72f * f * f;                        // subtle fresh, strong nearly full
-        float flicker = 1f + 0.25f * (2f * Math.Clamp(noise, 0f, 1f) - 1f); // ±25 %
-        return Math.Clamp(baseA * flicker, 0f, 1f);
+        return Math.Clamp(baseA * Flicker(noise, RimFlicker), 0f, 1f);
     }
+
+    /// <summary>
+    /// 0.9.16 (0.9.13 review: the flicker measured under 3 %): Perlin noise sits mostly in 0.3..0.7, so it is stretched
+    /// 2.5x round 0.5 (clamped) before the +-<paramref name="amount"/> swing; the swing then really reaches its ends.
+    /// </summary>
+    public static float Flicker(float noise, float amount)
+    {
+        float n = Math.Clamp((Math.Clamp(noise, 0f, 1f) - 0.5f) * 2.5f, -1f, 1f);
+        return 1f + amount * n;
+    }
+
+    /// <summary>0.9.16: the rim's and the flying cog core's swing, and their noise speed (Hz; was 7 and 6).</summary>
+    public const float RimFlicker = 0.4f, CoreFlicker = 0.3f, FlickerHz = 4f;
 
     /// <summary>
     /// The rim's colour from the element's swirl colour (brightest channel 1): warm hues close to the cog's brass

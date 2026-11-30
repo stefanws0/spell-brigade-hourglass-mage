@@ -155,7 +155,11 @@ public class WoundTests
         Assert.InRange(r[8], 1.35f, 1.42f);     // 45 degrees: a corner
         Assert.InRange(r[0], 0.99f, 1.05f);     // 0 degrees: a side
         Assert.True(CogRim.Strength(1f, 0.5f) > 3f * CogRim.Strength(0f, 0.5f));
-        Assert.InRange(CogRim.Strength(0.5f, 1f) / CogRim.Strength(0.5f, 0.5f), 1.24f, 1.26f);
+        Assert.InRange(CogRim.Strength(0.5f, 1f) / CogRim.Strength(0.5f, 0.5f), 1.39f, 1.41f);
+        // 0.9.16: Perlin's usual 0.3..0.7 already swings most of the way
+        Assert.InRange(CogRim.Flicker(0.7f, 0.4f), 1.19f, 1.21f);
+        Assert.InRange(CogRim.Flicker(0.3f, 0.4f), 0.79f, 0.81f);
+        Assert.InRange(CogRim.Flicker(0.95f, 0.4f), 1.399f, 1.401f);
     }
 
     [Fact]

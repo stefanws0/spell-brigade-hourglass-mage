@@ -312,13 +312,14 @@ internal static class ProjectileLook
             look.Spin = (look.Spin + SpellConfig.BoltSpin.Value * dt) % 360f;
             if (look.VanillaCore)
             {
-                // the vanilla spells' flicker: +-15 % brightness on Perlin noise at about 6 Hz, over the shader's own scroll
-                float f = 1f + 0.15f * (2f * Mathf.PerlinNoise(Time.time * 6f, look.Seed) - 1f);
+                // the vanilla spells' flicker over the shader's own scroll; 0.9.16: +-30 % on stretched Perlin noise at
+                // 4 Hz (was +-15 % at 6 Hz on raw noise: too faint to see)
+                float f = CogRim.Flicker(Mathf.PerlinNoise(Time.time * CogRim.FlickerHz, look.Seed), CogRim.CoreFlicker);
                 SpellMaterials.SetEnergy(look.FieldMat, look.Core1, look.Core2, f, 0.9f);
                 var gm = look.Glow != null && look.Glow.enabled ? look.Glow.sharedMaterial : null;
                 if (gm != null)
                 {
-                    float ga = Mathf.Clamp01(look.GlowColour.a * (0.85f + 0.3f * (f - 0.85f)));
+                    float ga = Mathf.Clamp01(look.GlowColour.a * f);
                     var gcol = new Color(look.GlowColour.r, look.GlowColour.g, look.GlowColour.b, ga);
                     if (gm.HasProperty("_BaseColor")) gm.SetColor("_BaseColor", gcol);
                     if (gm.HasProperty("_Color")) gm.SetColor("_Color", gcol);
