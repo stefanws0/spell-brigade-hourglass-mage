@@ -782,6 +782,32 @@ internal static class WoundSystem
         return Math.Min(count, list.Count);
     }
 
+    /// <summary>
+    /// Self-test: wounds on the <paramref name="count"/> enemies nearest Horatio that are inside the camera view
+    /// (viewport 0.1-0.9 both ways), so the shots see them; the nearest anywhere when too few are in view.
+    /// </summary>
+    public static int DebugWoundVisible(float now, int count)
+    {
+        var me = Horatios.LocalHoratio;
+        var body = me != null ? me.currentGameplayPlayer : null;
+        var cam = Camera.main;
+        if (me == null || body == null || cam == null) return DebugWoundNearest(now, count);
+        var list = new List<(float d, EnemyHealthContainer h)>();
+        foreach (var (h, e, d) in Around(body.transform.position, 40f))
+        {
+            var vp = cam.WorldToViewportPoint(e.transform.position + Vector3.up);
+            if (vp.z <= 0f || vp.x < 0.1f || vp.x > 0.9f || vp.y < 0.1f || vp.y > 0.9f) continue;
+            list.Add((d, h));
+        }
+
+        if (list.Count < count) return DebugWoundNearest(now, count);
+        list.Sort((a, b) => a.d.CompareTo(b.d));
+        var element = me.stats != null ? me.stats.GetElement(Horatios.Host) : ElementType.None;
+        for (int i = 0; i < count; i++) OnCogHit(list[i].h, me.OwnerClientId, now, element);
+        ModLog.Info($"Borrowed Time debug: wounds on the {count} nearest enemies in view ({list.Count} in view).");
+        return count;
+    }
+
     /// <summary>Self-test: every wound gone at once (cogs vanish, nothing pops or pays).</summary>
     public static void DebugClearWounds()
     {

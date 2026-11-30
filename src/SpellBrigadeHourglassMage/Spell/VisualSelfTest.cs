@@ -142,7 +142,7 @@ internal static class VisualSelfTest
                 WoundSystem.DebugClearWounds();
                 DebugElement = WoundElements[_el];
                 DebugFill = null;
-                WoundSystem.DebugWoundNearest(now, 3);
+                WoundSystem.DebugWoundVisible(now, 3);
                 WoundSystem.DebugSetTicks(0, WoundSystem.MaxTicks / 2, WoundSystem.MaxTicks);
                 _step = 202;
                 _waitUntil = real + 0.7f;
@@ -154,10 +154,10 @@ internal static class VisualSelfTest
                 _step = 201;
                 _waitUntil = real + 0.1f;
                 break;
-            case 203: // the flicker: one full cog, three frames 0.1 s apart
+            case 203: // the flicker: one full Lightning cog (its blue edge reads best), three frames 0.1 s apart
                 WoundSystem.DebugClearWounds();
-                DebugElement = 1;
-                WoundSystem.DebugWoundNearest(now, 1);
+                DebugElement = 3;
+                WoundSystem.DebugWoundVisible(now, 1);
                 WoundSystem.DebugSetTicks(WoundSystem.MaxTicks);
                 _flick = 0;
                 _step = 204;

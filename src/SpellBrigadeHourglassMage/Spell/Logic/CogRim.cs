@@ -56,4 +56,17 @@ public static class CogRim
         float flicker = 1f + 0.25f * (2f * Math.Clamp(noise, 0f, 1f) - 1f); // ±25 %
         return Math.Clamp(baseA * flicker, 0f, 1f);
     }
+
+    /// <summary>
+    /// The rim's colour from the element's swirl colour (brightest channel 1): warm hues close to the cog's brass
+    /// (red full, little blue: Default, Fire, Fire+Fire, Earth) move halfway towards a hot (1, 0.9, 0.6) so the edge
+    /// reads against the brass. Never past 1 per channel.
+    /// </summary>
+    public static (Rgb Colour, bool Warm) Tint(Rgb c)
+    {
+        bool warm = c.R >= 0.9f && c.B < 0.4f && c.G < 0.95f;
+        if (!warm) return (c, false);
+        var hot = c.Lerp(new Rgb(1f, 0.9f, 0.6f), 0.5f);
+        return (new Rgb(Math.Min(1f, hot.R), Math.Min(1f, hot.G), Math.Min(1f, hot.B)), true);
+    }
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.9
+
+- Cog teeth rim: warm elements (Default, Fire, Fire+Fire, Earth) shift halfway to a hot (1, 0.9, 0.6) with +20 %
+  alpha so the edge reads against the brass; pairs take their swirl half, so the second element shows (Fire+Lightning:
+  Lightning blue). Never past 1 per channel.
+- WoundOnly self-test: the cogs go on the nearest enemies inside the camera view; the flicker frames are a Lightning cog.
+
 ## 0.9.8
 
 - The stuck cog's teeth glow at their edge in the cast's element colour (its halo colour, so Dark+Dark is indigo;

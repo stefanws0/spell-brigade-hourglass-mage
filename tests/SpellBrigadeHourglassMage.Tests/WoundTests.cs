@@ -157,4 +157,16 @@ public class WoundTests
         Assert.True(CogRim.Strength(1f, 0.5f) > 3f * CogRim.Strength(0f, 0.5f));
         Assert.InRange(CogRim.Strength(0.5f, 1f) / CogRim.Strength(0.5f, 0.5f), 1.24f, 1.26f);
     }
+
+    [Fact]
+    public void WarmRimsGetHotterCoolOnesStay()
+    {
+        var (fire, warm) = CogRim.Tint(new Rgb(1f, 0.25f, 0.03f));
+        Assert.True(warm);
+        Assert.True(fire.G > 0.5f && fire.B > 0.25f && fire.R <= 1f);
+        var (blue, cool) = CogRim.Tint(new Rgb(0f, 0.63f, 1f));
+        Assert.False(cool);
+        Assert.Equal(new Rgb(0f, 0.63f, 1f), blue);
+        Assert.False(CogRim.Tint(new Rgb(0.48f, 0.22f, 1f)).Warm); // Dark+Dark stays indigo
+    }
 }
