@@ -440,7 +440,7 @@ internal static class WoundSystem
     {
         int floor = WoundMath.FloorAt(Math.Min(_s.MaxTicks, SpellConfig.PopMinTicks.Value), PartyLevel(),
             SpellConfig.PopFloorFullUntilLevel.Value, SpellConfig.PopFloorGoneAtLevel.Value);
-        float amount = WoundMath.PopAmount(w, _s.Mode, floor) * WoundMath.PopShare(_s.DotMode);
+        float amount = WoundMath.PopAmount(w, _s.Mode, floor) * WoundMath.PopShare(_s.DotMode) * SpellConfig.PopFactor.Value;
         if (amount <= 0f || !Alive(target)) return;
         _pops++;
         _popTicks += w.Ticks;

@@ -65,6 +65,7 @@ internal static class SpellConfig
     public static ConfigEntry<float> EarthTickCooldown = null!, TickNearFullAt = null!;
     public static ConfigEntry<int> LightningTickBounces = null!;
     public static ConfigEntry<float> OtherPlayerTickWeight = null!;
+    public static ConfigEntry<float> TickProcEvery = null!, TickPairFactor = null!, PopFactor = null!;
     public static ConfigEntry<bool> Sounds = null!;
     public static ConfigEntry<bool> PopShake = null!;
     public static ConfigEntry<string> SoundStick = null!, SoundHit = null!, SoundPop = null!;
@@ -119,20 +120,26 @@ internal static class SpellConfig
             "0.9.6: each small hit while stuck sets off a mini element effect (a small burn, chill, one Lightning arc, poison, a capped corruption, an Earth crack; Air nothing), growing with the cog's fill.");
         LightningBouncesStick = cfg.Bind(W, "LightningBouncesStick", false,
             "0.9.11: whether the game's own Lightning chain bounces from a bolt's hit stick cogs too (off: only the bolt's direct hit sticks one; bounces still add ticks to existing wounds).");
-        TickFinish = cfg.Bind(W, "TickFinishMode", TickFinishMode.NearFull,
+        TickFinish = cfg.Bind(W, "TickFinishMode", TickFinishMode.Always,
             "0.9.10: how far the tick procs may go. Capped: Dark ticks stop at half the corruption threshold, Ice ticks only chill. " +
             "NearFull: as Capped below 70 % fill; from 70 % Dark ticks may corrupt fully and Ice ticks have an 8 % freeze chance (half the vanilla " +
             "freeze, its immunity respected). Always: no Dark cap, the 8 % freeze from any fill.");
-        EarthTickCooldown = cfg.Bind(W, "EarthTickCooldown", 1.5f,
-            new ConfigDescription("0.9.14: the least time between two Earth tick cracks on the same enemy, in seconds (0.9.7-0.9.13: 1.0).", new AcceptableValueRange<float>(0.5f, 10f)));
+        EarthTickCooldown = cfg.Bind(W, "EarthTickCooldown", 1.0f,
+            new ConfigDescription("0.9.22: the least time between two Earth tick cracks on the same enemy, in seconds (0.9.14-0.9.21: 1.5; 0.9.7-0.9.13: 1.0).", new AcceptableValueRange<float>(0.5f, 10f)));
         TickNearFullAt = cfg.Bind(W, "TickNearFullAt", 0.7f,
             new ConfigDescription("0.9.21: TickFinishMode NearFull's threshold: from this fill Dark ticks may corrupt fully and Ice ticks may freeze.", new AcceptableValueRange<float>(0f, 1f)));
-        LightningTickBounces = cfg.Bind(W, "LightningTickBounces", 1,
-            new ConfigDescription("0.9.21: how many enemies a Lightning tick's arc reaches (1 = the arc alone, 2 = one bounce on; the proc tagging stops any chain beyond).", new AcceptableValueRange<int>(1, 4)));
+        LightningTickBounces = cfg.Bind(W, "LightningTickBounces", 2,
+            new ConfigDescription("0.9.22: how many ricochets a Lightning tick's chain makes (2 = vanilla Lightning's NumberOfLightningRicochets; 0.9.21: 1). The proc tagging stops any chain beyond.", new AcceptableValueRange<int>(1, 4)));
+        TickProcEvery = cfg.Bind(W, "TickProcEvery", 0f,
+            new ConfigDescription("0.9.22: the least time between two Lightning, Acid or Air tick procs of one wound, in seconds (0 = every tick; 0.9.6-0.9.21: 1).", new AcceptableValueRange<float>(0f, 5f)));
+        TickPairFactor = cfg.Bind(W, "TickPairFactor", 1.0f,
+            new ConfigDescription("0.9.22: a pair combo's tick procs: each of its two elements at this x the single's strength (0.9.6-0.9.21: 0.7).", new AcceptableValueRange<float>(0f, 2f)));
+        PopFactor = cfg.Bind(W, "PopFactor", 1.0f,
+            new ConfigDescription("0.9.22: the pop pays this x its ticks x the cog's damage (paying for the loosened tick procs).", new AcceptableValueRange<float>(0f, 3f)));
         OtherPlayerTickWeight = cfg.Bind(W, "OtherPlayerTickWeight", 0.5f,
             new ConfigDescription("0.9.22 co-op: how much of a tick a teammate's hit adds to a cog (1 = a whole tick, as the owner's own hits). Part ticks add up.", new AcceptableValueRange<float>(0f, 1f)));
-        TickProcMin = cfg.Bind(W, "TickProcMin", 0.5f,
-            new ConfigDescription("The tick procs' strength at an empty cog (x the small hit's damage).", new AcceptableValueRange<float>(0f, 3f)));
+        TickProcMin = cfg.Bind(W, "TickProcMin", 1.0f,
+            new ConfigDescription("The tick procs' strength at an empty cog (x the small hit's damage). 0.9.22: 1 = full strength from the first tick (was 0.5).", new AcceptableValueRange<float>(0f, 3f)));
         TickProcMax = cfg.Bind(W, "TickProcMax", 1.0f,
             new ConfigDescription("The tick procs' strength at a full cog (raise to 1.5 first if it feels flat).", new AcceptableValueRange<float>(0f, 3f)));
         DotFraction = cfg.Bind(W, "DotFraction", 0.2f,

@@ -84,8 +84,9 @@ internal static class TickProcs
 
         // a pair: both at 0.7; a Lightning pair's arc carries the other half to its target
         int partner = a == Lightning ? b : b == Lightning ? a : 0;
-        One(w, handlers, hc, a, tick * s * 0.7f, owner, stats, now, st, false, a == Lightning ? partner : 0);
-        One(w, handlers, hc, b, tick * s * 0.7f, owner, stats, now, st, false, b == Lightning ? partner : 0);
+        float pair = SpellConfig.TickPairFactor.Value; // 0.9.22: 1 (was 0.7)
+        One(w, handlers, hc, a, tick * s * pair, owner, stats, now, st, false, a == Lightning ? partner : 0);
+        One(w, handlers, hc, b, tick * s * pair, owner, stats, now, st, false, b == Lightning ? partner : 0);
     }
 
     private static void One(Wound<WoundSystem.Refs> w, ElementEffectHandlers h, HealthContainer hc, int e, float amount,
@@ -130,7 +131,7 @@ internal static class TickProcs
             }
             case Acid:
             {
-                if (now - st.AcidAt < 1f) return;
+                if (now - st.AcidAt < SpellConfig.TickProcEvery.Value) return;
                 st.AcidAt = now;
                 var ah = h.acidEffectHandler;
                 if (ah == null) return;
@@ -170,7 +171,7 @@ internal static class TickProcs
             }
             case Lightning:
             {
-                if (now - st.LightningAt < 1f) return;
+                if (now - st.LightningAt < SpellConfig.TickProcEvery.Value) return;
                 st.LightningAt = now;
                 var lh = h.lightningEffectHandler;
                 if (lh == null) return;
@@ -221,7 +222,7 @@ internal static class TickProcs
 
         if (_scaleSet == null || _scaleReset == null) return;
         var st = w.Payload.Procs;
-        if (now - st.AirAt < 1f) return;
+        if (now - st.AirAt < SpellConfig.TickProcEvery.Value) return;
         var ehc = hc.TryCast<EnemyHealthContainer>();
         if (ehc != null && ehc.IsBoss) return; // never on bosses
         var exec = hc.ElementEffectExecutor;
