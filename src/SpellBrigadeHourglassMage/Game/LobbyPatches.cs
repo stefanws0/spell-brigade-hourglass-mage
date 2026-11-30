@@ -16,6 +16,50 @@ internal static class LobbyPatches
         if ((int)character == Ids.CharacterId) __result = CharacterSetup.Ensure();
     }
 
+    /// <summary>
+    /// 0.8.14: the game's GetSelectedCharacter answers Reginald (0) while the stored selection is the Hourglass Mage
+    /// (its own enum check is compiled into the getter). Everything that asks it (the outfit menu's skin list and its
+    /// click, the lobby sync, the run's spawn) then saw Reginald. While the field says the Hourglass Mage, so does this.
+    /// </summary>
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(LocalPlayer), nameof(LocalPlayer.GetSelectedCharacter))]
+    private static void SelectedCharacter(LocalPlayer __instance, ref CharacterId __result)
+    {
+        int field = (int)__instance.selectedCharacter;
+        if (field != Ids.CharacterId) return;
+        __result = (CharacterId)SelectionFix.Character(field, (int)__result, CharacterSetup.Ensure());
+    }
+
+    /// <summary>0.8.14: the same for the skin: while the Hourglass Mage is selected, his stored skin.</summary>
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(LocalPlayer), nameof(LocalPlayer.GetSelectedSkin), new Type[0])]
+    private static void SelectedSkin(LocalPlayer __instance, ref SkinId __result)
+    {
+        if ((int)__instance.selectedCharacter != Ids.CharacterId || !CharacterSetup.Ensure()) return;
+        __result = (SkinId)SelectionFix.Skin(Ids.CharacterId, (int)__result, StoredSkin(__instance), CharacterSetup.IsOurSkin);
+    }
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(LocalPlayer), nameof(LocalPlayer.GetSelectedSkin), typeof(CharacterId))]
+    private static void SelectedSkinOf(LocalPlayer __instance, CharacterId character, ref SkinId __result)
+    {
+        if ((int)character != Ids.CharacterId || !CharacterSetup.Ensure()) return;
+        __result = (SkinId)SelectionFix.Skin(Ids.CharacterId, (int)__result, StoredSkin(__instance), CharacterSetup.IsOurSkin);
+    }
+
+    private static int StoredSkin(LocalPlayer lp)
+    {
+        try
+        {
+            var map = lp.selectedSkinPerCharacter;
+            return map != null && map.ContainsKey(CharacterSetup.Id) ? (int)map[CharacterSetup.Id] : Ids.SkinId;
+        }
+        catch (Exception)
+        {
+            return Ids.SkinId;
+        }
+    }
+
     [HarmonyPostfix]
     [HarmonyPatch(typeof(LocalPlayer), nameof(LocalPlayer.IsValidSkin))]
     private static void ValidSkin(SkinId skin, ref bool __result)

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.19
+
+- Merged the skins' 0.8.14 (8300dd3): the outfit menu fix. With Horatio selected it listed Reginald's outfits and a
+  click switched the wizard; the game's selected-character/skin getters answered Reginald for a modded wizard, so a run
+  could also start as Reginald. They now answer Horatio and his stored skin (SelectionFixTests).
+- Every layer of the cog turns with its body, thrown and stuck the same way (Stefan: the effects turned clockwise while
+  the cog turned counter-clockwise). Measured by the self-test's new spin check (each layer alone, its on-screen turn
+  against the body's): before, the thrown body turned clockwise (-8.3 deg a step) and the stuck one counter-clockwise
+  (+10.7), the thrown core and swirl didn't turn, the stuck swirl turned against its body, the sparks didn't turn.
+  Now the thrown cog turns counter-clockwise like the stuck one, nothing is mirrored, the core and the rim swirl ride
+  the spinning body, and the sparks simulate in their own space and follow the body.
+- Self-test, unattended: it picks any open store in every scene while armed (a shop at a run's start stalled a round
+  for 6 minutes), the watchdog is 4 minutes, it runs as Horatio in Sandglass (putting the selection back after), and
+  the auto-start logs a heartbeat every 15 s. tools/selftest-round.ps1 keeps each round's log and closes its own game
+  when Hourglass's log goes silent for 120 s.
+
 ## 0.9.18
 
 - Merged the skins' final 0.8.12-0.8.13 (b3e8432): rigid Cuckoo boots, an LDR Candle flame, the Pocket Watch's run and
@@ -417,6 +433,16 @@ From the first in-game self-test (Stefan's "pink pocket watches"):
 - Borrowed Time's own icons (one per element) are now on its spell panel at character select, through
   Game/SpellIcons. In a run the HUD and store still show the host spell's (Orb's) icons: Borrowed Time is the Orb
   for Horatio, and swapping the Orb's own icons would change them for every character too.
+## 0.8.14 (skins branch)
+
+- Outfit menu fixed: with Horatio selected it listed Reginald's outfits, and clicking one switched the wizard to
+  Reginald. The game's GetSelectedCharacter/GetSelectedSkin check the stored id against the game's own list of
+  wizards inside the getter and answer Reginald (0) for a modded one, even while Horatio is stored as selected. Since
+  the outfit menu, its click, the lobby sync and a run's spawn all ask those getters, a run could also start as
+  Reginald. Both getters now answer Horatio and his stored skin while he is the stored selection (SelectionFixTests).
+- Debug.SkinCaptureTour "outfit": opens the outfit menu for Horatio, clicks each of his skins and logs what the
+  menu's own lookups return, then looks at Reginald's menu.
+
 ## 0.8.13 (skins branch)
 
 Checked in the real game for the first time: lobby, select screen and a solo run for every skin (Debug.SkinCaptureTour).

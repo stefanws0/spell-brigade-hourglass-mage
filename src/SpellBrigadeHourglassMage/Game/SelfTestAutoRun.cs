@@ -25,7 +25,8 @@ internal static class SelfTestAutoRun
             if (!_inRunLogged)
             {
                 _inRunLogged = true;
-                ModLog.Info("Self-test auto-run: in a run as Horatio; the self-test takes over.");
+                var who = SpellBrigadeHourglassMage.Spell.Horatios.LocalHoratio?.currentGameplayPlayer;
+                ModLog.Info($"Self-test auto-run: in a run as Horatio ('{(who != null ? who.gameObject.name : "?")}'); the self-test takes over.");
             }
 
             return;
@@ -133,12 +134,37 @@ internal static class SelfTestAutoRun
         lp.selectedSkinPerCharacter[CharacterSetup.Id] = CharacterSetup.SkinIdValue;
         MainMenuManager.Instance?.SyncCharacter(CharacterSetup.Id, CharacterSetup.SkinIdValue);
         ModLog.Info($"Self-test auto-run: lobby: the save had character {(int)cur}, Hourglass skin {(int)skin}; Horatio in skin {(int)CharacterSetup.SkinIdValue} for the test, both put back at the end.");
+        // 0.9.19: what the outfit menu, the lobby sync and the run's spawn see (the game's getters; before 0.8.14 Reginald)
+        try
+        {
+            ModLog.Info($"Self-test auto-run: lobby: GetSelectedCharacter {(int)lp.GetSelectedCharacter()}, GetSelectedSkin {(int)lp.GetSelectedSkin()} " +
+                        $"({((int)lp.GetSelectedCharacter() == (int)CharacterSetup.Id ? "Horatio: the outfit menu lists his skins" : "NOT Horatio")}).");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Info($"Self-test auto-run: lobby: the getters threw ({ex.Message}).");
+        }
     }
 
     /// <summary>Puts the save's selected character back (before the self-test quits the game).</summary>
     public static void RestoreCharacter()
     {
         if (_origChar is not { } c) return;
+        // never put another wizard back over a Horatio selection: the mod's own save says whether he was selected
+        // (before 0.8.14's fix the game's getters answered Reginald for him)
+        try
+        {
+            if (c != CharacterSetup.Id && System.IO.File.Exists(SavePatches.SavePath) && SpellBrigadeHourglassMage.Core.ModSave.Load(SavePatches.SavePath).Selected)
+            {
+                ModLog.Info($"Self-test auto-run: the save had character {(int)c}, but the mod's save says Horatio was selected: Horatio stays.");
+                c = CharacterSetup.Id;
+            }
+        }
+        catch (Exception)
+        {
+            // keep c
+        }
+
         try
         {
             var lp = SingletonPersistent<LocalPlayer>.Instance;
