@@ -27,12 +27,15 @@ internal sealed class CogVisual
     public const float CoreRatio = 1.05f * 0.5143f / BladeRadius, SwirlRatio = 1.05f * 1.272f / BladeRadius;
 
     /// <summary>How much brighter than the vanilla's our rim swirl is drawn (its wisps are small on a cog).</summary>
-    public const float SwirlBoost = 4.5f; // round 6 review: the rim glow measured 3-6x weaker than the buzzsaw's at 1.6
+    public const float SwirlBoost = 4.5f;
+
+    /// <summary>0.9.18: how much brighter than the vanilla's our core is drawn.</summary>
+    public const float CoreBoost = 1.6f; // round 6 review: the rim glow measured 3-6x weaker than the buzzsaw's at 1.6
 
     public readonly Transform Root, Spin;
     public float HalfDepth { get; } = 0.06f;
     public int Element { get; private set; } = -1;
-    private readonly MeshRenderer? _coreR, _swirlR;
+    private readonly MeshRenderer? _coreR, _core2R, _swirlR;
     private Material? _core, _swirl;
     private readonly Material? _edge, _cap;
     private Color _c1, _c2;
@@ -78,9 +81,19 @@ internal sealed class CogVisual
             var t = MeshBuild.Part(Root, "Core", coreMesh, null, new Vector3(0f, 0f, -0.006f));
             // 0.9.17 round 1: the vanilla core fills the blade's ring (its inner edge is about 0.55 of the tips): ours
             // fills our cog's hole the same way
-            float k = (meshy != null ? FrameMeshes.CogHole : CoreRatio) * 0.95f / 1.05f; // round 8: at 1.02 its bright edge showed as a line on the inner rim
-            t.localScale = new Vector3(k, k, 1f);
+            // round 8: at 1.02 its bright edge showed as a line on the inner rim; 0.9.18 (Stefan: stronger middle): 1.0
+            float k = (meshy != null ? FrameMeshes.CogHole : CoreRatio) * 1.0f / 1.05f;
+            // 0.9.18 (Stefan: the buzzsaw's scroll turns clockwise while our cog turns the other way, so the motion
+            // cancels out): mirrored on X, so the core's scroll turns WITH the cog (its material draws both faces)
+            t.localScale = new Vector3(-k, k, 1f);
             _coreR = t.GetComponent<MeshRenderer>();
+            // 0.9.18 round 13 (x1.6 colour left the middle as faint as before: its coverage is the shader's mask and
+            // noise, not the colour): a second layer of the same core, turned 60 degrees and a little smaller, so the
+            // middle is visibly denser and still see-through
+            var t2 = MeshBuild.Part(Root, "Core2", coreMesh, null, new Vector3(0f, 0f, -0.007f));
+            t2.localRotation = Quaternion.Euler(0f, 0f, 60f);
+            t2.localScale = new Vector3(-k * 0.94f, k * 0.94f, 1f);
+            _core2R = t2.GetComponent<MeshRenderer>();
         }
 
         var swirlMesh = GameVfx.FindMesh("VfxSwirlRim");
@@ -88,7 +101,7 @@ internal sealed class CogVisual
         {
             var t = MeshBuild.Part(Root, "Swirl", swirlMesh, null, Vector3.zero);
             float k = SwirlRatio / 1.05f;
-            t.localScale = new Vector3(k, k, 1f);
+            t.localScale = new Vector3(-k, k, 1f); // 0.9.18: mirrored like the core, turning with the cog
             _swirlR = t.GetComponent<MeshRenderer>();
         }
     }
@@ -101,6 +114,7 @@ internal sealed class CogVisual
         int v = (int)element;
         bool vanilla = v == 0 || ElementLook.Split(v).HasValue;
         _core = Swap(_coreR, _core, "CenterEffect", SpellMaterials.CoreName, element, vanilla, 3001, out var coreFrom);
+        if (_core2R != null) _core2R.sharedMaterial = _core;
         _swirl = Swap(_swirlR, _swirl, "Edge", SpellMaterials.RimSwirlName, element, vanilla, 3002, out var swirlFrom);
         // 0.9.17 round 1: the swirl's material culls back faces (_Cull 2) and ours never showed: both sides
         if (_swirl != null && _swirl.HasProperty("_Cull")) _swirl.SetFloat("_Cull", 0f);
@@ -118,8 +132,10 @@ internal sealed class CogVisual
         var w1 = Get(_swirl, "_Color1");
         var w2 = Get(_swirl, "_Color2");
         SetColours(_swirl, new Color(w1.r * SwirlBoost, w1.g * SwirlBoost, w1.b * SwirlBoost, w1.a), new Color(w2.r * SwirlBoost, w2.g * SwirlBoost, w2.b * SwirlBoost, w2.a));
-        _c1 = Get(_core, "_Color1");
-        _c2 = Get(_core, "_Color2");
+        // 0.9.18 (Stefan: the middle should be noticeably stronger, not extreme): the core's colours x1.6 (HDR), still
+        // translucent (its alpha and mask are the vanilla's)
+        _c1 = Get(_core, "_Color1") * CoreBoost;
+        _c2 = Get(_core, "_Color2") * CoreBoost;
         // 0.9.17 round 6 review (FireLightning cyan against the buzzsaw's red, Dark pink against violet): the tip colour
         // is the element's own buzzsaw blade edge colour (its PlantSpell _EdgeColor), else the look's swirl colour
         var edgeFrom = "the look";
@@ -175,6 +191,21 @@ internal sealed class CogVisual
         if (!_edge.HasProperty("_EmmisionColor")) Fx.SetColor(_edge, new Color(rc.R, rc.G, rc.B, a));
         foreach (var tp in new[] { "_MainTex", "_diffuse", "_Emmision" })
             if (_edge.HasProperty(tp)) _edge.SetTextureOffset(tp, new Vector2(now * 0.35f % 1f, 0f));
+    }
+
+    /// <summary>
+    /// 0.9.18: which way the core's and swirl's scroll turns. The vanilla scroll turns clockwise (seen from above); the
+    /// thrown cog turns the other way, so its effects are mirrored (the default); the stuck cog spins backwards while
+    /// it records, the vanilla way, so it un-mirrors them. Either way the effects turn WITH the body.
+    /// </summary>
+    public void Mirror(bool mirrored)
+    {
+        foreach (var r in new[] { _coreR, _core2R, _swirlR })
+        {
+            if (r == null) continue;
+            var s = r.transform.localScale;
+            r.transform.localScale = new Vector3(Mathf.Abs(s.x) * (mirrored ? -1f : 1f), s.y, s.z);
+        }
     }
 
     /// <summary>The core's and swirl's materials (self-test checks).</summary>

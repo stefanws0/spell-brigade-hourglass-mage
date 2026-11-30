@@ -133,7 +133,7 @@ public static class CogRim
     /// 0.9.15 (0.9.13 review: a cream tint over brass still reads as brass): warm rims also glow brighter (HDR, so the
     /// bloom lifts them off the brass); a near-white glow can't hue-shift, so this stays clear of the magenta problem.
     /// </summary>
-    public const float WarmGlow = 1.8f, CoolGlow = 0.9f; // round 5: cool caps bloomed to white; round 6: warm ones clipped
+    public const float WarmGlow = 1.8f, CoolGlow = 0.6f; // round 12: the cool flicker peak clipped to white // round 5: cool caps bloomed to white; round 6: warm ones clipped
 
     /// <summary>The edge's alpha cap, a little under 1 so the tip colour never saturates to white on the brass highlight.</summary>
     public const float MaxAlpha = 0.85f; // 0.9.17 round 2: HDR 3 bloomed the element colour to white; lower keeps it saturated
@@ -149,11 +149,11 @@ public static class CogRim
     /// </summary>
     public static Rgb? RenderedTip(int element) => element switch
     {
-        3 => new Rgb(0.47f, 0.76f, 0.79f),
+        3 => new Rgb(0.42f, 0.8f, 0.94f), // round 12 review: (0.47, 0.76, 0.79) read grey-mint
         15 => new Rgb(0.53f, 0.25f, 0.9f),
-        5 => new Rgb(0.84f, 0.5f, 0.38f),
+        5 => new Rgb(0.9f, 0.6f, 0.55f), // round 12 review: salmon, as its buzzsaw reads
         101 or 103 => new Rgb(0.81f, 0.79f, 0.44f),
-        16 => new Rgb(0.8f, 0.8f, 0.84f),
+        16 => new Rgb(0.76f, 0.8f, 0.88f), // a cool silver
         _ => null,
     };
 

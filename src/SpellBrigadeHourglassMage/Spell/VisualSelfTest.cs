@@ -306,6 +306,15 @@ internal static class VisualSelfTest
                 if (_lineup != null) DebugCapture.CloseUp(_dir, $"lineup_stuck_{LineupNames[_el]}", _lineStuckAt, 0.62f);
                 // round 6 review: the parked flicker cog was hidden behind the player: 6 frames of the free-standing
                 // stuck Lightning cog here, 0.12 s apart, the camera still
+                // 0.9.18: the spin check: 3 close-ups of the thrown cog 0.05 s apart (body vs core/swirl rotation)
+                if (LineupElements[_el] == 0 && _lineup != null)
+                {
+                    _flick = 0;
+                    _step = 217;
+                    _waitUntil = real + 0.05f;
+                    break;
+                }
+
                 if (LineupElements[_el] == 3 && _lineup != null)
                 {
                     _flick = 0;
@@ -317,6 +326,17 @@ internal static class VisualSelfTest
                 _el++;
                 _step = 214;
                 _waitUntil = real + 0.1f;
+                break;
+            case 217:
+                DebugCapture.CloseUp(_dir, $"spincheck_{_flick}", _lineCentre, 0.45f);
+                _flick++;
+                _waitUntil = real + 0.05f;
+                if (_flick >= 3)
+                {
+                    _el++;
+                    _step = 214;
+                }
+
                 break;
             case 216:
                 DebugCapture.CloseUp(_dir, $"lineflicker_{_flick}", _lineStuckAt, 0.62f);

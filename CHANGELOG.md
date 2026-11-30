@@ -12,6 +12,12 @@
   FireLightning red-orange, Earth and Air warm yellow, DarkDouble silver; Acid stays green); no cap channel past 0.86
   (Air and DarkDouble tips read as white slabs); the cap flickers with the glow (60-100 %), the glow dims to 20 %; the
   rim swirl x4.5.
+- The buzzsaw effects turn WITH the cog (Stefan: its scroll turned clockwise while the thrown cog turns the other way,
+  so the motion cancelled out): the core, the rim swirl and the sparks are mirrored on the thrown cog; the stuck cog
+  spins backwards while it records, the vanilla way, so it keeps them unmirrored (CogVisual.Mirror).
+- A stronger middle (Stefan: noticeably, not extreme): the core fills the cog's hole and is drawn twice (a second layer
+  turned 60 degrees, a little smaller; x1.6 colour alone left it as faint as before, its coverage being the shader's
+  mask), still see-through.
 
 ## 0.9.17
 

@@ -138,7 +138,7 @@ internal static class BoltTrail
     /// speed and noise x the ratio (they fly as far, in proportion). The copy's world scale is 1, so every number is in
     /// metres. Null when the game's isn't reachable.
     /// </summary>
-    public static GameObject? CogSparks(Transform parent, ElementType element, ElementColors colours, float radius)
+    public static GameObject? CogSparks(Transform parent, ElementType element, ElementColors colours, float radius, bool mirrored = true)
     {
         var (_, sparks) = Template(element);
         if (sparks == null) return null;
@@ -148,6 +148,7 @@ internal static class BoltTrail
             s.name = "Sparks";
             s.transform.localPosition = Vector3.zero;
             Strip(s);
+            s.transform.localScale = new Vector3(mirrored ? -1f : 1f, 1f, 1f);
             FitSparks(s, radius, sparks.transform.lossyScale.x);
             bool tint = !ElementLook.Split((int)element).HasValue && (int)element != 0 && !colours.IsGold;
             if (tint)
@@ -206,7 +207,9 @@ internal static class BoltTrail
         // world scale 1: the copy's own scale cancels its parents'
         var p = s.transform.parent;
         float pl = p != null ? Mathf.Max(0.0001f, p.lossyScale.x) : 1f;
-        s.transform.localScale = Vector3.one / pl;
+        // 0.9.18: mirrored (x -1) like the core and swirl on a thrown cog, so they turn with it; kept as set at creation
+        float sx = s.transform.localScale.x < 0f ? -1f : 1f;
+        s.transform.localScale = new Vector3(sx, 1f, 1f) / pl;
         float ratio = radius / BladeRadius;
         foreach (var ps in s.GetComponentsInChildren<ParticleSystem>(true))
         {
