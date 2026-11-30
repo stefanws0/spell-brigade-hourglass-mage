@@ -175,7 +175,18 @@ internal static class VisualSelfTest
             case 13:
                 if (_ref != null) UnityEngine.Object.Destroy(_ref);
                 _el++;
-                _step = _el < Elements.Length ? 6 : 20;
+                _step = _el < Elements.Length ? 6 : 14;
+                break;
+            case 14: // the clutter check: a pack of 5 wounds at 0 / 30 / 60 / 90 / 100 %
+                DebugElement = null;
+                WoundSystem.DebugWoundNearest(now, 5);
+                WoundSystem.DebugVaryTicks();
+                Next(real, 0.6f);
+                break;
+            case 15:
+                Shot("pack_mixed_fills");
+                Next(real, 4f);
+                _step = 20;
                 break;
 
             // ---- the red upgrades

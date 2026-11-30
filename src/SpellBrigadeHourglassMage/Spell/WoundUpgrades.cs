@@ -289,7 +289,7 @@ internal static class WoundUpgrades
             {
                 var body = MeshBuild.Part(go.transform, "Cog", cog, FrameMeshes.Material(FrameMeshes.CogName), Vector3.zero);
                 body.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                body.localScale = Vector3.one * (SpellConfig.StuckSize.Value / 2f);
+                body.localScale = Vector3.one * (SpellConfig.StuckSizeMin.Value / 2f);
             }
 
             Live.Add(new Flight { T = go.transform, Target = target, From = from, Side = Vector3.up * 0.8f, Start = Time.time, Cast = -1 });

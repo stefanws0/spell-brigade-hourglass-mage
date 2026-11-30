@@ -63,6 +63,19 @@ public static class WoundMath
         return 1f + (GrowTo - 1f) * e;
     }
 
+    /// <summary>From this fill up the cog is "about to pop": full backwards spin and a pulsing halo.</summary>
+    public const float AboutToPop = 0.7f;
+
+    /// <summary>The cog's diameter for its fill: <paramref name="min"/> fresh, <paramref name="max"/> at the most ticks.</summary>
+    public static float Size(float fill, float min, float max) => min + (max - min) * Clamp01(fill);
+
+    /// <summary>The backwards spin: up to full speed at <see cref="AboutToPop"/>.</summary>
+    public static float SpinFor(float fill) => Spin(fill >= AboutToPop ? 1f : fill / AboutToPop);
+
+    /// <summary>The "about to pop" halo's alpha: 0 below 70 %, then pulsing at 4 Hz.</summary>
+    public static float Halo(float fill, float now) =>
+        fill < AboutToPop ? 0f : 0.55f + 0.35f * MathF.Sin(now * 4f * 2f * MathF.PI);
+
     /// <summary>The field's brightness: x1.0 empty, x1.8 full (the colour itself stays at or below 1: no clipping).</summary>
     public static float Emission(float fill) => 1f + 0.8f * Clamp01(fill);
 

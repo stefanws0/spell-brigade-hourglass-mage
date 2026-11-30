@@ -116,4 +116,15 @@ public class WoundTests
         Assert.Equal(150f, WoundMath.Payout(w, WoundMode.HitTicks));
         Assert.False(book.Record(1, -3f, WoundMode.HitTicks, 0.4f, 10)); // healing isn't a hit
     }
+
+    [Fact]
+    public void SizeFollowsTheTicksAndThePopStageShows()
+    {
+        Assert.Equal(0.5f, WoundMath.Size(0f, 0.5f, 1f));
+        Assert.Equal(1f, WoundMath.Size(1f, 0.5f, 1f));
+        Assert.Equal(0f, WoundMath.Halo(0.6f, 0f));
+        Assert.True(WoundMath.Halo(0.7f, 1f / 16f) > 0.85f);   // 4 Hz pulse peak
+        Assert.Equal(-600f, WoundMath.SpinFor(0.7f));
+        Assert.Equal(-120f, WoundMath.SpinFor(0f));
+    }
 }

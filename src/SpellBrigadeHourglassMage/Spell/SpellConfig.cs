@@ -51,7 +51,7 @@ internal static class SpellConfig
 
     public static ConfigEntry<float> BoltSize = null!;
     public static ConfigEntry<float> BoltSpin = null!;
-    public static ConfigEntry<float> StuckSize = null!;
+    public static ConfigEntry<float> StuckSizeMin = null!, StuckSizeMax = null!;
     public static ConfigEntry<float> CogGap = null!;
     public static ConfigEntry<FrameMaterialMode> FrameMaterial = null!;
     public static ConfigEntry<FieldStyleMode> FieldStyle = null!;
@@ -108,9 +108,10 @@ internal static class SpellConfig
         BoltSpin = cfg.Bind(V, "BoltSpin", WoundMath.CogSpin,
             new ConfigDescription("How fast the thrown cog spins, in degrees per second (432 = the vanilla Sawblade's blades).",
                 new AcceptableValueRange<float>(0f, 3000f)));
-        StuckSize = cfg.Bind(V, "StuckSize", 0.6f,
-            new ConfigDescription("Diameter of the wound's cog over an enemy, in metres, before it grows (up to 1.6x).",
-                new AcceptableValueRange<float>(0.1f, 2f)));
+        StuckSizeMin = cfg.Bind(V, "StuckSizeMin", 0.5f,
+            new ConfigDescription("Diameter of a fresh wound's cog over an enemy, in metres.", new AcceptableValueRange<float>(0.1f, 3f)));
+        StuckSizeMax = cfg.Bind(V, "StuckSizeMax", 1.0f,
+            new ConfigDescription("Diameter of the wound's cog at the most ticks, in metres (it grows with every tick).", new AcceptableValueRange<float>(0.1f, 3f)));
         CogGap = cfg.Bind(V, "CogGap", 0.3f,
             new ConfigDescription("Gap between the bottom of the wound's cog and the top of the enemy's visible model, in metres (it follows the model: tall enemies, Air's lift).",
                 new AcceptableValueRange<float>(-1f, 3f)));
@@ -128,7 +129,6 @@ internal static class SpellConfig
         // 0.7.24 (Stefan: too many casts): 2.5 s -> 4 s between casts; a value he set himself stays
         if (Math.Abs(Cooldown.Value - 2.5f) < 0.001f) Cooldown.Value = 4f;
         if (Math.Abs(BoltSize.Value - 0.6f) < 0.001f) BoltSize.Value = 0.78f;
-        if (Math.Abs(StuckSize.Value - 0.45f) < 0.001f) StuckSize.Value = 0.6f; // 0.8.2: over the enemy now, not in it
     }
 
     public static BorrowedTimeSettings Settings() => new()

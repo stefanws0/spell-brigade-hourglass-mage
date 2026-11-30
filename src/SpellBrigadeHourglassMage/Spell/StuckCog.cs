@@ -19,7 +19,8 @@ internal sealed class StuckCog
 
     private readonly GameObject _root;
     private readonly Transform _face, _spin;
-    private readonly Material? _field, _overlay, _hot;
+    private readonly Material? _field, _overlay, _hot, _halo;
+    private readonly GameObject? _haloGo;
     private readonly ElementColors _look;
     private float _angle, _hitAt = -10f, _born;
     private float _popAt = -1f;
@@ -46,6 +47,12 @@ internal sealed class StuckCog
         MeshBuild.Part(_spin, "Field", field, _field, new Vector3(0f, 0f, -0.01f));
         _overlay = Field.Overlay("StuckCogSwirl", 3002);
         if (_overlay != null) MeshBuild.Part(_spin, "FieldSwirl", field, _overlay, new Vector3(0f, 0f, -0.02f));
+        // the "about to pop" halo: a soft disc in the element's colour, 1.4x the cog, behind it (hidden until 70 %)
+        _halo = SpellMaterials.Halo("StuckCogHalo", Color.black, 2995);
+        _haloGo = Fx.Primitive(PrimitiveType.Quad, "Halo", _face, _halo);
+        _haloGo.transform.localPosition = new Vector3(0f, 0f, 0.05f);
+        _haloGo.transform.localScale = new Vector3(2.8f, 2.8f, 1f);
+        _haloGo.SetActive(false);
         _hot = SpellMaterials.Halo("StuckCogHot", Color.white, 3004);
         var hot = Fx.Primitive(PrimitiveType.Quad, "Hot", _spin, _hot);
         hot.transform.localPosition = new Vector3(0f, 0f, -0.03f);
@@ -72,7 +79,7 @@ internal sealed class StuckCog
     public void Hit() => _hitAt = Time.time;
 
     /// <summary>The cog's radius now (it grows with the fill), for keeping its bottom above the enemy.</summary>
-    public float Radius => _face != null ? _face.localScale.x : SpellConfig.StuckSize.Value / 2f;
+    public float Radius => _face != null ? _face.localScale.x : SpellConfig.StuckSizeMin.Value / 2f;
 
     /// <summary>Every frame while it records: <paramref name="fill"/> 0..1 of the way to fully grown; <paramref name="at"/> where it floats.</summary>
     public void Update(float fill, float now, float dt, Vector3? at = null)
@@ -80,9 +87,10 @@ internal sealed class StuckCog
         if (_root == null || _popAt >= 0f) return;
         if (at is { } p) _root.transform.position = p;
         Face();
-        _angle = (_angle + WoundMath.Spin(fill) * dt) % 360f;
+        _angle = (_angle + WoundMath.SpinFor(fill) * dt) % 360f;
         _spin.localRotation = Quaternion.Euler(0f, 0f, -_angle); // backwards as the camera sees it
-        float s = SpellConfig.StuckSize.Value / 2f * WoundMath.Scale(fill) * WoundMath.Pulse(now - _hitAt) * WoundMath.Squash(now - _born);
+        // 0.5 m fresh -> 1.0 m at the most ticks (Visual.StuckSizeMin/Max), pulsing on each tick
+        float s = WoundMath.Size(fill, SpellConfig.StuckSizeMin.Value, SpellConfig.StuckSizeMax.Value) / 2f * WoundMath.Pulse(now - _hitAt) * WoundMath.Squash(now - _born);
         _face.localScale = new Vector3(s, s, s);
         float k = SpellConfig.Intensity.Value, glow = WoundMath.Emission(fill);
         var b = _look.Base;
@@ -91,6 +99,13 @@ internal sealed class StuckCog
         var h = _look.Hot; // 30 % towards white: the field keeps its saturation
         float ha = k * (0.08f + 0.22f * Mathf.Clamp01(fill));
         SpellMaterials.SetColor(_hot, new Color(h.R * ha, h.G * ha, h.B * ha, ha));
+        float halo = WoundMath.Halo(fill, now) * k;
+        if (_haloGo != null)
+        {
+            _haloGo.SetActive(halo > 0.01f);
+            var c = _look.Base;
+            if (halo > 0.01f) SpellMaterials.SetColor(_halo, new Color(c.R * halo, c.G * halo, c.B * halo, halo));
+        }
     }
 
     /// <summary>Moves the cog to a new enemy (Overkill: the wound jumps).</summary>

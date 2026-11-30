@@ -37,6 +37,7 @@ internal static class WoundSystem
     private static int _loggedSticks, _loggedPops, _errors;
     private static bool _grainHooked;
     private static bool _loggedCrit;
+    private static readonly HashSet<int> LoggedElements = new();
     private static long _casts;
     private static readonly Dictionary<ulong, long> CurrentCast = new();
     private static readonly HashSet<(long Cast, long Enemy)> Visited = new();
@@ -163,11 +164,11 @@ internal static class WoundSystem
         }
 
         SpellSound.Stick(at);
-        if (SpellConfig.VerboseLog.Value || _loggedSticks < 5)
+        if (SpellConfig.VerboseLog.Value || _loggedSticks < 5 || isNew && LoggedElements.Add((int)element))
         {
             _loggedSticks++;
             ModLog.Info(FormattableString.Invariant(
-                $"Borrowed Time: cog of client {owner} {(isNew ? "stuck in" : "extended on")} '{hc.gameObject.name}' ({w.Duration:0.#} s, element {element})."));
+                $"Borrowed Time: cog of client {owner} {(isNew ? "stuck in" : "extended on")} '{hc.gameObject.name}' ({w.Duration:0.#} s, element {element}, field {w.Payload.Look.Base}, swirl {w.Payload.Look.Swirl1})."));
         }
     }
 
@@ -426,7 +427,7 @@ internal static class WoundSystem
     }
 
     /// <summary>Where a cog first appears: above the enemy (see <see cref="Above"/>).</summary>
-    private static Vector3 StickPoint(Refs r) => Above(r, SpellConfig.StuckSize.Value / 2f);
+    private static Vector3 StickPoint(Refs r) => Above(r, SpellConfig.StuckSizeMin.Value / 2f);
 
     /// <summary>Where the 0.8.1 cog stuck: 60 % up the visible model, pushed into the body (kept for reference).</summary>
     private static Vector3 InBody(Refs r)
@@ -580,6 +581,13 @@ internal static class WoundSystem
 
         ModLog.Info($"Borrowed Time debug: wounds on {Math.Min(count, list.Count)} enemies ({Book.Count} live).");
         return Math.Min(count, list.Count);
+    }
+
+    /// <summary>Self-test: gives the live wounds different tick counts (a pack at different fills, for the clutter check).</summary>
+    public static void DebugVaryTicks()
+    {
+        int i = 0;
+        foreach (var w in Book.All) w.Ticks = Math.Min(_s.MaxTicks, i++ * 3);
     }
 
     /// <summary>Self-test: the first wound's enemy is killed through the game's own hit.</summary>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.3
+
+- The wound's cog grows with its ticks: 0.5 m fresh, 1.0 m at the most (Visual.StuckSizeMin/Max). From 70 % it is
+  "about to pop": full backwards spin and a soft halo in the element's colour pulsing at 4 Hz.
+- Fire: the whole wound (field, swirl, halo, sparks) in fire orange, not just the field; each element's colours are
+  logged with its first wound.
+
 ## 0.8.2
 
 - The wound's cog floats fully ABOVE the enemy (Stefan): its bottom 0.3 m over the top of the visible model
