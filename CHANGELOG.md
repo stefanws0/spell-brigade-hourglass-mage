@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.9
+
+- Pocket Watch MenuIdle ticks again: each arm's raise and fall now goes in second-hand steps (6 up, 6 down), each a
+  quick snap of about 3 frames with a small overshoot and a hold; the arm waits at the top for two ticks. The chest
+  gives a tiny tick on the same clock (no head tilt). Everything else as in 0.8.8: alternating near-straight arms up
+  beside the watch, the same weights, frame 0 the same as the loop's end.
+
 ## 0.8.8
 
 - Pocket Watch MenuIdle: back to Horatio's alternating clock-hand idle, with whole-arm motion. One nearly straight arm
