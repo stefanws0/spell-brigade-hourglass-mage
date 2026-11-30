@@ -157,7 +157,7 @@ internal sealed class CogVisual
         if (_edge == null) return;
         var rc = _edgeColour;
         // the cap: the element colour, solid (90 % at full strength), steady; the glow on top flickers
-        float capA = Mathf.Min(1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f)) * 0.9f * intensity;
+        float capA = Mathf.Min(1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f)) * 0.75f * intensity; // round 10: 0.9 read as flat stickers
         Fx.SetColor(_cap, new Color(rc.R, rc.G, rc.B, capA));
         float dim = CogRim.Dim(nz);
         float a = Mathf.Min(_warm ? CogRim.MaxAlpha : 1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f) * (_warm ? CogRim.WarmAlpha : CogRim.CoolAlpha)) * dim * intensity;

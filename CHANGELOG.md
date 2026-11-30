@@ -5,6 +5,9 @@
 - Merged the skins' final 0.8.12-0.8.13 (b3e8432): rigid Cuckoo boots, an LDR Candle flame, the Pocket Watch's run and
   Select at Horatio's pace (its head leans back against the bow), a softer Cuckoo, and Debug.SkinCaptures /
   Debug.SkinCaptureTour (developer aids, off by default). Their entries follow below, marked "(skins branch)".
+- Borrowed Time tooth tips (review rounds 10-11): the colour caps are 75 % opaque (90 % read as flat stickers), so the
+  brass shading shows through; a pure red (FireLightning) is no longer lifted like a warm brass hue and stays red; a
+  dark blue (Lightning) moves half way to a sky blue, as the buzzsaw's blue teeth read.
 
 ## 0.9.17
 

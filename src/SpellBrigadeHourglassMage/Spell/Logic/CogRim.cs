@@ -143,7 +143,7 @@ public static class CogRim
 
     public static (Rgb Colour, bool Warm) Tint(Rgb c)
     {
-        bool warm = c.R >= 0.9f && c.B < 0.4f && c.G < 0.95f;
+        bool warm = c.R >= 0.9f && c.B < 0.4f && c.G < 0.95f && c.G >= 0.2f; // round 10: a pure red (FireLightning) isn't 'warm brass', it stays red
         if (!warm)
         {
             // 0.9.17 (0.9.16 review: Acid's yellow-green edge merged into the brass): a yellow-green hue, not warm,
@@ -152,7 +152,9 @@ public static class CogRim
             if (brassy) return (c.Lerp(new Rgb(0.15f, 1f, 0.3f), 0.85f), false); // round 3: a deeper green, so it reads on gold
             // round 7: a dark hue (Lightning's (0, 0.23, 1)) mixed with the gold underneath into violet: lift it a little
             float lum = 0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B;
-            return (lum < 0.3f ? c.Lerp(new Rgb(1f, 1f, 1f), 0.3f) : c, false); // round 9: Dark (lum 0.4) stays violet under the solid cap
+            // round 10: a dark blue (Lightning) read periwinkle: towards a sky blue, as the buzzsaw's blue teeth read
+            bool darkBlue = lum < 0.3f && c.B >= c.R && c.B >= c.G;
+            return (darkBlue ? c.Lerp(new Rgb(0.55f, 0.85f, 1f), 0.5f) : c, false); // Dark (lum 0.4) stays violet, red stays red
         }
 
         var hot = c.Lerp(new Rgb(1f, 0.92f, 0.6f), WarmLerp); // round 8: a pale yellow (cream read as brass) // 0.9.15: 0.85 towards (1, 0.95, 0.8) (0.9.13 review: still read as brass)
