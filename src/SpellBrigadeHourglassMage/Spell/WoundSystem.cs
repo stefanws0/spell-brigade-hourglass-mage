@@ -201,6 +201,7 @@ internal static class WoundSystem
         }
 
         DotGuard.EndFrame();
+        CogHitGuard.EndFrame();
         if (SpellConfig.DebugHotkey.Value && CtrlB()) DebugWoundNearest(now);
 
         // enemies that died before the pop: pop now (Overkill: the cog jumps on instead)

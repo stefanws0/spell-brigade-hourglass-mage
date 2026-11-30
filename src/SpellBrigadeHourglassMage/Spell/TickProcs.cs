@@ -33,7 +33,7 @@ internal static class TickProcs
     /// <summary>Per wound: the last Lightning arc and Acid poison, the corruption its ticks added.</summary>
     public sealed class State
     {
-        public float LightningAt = -10f, AcidAt = -10f, AirAt = -10f, Corruption, LastDarkStep;
+        public float LightningAt = -10f, AcidAt = -10f, AirAt = -10f, Corruption, LastDarkStep, Fill;
     }
 
     public static void Run(Wound<WoundSystem.Refs> w, float tick, ulong owner, IPlayerStats stats, float maxTicks, float now)
@@ -46,6 +46,7 @@ internal static class TickProcs
         float s = Mathf.Lerp(SpellConfig.TickProcMin.Value, SpellConfig.TickProcMax.Value, fill);
         int v = (int)w.Payload.Element;
         var st = w.Payload.Procs;
+        st.Fill = fill;
 
         // Earth and Air (the Elements mod's values)
         if (v is 101 or 102)
@@ -112,8 +113,19 @@ internal static class TickProcs
                 float dur = (cfg?.IceEffectConfiguration != null ? cfg.IceEffectConfiguration.ChillDuration : 2f) * Ratio(amount, w);
                 float chill = 0.15f * Ratio(amount, w);
                 var info = WoundSystem.NewWoundInfo(owner, stats, amount, ElementType.Ice);
-                WoundSystem.WithPaying(() => ih.Chill(dur, chill, info, hc)); // a chill only: never TryFreeze from a tick
+                WoundSystem.WithPaying(() => ih.Chill(dur, chill, info, hc));
                 Count(w, "Ice chill");
+                // 0.9.10 (TickFinishMode): near full (or Always) a small freeze chance, half the vanilla freeze, its immunity respected
+                if (TickFinish.Unlocked(SpellConfig.TickFinish.Value, st.Fill))
+                {
+                    var dc = cfg?.IceDoubleEffectConfiguration;
+                    float fdur = (dc != null ? dc.FreezeDuration : 1.5f) * 0.5f;
+                    float imm = dc != null ? dc.FreezeImmunityDuration : 3f;
+                    float baseChance = dc != null ? dc.FreezeChanceBase : 0.1f;
+                    float chance = baseChance > 1.5f ? TickFinish.FreezeChance * 100f : TickFinish.FreezeChance; // the game's scale (0-1 or %)
+                    WoundSystem.WithPaying(() => ih.TryFreeze(fdur, imm, chance, hc));
+                    Count(w, "Ice freeze try");
+                }
                 break;
             }
             case Acid:
@@ -139,7 +151,9 @@ internal static class TickProcs
                 // a wound's ticks add at most half the corruption threshold: what each tick added is measured on the
                 // enemy's own calculator, and none is sent once the next would pass half
                 float before = calc.CorruptionValue;
-                if (st.Corruption + st.LastDarkStep > 0.5f * threshold || before + st.LastDarkStep >= threshold)
+                // 0.9.10 (TickFinishMode): near full (or Always) the ticks may corrupt fully; otherwise half the threshold at most
+                bool finish = TickFinish.Unlocked(SpellConfig.TickFinish.Value, st.Fill);
+                if (!finish && (st.Corruption + st.LastDarkStep > 0.5f * threshold || before + st.LastDarkStep >= threshold))
                 {
                     Count(w, "Dark capped");
                     return;
@@ -151,7 +165,7 @@ internal static class TickProcs
                 float added = Mathf.Max(0f, calc.CorruptionValue - before);
                 st.Corruption += added;
                 st.LastDarkStep = Mathf.Max(st.LastDarkStep, added);
-                Count(w, "Dark corrupt");
+                Count(w, before < threshold && calc.CorruptionValue >= threshold ? "Dark FULL corruption" : "Dark corrupt");
                 break;
             }
             case Lightning:

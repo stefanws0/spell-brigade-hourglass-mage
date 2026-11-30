@@ -46,6 +46,7 @@ internal static class SpellConfig
     public static ConfigEntry<bool> PayoutAsCrit = null!;
     public static ConfigEntry<WoundDotMode> DotMode = null!;
     public static ConfigEntry<bool> TickProcs = null!;
+    public static ConfigEntry<TickFinishMode> TickFinish = null!;
     public static ConfigEntry<float> TickProcMin = null!, TickProcMax = null!;
     public static ConfigEntry<float> DotFraction = null!, DotInterval = null!;
     public static ConfigEntry<WoundMode> WoundModeSetting = null!;
@@ -103,6 +104,10 @@ internal static class SpellConfig
             "grow +20 % per counted tick; the pop pays half), TicksOnly (only the growing small hits) or PopOnly (only the pop).");
         TickProcs = cfg.Bind(W, "TickProcs", true,
             "0.9.6: each small hit while stuck sets off a mini element effect (a small burn, chill, one Lightning arc, poison, a capped corruption, an Earth crack; Air nothing), growing with the cog's fill.");
+        TickFinish = cfg.Bind(W, "TickFinishMode", TickFinishMode.NearFull,
+            "0.9.10: how far the tick procs may go. Capped: Dark ticks stop at half the corruption threshold, Ice ticks only chill. " +
+            "NearFull: as Capped below 70 % fill; from 70 % Dark ticks may corrupt fully and Ice ticks have an 8 % freeze chance (half the vanilla " +
+            "freeze, its immunity respected). Always: no Dark cap, the 8 % freeze from any fill.");
         TickProcMin = cfg.Bind(W, "TickProcMin", 0.5f,
             new ConfigDescription("The tick procs' strength at an empty cog (x the small hit's damage).", new AcceptableValueRange<float>(0f, 3f)));
         TickProcMax = cfg.Bind(W, "TickProcMax", 1.0f,

@@ -110,6 +110,25 @@ internal static class DamageHook
             if (after <= 0f || damageSource == null || burst) return; // an Earth burst is no cog hit
             var spell = spellInfo;
             if (spell == null || spell.Spell != Horatios.Host || !Horatios.IsHoratio(spell.OwnerClientId)) return;
+            // 0.9.10 (Stefan: cogs "jumped" to other mobs with a plain Default cog): only the bolt's own hit sticks a cog.
+            // Other hits that carry Horatio's spell (a Dark-corrupted enemy attacking its neighbours, the Elements mod's
+            // Air thud/slam and Earth bursts, effects of other spells) count at most as a tick, never as a new cog:
+            // they're recognised while they run (CogHitGuard, the Elements mod's DamageSource) and by their element,
+            // which is never the spell's own (the corrupted attack and the Air landing deal Element None)
+            string? notBolt = CogHitGuard.Active ? "a corrupted enemy's attack" : ElementsMod.SourceNow;
+            if (notBolt == null)
+            {
+                var stats = Horatios.Get(spell.OwnerClientId)?.stats;
+                var own = stats != null ? stats.GetElement(Horatios.Host) : spell.Element;
+                if (spell.Element != own) notBolt = $"a {spell.Element} hit (the spell is {own})";
+            }
+
+            if (notBolt != null)
+            {
+                if (_loggedNotBolt++ < 8) ModLog.Info($"Borrowed Time: no cog from {notBolt} on '{__instance.gameObject.name}' (only the bolt's own hit sticks one).");
+                return;
+            }
+
             _boltHits++;
             if (!_sawBolt)
             {
@@ -138,6 +157,8 @@ internal static class DamageHook
     }
 
     /// <summary>What kind of hit it was, for the per-second wound log.</summary>
+    private static int _loggedNotBolt;
+
     private static string Kind(DamageInfo? d, bool burst)
     {
         if (d == null) return "unknown";

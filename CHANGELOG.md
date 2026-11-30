@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.10
+
+- Fix (Stefan: cogs "jumped" to other mobs with a plain Default cog): only the bolt's own hit sticks a cog. Hits that
+  carry Horatio's spell but aren't his bolt (a Dark-corrupted enemy attacking its neighbours, the Elements mod's Air
+  thud and slam and Earth bursts) count at most as a tick: they're recognised while they run (the corrupted attack is
+  patched as such; the Elements mod's DamageSource) and by their element, which isn't the spell's own. The +1 cog,
+  Chain and Overkill paths still stick cogs, with the cast's element.
+- Wound.TickFinishMode (NearFull, the default): from 70 % fill a wound's Dark ticks may corrupt fully and its Ice ticks
+  have an 8 % freeze chance (half the vanilla freeze, its immunity respected); below 70 % as before. Capped keeps the
+  0.9.7 caps, Always lifts them from any fill. Full corruptions and freeze tries show in the per-wound log line.
+
 ## 0.9.9
 
 - Cog teeth rim: warm elements (Default, Fire, Fire+Fire, Earth) shift halfway to a hot (1, 0.9, 0.6) with +20 %

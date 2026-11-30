@@ -13,6 +13,27 @@ public enum WoundMode
 }
 
 /// <summary>Whether a wound also hurts while it's stuck (damage over time), and how that sits with the pop.</summary>
+public enum TickFinishMode
+{
+    /// <summary>Dark ticks stop at half the corruption threshold, Ice ticks only chill.</summary>
+    Capped,
+
+    /// <summary>As Capped below 70 % fill; from 70 % Dark ticks may corrupt fully and Ice ticks may freeze (8 %).</summary>
+    NearFull,
+
+    /// <summary>No Dark cap; the 8 % Ice freeze from any fill.</summary>
+    Always,
+}
+
+/// <summary>When the tick procs may finish the job (0.9.10).</summary>
+public static class TickFinish
+{
+    public const float NearFull = 0.7f, FreezeChance = 0.08f;
+
+    public static bool Unlocked(TickFinishMode mode, float fill) =>
+        mode == TickFinishMode.Always || mode == TickFinishMode.NearFull && fill >= NearFull;
+}
+
 public enum WoundDotMode
 {
     /// <summary>A small hit every DotInterval (DotFraction x the cog's damage) and the full pop (the default).</summary>

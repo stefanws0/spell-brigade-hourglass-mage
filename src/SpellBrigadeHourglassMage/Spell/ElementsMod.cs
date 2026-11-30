@@ -10,7 +10,38 @@ using System.Reflection;
 internal static class ElementsMod
 {
     private static FieldInfo? _bursting;
-    private static bool _looked;
+    private static PropertyInfo? _source;
+    private static bool _looked, _lookedSource;
+
+    /// <summary>The Elements mod's DamageSource.Current (0.5.x+): "Earth burst", "Air thud", "Air slam", or null.</summary>
+    public static string? SourceNow
+    {
+        get
+        {
+            if (!_lookedSource)
+            {
+                _lookedSource = true;
+                try
+                {
+                    var t = Type.GetType("SpellBrigadeElements.DamageSource, SpellBrigadeElements");
+                    _source = t?.GetProperty("Current", BindingFlags.Static | BindingFlags.Public);
+                }
+                catch (Exception)
+                {
+                    _source = null;
+                }
+            }
+
+            try
+            {
+                return _source?.GetValue(null) as string ?? (Bursting ? "Earth burst" : null);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+    }
 
     public static bool Bursting
     {
