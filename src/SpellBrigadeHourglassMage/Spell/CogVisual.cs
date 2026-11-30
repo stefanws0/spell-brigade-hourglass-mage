@@ -34,7 +34,7 @@ internal sealed class CogVisual
     public int Element { get; private set; } = -1;
     private readonly MeshRenderer? _coreR, _swirlR;
     private Material? _core, _swirl;
-    private readonly Material? _edge;
+    private readonly Material? _edge, _cap;
     private Color _c1, _c2;
     private Rgb _edgeColour;
     private bool _warm;
@@ -60,7 +60,11 @@ internal sealed class CogVisual
             _edgeTex ??= EdgeTexture();
             _edge = GameVfx.Glow("CogTeethEdge", _edgeTex, Color.white, Color.white, 3003)
                     ?? Fx.TexturedMaterial("HourglassMage_CogTeethEdge", _edgeTex, Color.white, 3003);
-            if (_edgeMesh != null && _edge != null) MeshBuild.Part(Spin, "TeethEdge", _edgeMesh, _edge, new Vector3(0f, 0f, -HalfDepth - 0.005f));
+            // round 9 review: the glow material adds its colour onto the brass (blue + orange read lavender): an unlit,
+            // alpha-blended cap in the element colour under it covers the brass, so the tips show the element's true hue
+            _cap = Fx.TexturedMaterial("HourglassMage_CogTeethCap", _edgeTex, Color.white, 3002);
+            if (_edgeMesh != null && _cap != null) MeshBuild.Part(Spin, "TeethCap", _edgeMesh, _cap, new Vector3(0f, 0f, -HalfDepth - 0.003f));
+            if (_edgeMesh != null && _edge != null) MeshBuild.Part(Spin, "TeethEdge", _edgeMesh, _edge, new Vector3(0f, 0f, -HalfDepth - 0.006f));
         }
         else
         {
@@ -74,7 +78,7 @@ internal sealed class CogVisual
             var t = MeshBuild.Part(Root, "Core", coreMesh, null, new Vector3(0f, 0f, -0.006f));
             // 0.9.17 round 1: the vanilla core fills the blade's ring (its inner edge is about 0.55 of the tips): ours
             // fills our cog's hole the same way
-            float k = (meshy != null ? FrameMeshes.CogHole : CoreRatio) * 1.02f / 1.05f;
+            float k = (meshy != null ? FrameMeshes.CogHole : CoreRatio) * 0.95f / 1.05f; // round 8: at 1.02 its bright edge showed as a line on the inner rim
             t.localScale = new Vector3(k, k, 1f);
             _coreR = t.GetComponent<MeshRenderer>();
         }
@@ -152,8 +156,11 @@ internal sealed class CogVisual
         SetColours(_core, new Color(_c1.r * f, _c1.g * f, _c1.b * f, _c1.a), new Color(_c2.r * f, _c2.g * f, _c2.b * f, _c2.a));
         if (_edge == null) return;
         var rc = _edgeColour;
+        // the cap: the element colour, solid (90 % at full strength), steady; the glow on top flickers
+        float capA = Mathf.Min(1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f)) * 0.9f * intensity;
+        Fx.SetColor(_cap, new Color(rc.R, rc.G, rc.B, capA));
         float dim = CogRim.Dim(nz);
-        float a = Mathf.Min(CogRim.MaxAlpha, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f) * (_warm ? CogRim.WarmAlpha : CogRim.CoolAlpha)) * dim * intensity;
+        float a = Mathf.Min(_warm ? CogRim.MaxAlpha : 1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f) * (_warm ? CogRim.WarmAlpha : CogRim.CoolAlpha)) * dim * intensity;
         float gk = (_warm ? CogRim.WarmGlow : CogRim.CoolGlow) * dim;
         GameVfx.SetGlow(_edge, new Color(rc.R, rc.G, rc.B, 1f), new Color(rc.R * gk, rc.G * gk, rc.B * gk, 1f), a);
         if (!_edge.HasProperty("_EmmisionColor")) Fx.SetColor(_edge, new Color(rc.R, rc.G, rc.B, a));
@@ -169,6 +176,7 @@ internal sealed class CogVisual
         if (_core != null) UnityEngine.Object.Destroy(_core);
         if (_swirl != null) UnityEngine.Object.Destroy(_swirl);
         if (_edge != null) UnityEngine.Object.Destroy(_edge);
+        if (_cap != null) UnityEngine.Object.Destroy(_cap);
         if (Root != null) UnityEngine.Object.Destroy(Root.gameObject);
     }
 
@@ -377,11 +385,13 @@ internal sealed class CogVisual
         for (int y = 0; y < h; y++)
         {
             float v = (y + 0.5f) / h; // 0 = 0.05 inside the edge, 1 = 0.09 outside
-            float band = Mathf.Exp(-Mathf.Pow((v - 0.4f) / 0.22f, 2f));
+            // round 8 review: a soft band blended the tip colour with the brass (blue over orange read mauve): a solid
+            // plateau over the tooth top, fading only at the band's ends
+            float band = Mathf.Clamp01(Mathf.Min(v / 0.12f, (1f - v) / 0.2f));
             for (int x = 0; x < w; x++)
             {
                 float u = (x + 0.5f) / w;
-                float patch = 0.65f + 0.35f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(u * 2f * Mathf.PI), 3f);
+                float patch = 0.9f + 0.1f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(u * 2f * Mathf.PI), 3f);
                 px[y * w + x] = new Color32(255, 255, 255, (byte)(255f * Mathf.Clamp01(band * patch)));
             }
         }

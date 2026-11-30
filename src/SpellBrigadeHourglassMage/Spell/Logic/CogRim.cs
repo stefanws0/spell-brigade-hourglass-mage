@@ -106,7 +106,7 @@ public static class CogRim
     }
 
     /// <summary>How far the edge flicker dims it at most.</summary>
-    public const float RimDim = 0.5f;
+    public const float RimDim = 0.7f; // round 8: dimming to half didn't show in 0.12 s frames
 
     /// <summary>
     /// 0.9.16 (0.9.13 review: the flicker measured under 3 %): Perlin noise sits mostly in 0.3..0.7, so it is stretched
@@ -119,7 +119,7 @@ public static class CogRim
     }
 
     /// <summary>0.9.16: the rim's and the flying cog core's swing, and their noise speed (Hz; was 7 and 6).</summary>
-    public const float RimFlicker = 0.4f, CoreFlicker = 0.3f, FlickerHz = 4f;
+    public const float RimFlicker = 0.4f, CoreFlicker = 0.3f, FlickerHz = 6f;
 
     /// <summary>
     /// The rim's colour from the element's swirl colour (brightest channel 1): warm hues close to the cog's brass
@@ -127,13 +127,13 @@ public static class CogRim
     /// reads against the brass. Never past 1 per channel.
     /// </summary>
     /// <summary>How far warm hues move towards the hot tint, and how much more alpha they get.</summary>
-    public const float WarmLerp = 0.55f, WarmAlpha = 1.1f; // round 7: 0.35 made warm tips vanish into the brass // round 6 review: 0.85 to near-white and HDR 2.2 clipped the side teeth to flat white
+    public const float WarmLerp = 0.65f, WarmAlpha = 1.1f; // round 7: 0.35 made warm tips vanish into the brass // round 6 review: 0.85 to near-white and HDR 2.2 clipped the side teeth to flat white
 
     /// <summary>
     /// 0.9.15 (0.9.13 review: a cream tint over brass still reads as brass): warm rims also glow brighter (HDR, so the
     /// bloom lifts them off the brass); a near-white glow can't hue-shift, so this stays clear of the magenta problem.
     /// </summary>
-    public const float WarmGlow = 1.5f, CoolGlow = 0.9f; // round 5: cool caps bloomed to white; round 6: warm ones clipped
+    public const float WarmGlow = 1.8f, CoolGlow = 0.9f; // round 5: cool caps bloomed to white; round 6: warm ones clipped
 
     /// <summary>The edge's alpha cap, a little under 1 so the tip colour never saturates to white on the brass highlight.</summary>
     public const float MaxAlpha = 0.85f; // 0.9.17 round 2: HDR 3 bloomed the element colour to white; lower keeps it saturated
@@ -152,10 +152,10 @@ public static class CogRim
             if (brassy) return (c.Lerp(new Rgb(0.15f, 1f, 0.3f), 0.85f), false); // round 3: a deeper green, so it reads on gold
             // round 7: a dark hue (Lightning's (0, 0.23, 1)) mixed with the gold underneath into violet: lift it a little
             float lum = 0.2126f * c.R + 0.7152f * c.G + 0.0722f * c.B;
-            return (lum < 0.45f ? c.Lerp(new Rgb(1f, 1f, 1f), 0.3f) : c, false);
+            return (lum < 0.3f ? c.Lerp(new Rgb(1f, 1f, 1f), 0.3f) : c, false); // round 9: Dark (lum 0.4) stays violet under the solid cap
         }
 
-        var hot = c.Lerp(new Rgb(1f, 0.95f, 0.8f), WarmLerp); // 0.9.15: 0.85 towards (1, 0.95, 0.8) (0.9.13 review: still read as brass)
+        var hot = c.Lerp(new Rgb(1f, 0.92f, 0.6f), WarmLerp); // round 8: a pale yellow (cream read as brass) // 0.9.15: 0.85 towards (1, 0.95, 0.8) (0.9.13 review: still read as brass)
         return (new Rgb(Math.Min(1f, hot.R), Math.Min(1f, hot.G), Math.Min(1f, hot.B)), true);
     }
 }

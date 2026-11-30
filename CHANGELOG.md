@@ -16,7 +16,9 @@
   Its colour is the element's own buzzsaw blade edge colour (the Sawblade variant's PlantSpell _EdgeColor: FireLightning
   red, Dark violet, DarkDouble silver), else the look's swirl colour (Earth, Air); warm ones lifted 0.55 towards
   (1, 0.95, 0.8) with HDR glow 1.5, cool ones glow 0.9 (more bloomed them to white or clipped the side teeth), dark
-  ones (Lightning) lifted 0.3 towards white so they don't turn violet over the gold; Acid's yellow-green -> deep green. The flicker now
+  ones (Lightning) lifted 0.3 towards white; Acid's yellow-green -> deep green. The tips are two layers: a solid,
+  alpha-blended cap in that colour (the glow material alone adds onto the brass: blue read lavender, violet pink) and the
+  glow on top, which flickers (dims to 30 % at 6 Hz; round 9: tooth-ring brightness 102-135 over 6 frames). The flicker now
   DIMS the edge to between 50 and 100 % (stretched Perlin, 4 Hz): a brighter swing clipped at white and never showed
   (round 6: edge brightness 148 -> 179 between frames, edge pixels x2).
 - The cog body's Sawblade material had its yellow fresnel edge on, outlining every silhouette (the gaps too) in every
