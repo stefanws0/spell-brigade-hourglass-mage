@@ -46,6 +46,26 @@ public class ClockHandsMotionTests
     }
 
     [Fact]
+    public void ShowSpinsSnapsOntoTwelveThenTicksFromThere()
+    {
+        var m = new ClockHandsMotion();
+        m.Update(3.5f);                                     // somewhere after 10:10
+        m.Show(1.8f);
+        m.Update(0.1f);
+        Assert.Equal(ClockHandsMotion.Phase.Showing, m.State);
+        m.Update(ClockHandsMotion.ShowDelay + ClockHandsMotion.ShowSpinTime - 0.1f - 0.001f);
+        Assert.InRange(m.Minute, 0f, ClockHandsMotion.ShowSnapBack + 1f);   // came out of the spin just past 12
+        m.Update(ClockHandsMotion.ShowSnapTime + 0.01f);
+        Assert.Equal(ClockHandsMotion.Phase.Frozen, m.State);
+        Assert.Equal(0f, m.Minute, 3);
+        Assert.Equal(0f, m.Hour, 3);
+        m.Update(1f);                                       // past the hold: ticking from 12:00
+        Assert.Equal(ClockHandsMotion.Phase.Ticking, m.State);
+        m.Update(1.5f);
+        Assert.Equal(ClockHandsMotion.Step, m.Minute, 2);
+    }
+
+    [Fact]
     public void RewindSpinsBackTwoTurnsFreezesThenTicksOn()
     {
         var m = new ClockHandsMotion();
@@ -165,6 +185,7 @@ public class PocketWatchAssetTests
         Assert.Equal(own.Clips.Keys.OrderBy(k => k), pw.Clips.Keys.OrderBy(k => k));
         foreach (var k in own.Clips.Keys)
         {
+            if (k == "Select") continue;   // 0.8.5: the Pocket Watch has its own select clip (presenting the watch)
             Assert.Equal(own.Clips[k].Frames, pw.Clips[k].Frames);
             Assert.Equal(own.Clips[k].Loop, pw.Clips[k].Loop);
         }

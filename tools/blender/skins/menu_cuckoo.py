@@ -1,10 +1,11 @@
-# Cuckoo Clock's own select-screen clips (0.8.3), replacing Horatio's clock-hand MenuIdle and twirl Select:
-#   MenuIdle (6 s loop): the woodcarver stands with his thumbs in his belt and sways side to side like a pendulum
-#     (one tick a second); half way through, while the bird peeks out (HourglassAnimator), a small wing-flap of the
-#     elbows as a hint of the bird dance.
-#   Select (2.4 s): the bird dance (Vogeltanz), short version, while the cuckoo pops out and calls: beaks (hands in
-#     front, snapping 4x), wings (thumbs at the armpits, elbows flapping 4x), knees bend with a hip wiggle 4x, then a
-#     clap with a small hop.
+# Cuckoo Clock's own select-screen clips, replacing Horatio's clock-hand MenuIdle and twirl Select:
+#   MenuIdle (6 s loop, 0.8.3): the woodcarver stands with his thumbs in his belt and sways side to side like a
+#     pendulum (one tick a second); half way through, while the bird peeks out (HourglassAnimator), a small wing-flap
+#     of the elbows.
+#   Select (2.3 s, 0.8.5): a quick Schuhplattler, the Bavarian slap dance, on a bouncy beat: both hands slap the thighs,
+#     a clap, the left knee comes up and the left hand slaps it, the same on the right, the left heel kicks up behind
+#     and the left hand slaps it, then a hop and a stomp with a clap, when the bird pops out (HourglassAnimator).
+#     His arms are short: a hand can only reach the knee or heel on its own side, raised high, never across the body.
 #   blender -b <rigged.blend> -P menu_cuckoo.py -- <out.blend>
 # The elbows stay below the shoulders in every frame (printed as ELBOW).
 import bpy, sys, os, math
@@ -31,53 +32,6 @@ def menu_idle(f):
         bend_L=(10, 0, -20), bend_R=(10, 0, 20))
 
 
-# --- the bird dance: four phases of 0.55 s, blended ---
-def snappy(x):
-    """-1..1 wave -> 0..1 with quick moves and short holds (reads at game size better than a sine)."""
-    return 0.5 + 0.5 * math.tanh(3.0 * x) / math.tanh(3.0)
-
-
-def beaks(t):
-    snap = snappy(math.cos(2 * math.pi * t / 0.1375))                  # 4 snaps in 0.55 s, beaks open/shut
-    h = lambda sg: Vector((sg * 0.19, -0.27, 0.90))                     # chest height, well in front
-    return dict(hand_L=h(1), hand_R=h(-1), pole_L=Vector((0.9, 0.3, -1)), pole_R=Vector((-0.9, 0.3, -1)),
-                bend_L=(-45 + 75 * snap, 0, 0), bend_R=(-45 + 75 * snap, 0, 0), chest=(4, 0, 0), head=(3 * snap, 0, 0))
-
-
-def wings(t, drop=0.0):
-    up = snappy(-math.cos(2 * math.pi * t / 0.1375))                   # 4 flaps: elbows out to the sides and back in
-    h = lambda sg: Vector((sg * (0.30 + 0.15 * up), -0.09 + 0.06 * up, 0.83 + 0.03 * up - drop))   # fists at the armpits, flung out on each flap
-    pole = lambda sg: Vector((sg * (0.2 + 0.8 * up), 0.35 * (1 - up) + 0.1 * up, -1.0 + 0.85 * up))
-    return dict(hand_L=h(1), hand_R=h(-1), pole_L=pole(1), pole_R=pole(-1),
-                bend_L=(30, 0, 20 + 30 * up), bend_R=(30, 0, -20 - 30 * up), chest=(-3 * up, 0, 0), head=(6 * up, 0, 0),
-                pelvis_off=Vector((0, 0, 0.02 * up)))
-
-
-def knees(t):
-    d = snappy(-math.cos(2 * math.pi * t / 0.1375))                    # down 4x, deep
-    w = math.sin(2 * math.pi * t / 0.275)                               # hips wiggle
-    s = wings(0, drop=0.08 * d)                                         # the hands ride down with the body
-    s.update(pelvis_off=Vector((0.035 * w, 0, -0.09 * d)), pelvis=(0, 4 * w, 14 * w), spine=(2 * d, -3 * w, -9 * w),
-             chest=(0, -2 * w, -4 * w), head=(0, 3 * w, 4 * w))
-    return s
-
-
-def clap(t):
-    together = bump(t, 0.0, 0.32, 0.35)
-    crouch = bump(t, 0.0, 0.16, 0.5)                                    # dip, then the hop
-    hop = bump(t, 0.12, 0.42, 0.5)
-    h = lambda sg: Vector((sg * (0.08 + 0.13 * (1 - together)), -0.27, 0.92))
-    up = Vector((0, 0, 0.10 * hop - 0.04 * crouch))
-    feet = Vector((0, 0, 0.10 * hop * 0.85))
-    return dict(hand_L=h(1), hand_R=h(-1), pole_L=Vector((0.9, 0.3, -1)), pole_R=Vector((-0.9, 0.3, -1)),
-                bend_L=(-20, 0, 25), bend_R=(-20, 0, -25), pelvis_off=up,
-                foot_L=FOOT['L'] + feet, foot_R=FOOT['R'] + feet, toe_L=(-15 * hop, 0, 0), toe_R=(-15 * hop, 0, 0),
-                chest=(-6 * hop, 0, 0), head=(-8 * hop, 0, 0))
-
-
-REST_SPEC = dict(hand_L=None, hand_R=None)
-
-
 def mix(a, b, k):
     out = {}
     for key in set(a) | set(b):
@@ -102,27 +56,63 @@ def ease(x):
     x = min(max(x, 0.0), 1.0); return x * x * (3 - 2 * x)
 
 
-PH = 0.55
-PHASES = [beaks, wings, knees, clap]
+HIP = {s: HEAD[f'Thigh.{s}'].copy() for s in 'LR'}
+D = 0.06                                                # crouch depth of the bouncy stance
+
+
+def stance(bounce=1.0, **kw):
+    """Knees bent, leaning in: the Plattler's ready stance; keyword parts override."""
+    s = dict(pelvis_off=Vector((0, 0, -D * bounce)), spine=(5, 0, 0), chest=(3, 0, 0), head=(-10, 0, 0),
+             hand_L=Vector((0.26, -0.16, 0.80)), hand_R=Vector((-0.26, -0.16, 0.80)),
+             pole_L=Vector((0.9, 0.4, -1)), pole_R=Vector((-0.9, 0.4, -1)), bend_L=(-20, 0, 0), bend_R=(-20, 0, 0))
+    s.update(kw); return s
+
+
+def knee_up(sg):
+    """The knee on side sg raised high (thigh near level), the same-side hand slapping its top."""
+    s_ = 'L' if sg > 0 else 'R'; o = 'R' if sg > 0 else 'L'
+    return stance(**{f'foot_{s_}': Vector((sg * 0.18, -0.24, 0.40)), f'hand_{s_}': Vector((sg * 0.22, -0.24, 0.69)),
+                     f'bend_{s_}': (60, 0, 0), f'hand_{o}': Vector((-sg * 0.38, 0.02, 0.74)),
+                     f'pole_{o}': Vector((-sg, 0.6, -1)), 'spine': (8, 0, -8 * sg), 'chest': (4, 0, -6 * sg),
+                     'pelvis': (0, -4 * sg, 0)})
+
+
+def heel_back():
+    """Left heel kicked up behind, the left hand reaching back and down to slap it."""
+    return stance(foot_L=Vector((0.18, 0.24, 0.40)), hand_L=Vector((0.28, 0.12, 0.70)), bend_L=(-40, 0, 0),
+                  pole_L=Vector((1, -0.2, -0.6)), hand_R=Vector((-0.36, -0.10, 0.82)),
+                  spine=(6, 0, 12), chest=(4, 0, 10), head=(-6, 0, -12), pelvis=(0, 6, 0))
+
+
+SLAP_THIGHS = stance(1.3, hand_L=Vector((0.25, -0.17, 0.68)), hand_R=Vector((-0.25, -0.17, 0.68)),
+                     bend_L=(60, 0, 10), bend_R=(60, 0, -10), spine=(8, 0, 0))
+CLAP = stance(0.4, hand_L=Vector((0.07, -0.25, 0.90)), hand_R=Vector((-0.07, -0.25, 0.90)), bend_L=(-15, 0, 25),
+              bend_R=(-15, 0, -25), spine=(4, 0, 0), chest=(0, 0, 0), head=(-4, 0, 0))
+UP = Vector((0, 0, 0.09))
+HOP = stance(0, pelvis_off=UP, foot_L=FOOT['L'] + UP * 0.9, foot_R=FOOT['R'] + UP * 0.9, toe_L=(-12, 0, 0),
+             toe_R=(-12, 0, 0), hand_L=Vector((0.34, -0.10, 0.84)), hand_R=Vector((-0.34, -0.10, 0.84)),
+             spine=(-4, 0, 0), chest=(-4, 0, 0), head=(-10, 0, 0))
+STOMP = stance(1.3, hand_L=Vector((0.06, -0.25, 0.90)), hand_R=Vector((-0.06, -0.25, 0.90)), bend_L=(-15, 0, 25),
+               bend_R=(-15, 0, -25), foot_R=FOOT['R'] + Vector((0, -0.03, 0)))
+START = mix(menu_idle(0), menu_idle(0), 0)
+
+# (time in s, pose): a slap lands on its key and the next key starts leaving it, so the contacts are sharp
+KEYS = [(0.00, START), (0.15, stance()), (0.30, SLAP_THIGHS), (0.42, stance(0.6)), (0.55, CLAP), (0.68, stance(0.7)),
+        (0.85, knee_up(1)), (0.95, knee_up(1)), (1.07, stance(0.7)), (1.24, knee_up(-1)), (1.34, knee_up(-1)),
+        (1.46, stance(0.7)), (1.62, heel_back()), (1.70, heel_back()), (1.80, stance(1.0)), (1.95, HOP),
+        (2.07, STOMP), (2.18, stance(0.5)), (2.30, START)]
+SELECT_FRAMES = 69
 
 
 def select(f):
     t = f / 30.0
-    start = mix(menu_idle(0), menu_idle(0), 0)
-    if t < 0.15:                                         # from the idle pose into the first phase
-        return mix(start, beaks(0), ease(t / 0.15))
-    t -= 0.15
-    i = min(int(t / PH), 3); u = t - i * PH
-    s = PHASES[i](u)
-    if i < 3 and u > PH - 0.08:                         # short blend into the next phase
-        s = mix(s, PHASES[i + 1](0), ease((u - (PH - 0.08)) / 0.08))
-    if i == 3 and u > 0.40:                             # settle back towards the idle pose
-        s = mix(s, start, ease((u - 0.40) / 0.15))
-    return s
+    for (t0, a), (t1, b) in zip(KEYS, KEYS[1:]):
+        if t0 <= t <= t1: return mix(a, b, ease((t - t0) / (t1 - t0)))
+    return KEYS[-1][1]
 
 
 write_clip('MenuIdle', 180, True, menu_idle)
-write_clip('Select', 72, False, select)
-report('MenuIdle', 180); report('Select', 72)
+write_clip('Select', SELECT_FRAMES, False, select)
+report('MenuIdle', 180); report('Select', SELECT_FRAMES)
 bpy.ops.wm.save_as_mainfile(filepath=OUT)
 print('SAVED', OUT)

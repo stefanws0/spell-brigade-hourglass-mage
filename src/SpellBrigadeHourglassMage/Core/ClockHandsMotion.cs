@@ -23,12 +23,20 @@ public sealed class ClockHandsMotion
     private float _m0 = StartMinute, _h0 = StartHour;
     private int _ticks;
     private float _age, _t, _hold, _fromMinute, _fromHour;
+    private bool _show;
+    private float _showMinute, _showHour;      // total forward travel of each hand in the show
+
+    /// <summary>The select-screen show (0.8.5): wait <see cref="ShowDelay"/>, spin forward ~3.5 turns speeding up,
+    /// snap back <see cref="ShowSnapBack"/> degrees onto 12 with an overshoot, hold, then tick on from 12:00.</summary>
+    public const float ShowDelay = 0.15f, ShowSpinTime = 1.0f, ShowSnapTime = 0.3f, ShowSnapBack = 60f;
+    public const int ShowTurns = 3;
 
     public enum Phase
     {
         Ticking,
         Rewinding,
         Frozen,
+        Showing,
     }
 
     public Phase State { get; private set; } = Phase.Ticking;
@@ -38,11 +46,26 @@ public sealed class ClockHandsMotion
     /// <summary>Last Grain: spin back, then hold still until <paramref name="holdSeconds"/> after now (at least the rewind).</summary>
     public void Rewind(float holdSeconds)
     {
+        _show = false;
         _fromMinute = Minute;
         _fromHour = Hour;
         _t = 0f;
         _hold = Math.Max(holdSeconds, RewindTime);
         State = Phase.Rewinding;
+    }
+
+    /// <summary>Select on the menu: the clock-hand show, then normal ticking from 12:00 once <paramref name="holdSeconds"/> have passed.</summary>
+    public void Show(float holdSeconds)
+    {
+        _fromMinute = Minute;
+        _fromHour = Hour;
+        // travel so both hands come out of the spin ShowSnapBack degrees past 12, whatever they started at
+        _showMinute = 360f * ShowTurns + Wrap(ShowSnapBack - _fromMinute);
+        _showHour = 360f * ShowTurns + Wrap(ShowSnapBack - _fromHour);
+        _t = 0f;
+        _hold = Math.Max(holdSeconds, ShowDelay + ShowSpinTime + ShowSnapTime);
+        _show = true;
+        State = Phase.Showing;
     }
 
     public void Update(float dt)
@@ -64,6 +87,12 @@ public sealed class ClockHandsMotion
         }
 
         _t += dt;
+        if (_show)
+        {
+            UpdateShow();
+            return;
+        }
+
         if (_t < RewindTime)
         {
             State = Phase.Rewinding;
@@ -81,6 +110,45 @@ public sealed class ClockHandsMotion
             State = Phase.Ticking;
             _m0 = _fromMinute;
             _h0 = _fromHour;
+            _ticks = 0;
+            _age = 0f;
+        }
+    }
+
+    private void UpdateShow()
+    {
+        if (_t < ShowDelay)
+        {
+            Minute = _fromMinute;
+            Hour = _fromHour;
+        }
+        else if (_t < ShowDelay + ShowSpinTime)
+        {
+            float u = (_t - ShowDelay) / ShowSpinTime;
+            float e = u * u;                                  // ease in: the spin speeds up to the snap
+            Minute = Wrap(_fromMinute + _showMinute * e);
+            Hour = Wrap(_fromHour + _showHour * e);
+        }
+        else if (_t < ShowDelay + ShowSpinTime + ShowSnapTime)
+        {
+            float u = (_t - ShowDelay - ShowSpinTime) / ShowSnapTime;
+            float back = ShowSnapBack * EaseOutBack(u);       // overshoots past 12, settles on it
+            Minute = Wrap(ShowSnapBack - back);
+            Hour = Wrap(ShowSnapBack - back);
+        }
+        else
+        {
+            Minute = 0f;
+            Hour = 0f;
+        }
+
+        State = _t < ShowDelay + ShowSpinTime + ShowSnapTime ? Phase.Showing : Phase.Frozen;
+        if (_t >= _hold)
+        {
+            _show = false;
+            State = Phase.Ticking;
+            _m0 = 0f;
+            _h0 = 0f;
             _ticks = 0;
             _age = 0f;
         }

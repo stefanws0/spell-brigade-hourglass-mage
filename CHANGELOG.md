@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.5
+
+- Pocket Watch: its own Select. He presents his watch face, the right hand coming up palm-up beside it, while the
+  dial's hands put on a show: they spin forward three-odd turns, speeding up, then snap back onto 12 with a small
+  overshoot (ClockHandsMotion.Show); the head bobs with the spin and nods on the snap, then a short gentleman's bow
+  with the hand to the chest and the other arm swept out low. The hands tick on from 12:00 afterwards.
+- Cuckoo Clock: the Select is now a quick Schuhplattler on a bouncy beat (2.3 s): both hands slap the thighs, a clap,
+  the left knee comes up high and the left hand slaps it, the same on the right, the left heel kicks up behind and
+  the left hand reaches back to it, then a hop and a stomp with a clap, when the bird pops out and calls. His arms
+  are short, so each hand slaps the knee or heel on its own side, never across the body.
+
 ## 0.8.4
 
 - Pocket Watch: the gold cuff rings ride wholly on the forearms. The first rig had put each ring's inner rim, which

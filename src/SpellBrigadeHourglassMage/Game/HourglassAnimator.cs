@@ -49,7 +49,7 @@ public class HourglassAnimator : MonoBehaviour
     private Vector3 _birdHidden, _birdOut;
     private readonly CuckooMotion _cuckoo = new();
     private bool _levelUpShown, _levelUpSearched;
-    private float _lastIdlePhase = -1f;
+    private float _lastIdlePhase = -1f, _birdPopIn = -1f;
 
     // 0.8.3: deeper gold and orange, so the flame stands out against the cream wax at in-game size
     private static readonly Color FlameGold = new(1f, 0.62f, 0.14f, 1f), FlameOrange = new(1f, 0.34f, 0.05f, 1f);
@@ -92,11 +92,17 @@ public class HourglassAnimator : MonoBehaviour
         // 0.8.3: the skins' own select clips have their moving parts join in: the candle's bow flares the flame, the
         // cuckoo's bird dance brings the bird out for the whole dance
         if (_flame != null) _flameMotion.Flare(_select.Length * 0.6f);
-        if (_bird != null) _cuckoo.Pop(Math.Max(0.4f, _select.Length - 2f * CuckooMotion.SlideTime));
+        // 0.8.5: the Cuckoo's Schuhplattler brings the bird out on its final stomp; the Pocket Watch's hands put on
+        // their show (spin, snap onto 12) while he presents the watch
+        if (_bird != null) _birdPopIn = CuckooSelectPopAt;
+        if (_minuteHand != null && _bird == null) _hands.Show(_select.Length);
     }
 
     /// <summary>Where in the Cuckoo's MenuIdle loop the bird peeks out (its small wing-flap), in seconds.</summary>
     public const float MenuPeekAt = 2.8f, MenuPeekCall = 0.8f;
+
+    /// <summary>Seconds into the Cuckoo's Select (the Schuhplattler) of the final stomp, when the bird pops out.</summary>
+    public const float CuckooSelectPopAt = 2.0f, CuckooSelectCall = 0.8f;
 
     private bool Init()
     {
@@ -329,6 +335,12 @@ public class HourglassAnimator : MonoBehaviour
             float ph = _mixer.IdleTime % _idle.Length;
             if (_lastIdlePhase >= 0f && _lastIdlePhase < MenuPeekAt && ph >= MenuPeekAt && !_cuckoo.Visible) _cuckoo.Pop(MenuPeekCall);
             _lastIdlePhase = ph;
+        }
+
+        if (_birdPopIn >= 0f)
+        {
+            _birdPopIn -= dt;
+            if (_birdPopIn < 0f) _cuckoo.Pop(CuckooSelectCall);
         }
 
         _cuckoo.Update(dt);

@@ -120,6 +120,18 @@ class Motion:
                     self.state, self.m0, self.h0, self.ticks, self.age = 'tick', self.f_min, self.f_hour, 0, 0.0
 
 
+def show_angles(t, m0=Motion.START_MIN, h0=Motion.START_HOUR):
+    """Python copy of ClockHandsMotion.Show (0.8.5): the hands' angles t seconds into the select show."""
+    DELAY, SPIN, SNAP, BACK, TURNS = 0.15, 1.0, 0.3, 60.0, 3
+    tm, th = 360 * TURNS + (BACK - m0) % 360, 360 * TURNS + (BACK - h0) % 360
+    if t < DELAY: return m0, h0
+    if t < DELAY + SPIN:
+        e = ((t - DELAY) / SPIN) ** 2; return (m0 + tm * e) % 360, (h0 + th * e) % 360
+    if t < DELAY + SPIN + SNAP:
+        a = (BACK - BACK * Motion.back((t - DELAY - SPIN) / SNAP)) % 360; return a, a
+    return 0.0, 0.0
+
+
 piv = np.array(HJ['pivot']); nrm = np.array(HJ['normal'])
 HP_u = U(HV['p']); hgrp = np.array([hnames[b] for b in HV['b'][:, 0]])
 
@@ -228,10 +240,12 @@ elif JOBS.startswith('SEQ:'):
     _, clip, at, hold, call = JOBS.split(':'); at, hold, call = float(at), float(hold), float(call)
     for f in range(len(clips[clip])):
         globals().update(T_NOW=f / 30.0, LG_AT=at if at >= 0 else None, LG_HOLD=hold, LG_CALL=call)
-        pose_and_render(clips[clip][f], Motion.START_MIN, Motion.START_HOUR, f'{clip}_seq_{f:03d}')
+        mi, hr = show_angles(f / 30.0) if (clip == 'Select' and os.environ.get('REVIEW_HANDS_SHOW')) else (Motion.START_MIN, Motion.START_HOUR)
+        pose_and_render(clips[clip][f], mi, hr, f'{clip}_seq_{f:03d}')
 else:
     for job in JOBS.split(';'):
         clip, frs = job.split(':')
         for f in (int(x) for x in frs.split(',')):
-            pose_and_render(clips[clip][f % len(clips[clip])], Motion.START_MIN, Motion.START_HOUR, f'{clip}_{f:03d}')
+            mi, hr = show_angles(f / 30.0) if (clip == 'Select' and os.environ.get('REVIEW_HANDS_SHOW')) else (Motion.START_MIN, Motion.START_HOUR)
+            pose_and_render(clips[clip][f % len(clips[clip])], mi, hr, f'{clip}_{f:03d}')
 print('REVIEW done', OUT)
