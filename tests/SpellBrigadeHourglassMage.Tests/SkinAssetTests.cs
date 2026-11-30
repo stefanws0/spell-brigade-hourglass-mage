@@ -30,11 +30,27 @@ public class SkinAssetTests
         var packaged = Packaged();
         foreach (var s in Skins.All)
             foreach (var f in new[] { s.MeshFile, s.AnimFile, s.TextureFile, s.HandsMesh, s.HandsTexture, s.HandsLayout,
-                                      s.FlameLayout, s.FlameTexture, s.BirdMesh, s.BirdTexture, s.BirdLayout })
+                                      s.FlameLayout, s.FlameTexture, s.BirdMesh, s.BirdTexture, s.BirdLayout,
+                                      s.PortraitFile, s.PortraitLockedFile, s.PortraitGameplayFile })
             {
                 if (string.IsNullOrEmpty(f)) continue;
                 Assert.True(File.Exists(Path.Combine(HgmMeshTests.RepoRoot(), "assets", f)), $"{s.Key}: {f} missing in assets");
                 Assert.Contains(f, packaged);
             }
+    }
+
+    /// <summary>0.8.15: the outfit buttons showed the Sandglass four times; every skin now has portraits of its own.</summary>
+    [Fact]
+    public void EverySkinHasItsOwnPortraits()
+    {
+        var files = Skins.All.Select(s => s.PortraitFile).ToArray();
+        Assert.Equal(files.Length, files.Distinct().Count());
+        foreach (var s in Skins.All)
+        {
+            var im = System.IO.File.ReadAllBytes(Path.Combine(HgmMeshTests.RepoRoot(), "assets", s.PortraitFile));
+            // PNG header: width and height at bytes 16..23, the game's portrait size 416x386
+            Assert.Equal(416, (im[16] << 24) | (im[17] << 16) | (im[18] << 8) | im[19]);
+            Assert.Equal(386, (im[20] << 24) | (im[21] << 16) | (im[22] << 8) | im[23]);
+        }
     }
 }

@@ -19,6 +19,14 @@ public sealed class SkinInfo
     public string AnimFile { get; init; } = "";
     public string TextureFile { get; init; } = "";
 
+    /// <summary>
+    /// 0.8.15: the skin's own portraits (outfit button, select screen, in-run player list); the Sandglass keeps
+    /// Horatio's painted ones, the others have Portrait_&lt;Key&gt;.png and friends (tools/make_skin_portraits.py).
+    /// </summary>
+    public string PortraitFile => Index == 0 ? "Portrait.png" : $"Portrait_{Key}.png";
+    public string PortraitLockedFile => Index == 0 ? "PortraitLocked.png" : $"PortraitLocked_{Key}.png";
+    public string PortraitGameplayFile => Index == 0 ? "PortraitGameplay.png" : $"PortraitGameplay_{Key}.png";
+
     /// <summary>Clock hands (Pocket Watch): mesh with groups HandHour/HandMinute, its texture and its layout json.</summary>
     public string? HandsMesh { get; init; }
     public string? HandsTexture { get; init; }

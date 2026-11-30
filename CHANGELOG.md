@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.15
+
+- Each skin has its own portraits: the outfit buttons showed the Sandglass four times. The Pocket Watch, Candle Clock
+  and Cuckoo Clock get an outfit/select portrait (416x386), a locked silhouette and an in-run player-list portrait
+  (256x256), rendered from the game models in the Sandglass art's framing, with its purple painted backdrop and dark
+  outline (tools/make_skin_portraits.py; pw_review.py's new "portrait" view). SkinAssetTests checks that every skin
+  has its own.
+
 ## 0.8.14
 
 - Outfit menu fixed: with Horatio selected it listed Reginald's outfits, and clicking one switched the wizard to

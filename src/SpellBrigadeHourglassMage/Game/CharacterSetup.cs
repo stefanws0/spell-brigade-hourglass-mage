@@ -96,10 +96,11 @@ internal static class CharacterSetup
                 skin.DescriptionEntry = info.DescriptionKey;
                 skin.IsIncludedInDemo = true;
                 skin.GameplayPrefab = prefab.GetComponent<NetworkObject>();
-                // every skin shows Horatio's portraits for now
-                if (portrait != null) skin.PortraitImage = portrait;
-                if (locked != null) skin.PortraitLockedImage = locked;
-                if (ingame != null) skin.GameplayPortrait = ingame;
+                // 0.8.15: each skin its own portraits (the outfit buttons showed the Sandglass four times); Horatio's
+                // shared ones stand in for any that is missing
+                skin.PortraitImage = TextureFiles.Sprite(info.PortraitFile) ?? portrait ?? skin.PortraitImage;
+                skin.PortraitLockedImage = TextureFiles.Sprite(info.PortraitLockedFile) ?? locked ?? skin.PortraitLockedImage;
+                skin.GameplayPortrait = TextureFiles.Sprite(info.PortraitGameplayFile) ?? ingame ?? skin.GameplayPortrait;
                 built.Add((info, skin, prefab));
             }
 
