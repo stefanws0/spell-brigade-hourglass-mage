@@ -9,7 +9,10 @@
 import bpy, sys, os, json, math, numpy as np
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, ASSETS = argv[0], argv[1]
-pw = bpy.data.objects['PocketWatch']
+# optional third argument: a json for another clock face {"object", "prefix", "center": [x, y, z] (Blender), "radius"}
+DIAL = json.load(open(argv[2])) if len(argv) > 2 else None
+PREFIX = DIAL['prefix'] if DIAL else 'PocketWatchHands'
+pw = bpy.data.objects[DIAL['object'] if DIAL else 'PocketWatch']
 P = np.array([v.co[:] for v in pw.data.vertices])   # rest pose == mesh coordinates (the armature is in rest)
 # pivot: centre of the watch (same measurement as pw_3_rig.py, from the head's bezel extent)
 img = next(n.image for n in pw.data.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE')
@@ -26,20 +29,24 @@ near = P[cream & (np.abs(P[:, 0] - cx) < 0.25) & (np.abs(P[:, 2] - cz) < 0.25) &
 yface = float(np.median(near[:, 1]))                 # the face surface (dents behind, bezel in front)
 # inner radius of the cream face: cream vertices on the face plane, farthest from the centre
 fr = np.hypot(near[:, 0] - cx, near[:, 2] - cz); rface = float(np.percentile(fr, 98))
+if DIAL:
+    cx, yface, cz = DIAL['center']; rface = DIAL['radius']; wr = rface
 print('PIVOT', round(cx, 4), round(yface, 4), round(cz, 4), 'face radius', round(rface, 3), 'bezel radius', round(wr, 3))
+K = rface / 0.294 if DIAL else 1.0   # a smaller dial gets proportionally smaller hands
+KW = max(K, 0.55)               # ...but not so thin they vanish at game size
 
 MIN_LEN = 0.74 * rface          # the minute hand ends just inside the hour dots
 HOUR_LEN = 0.50 * rface
-T = 0.008                       # thickness
-EDGE = 0.006                    # width of the shadow edge
+T = 0.008 * max(K, 0.6)        # thickness
+EDGE = 0.006 * max(K, 0.6)      # width of the shadow edge
 
 
 def outline_minute(L):
-    return [(-0.017, -0.055), (0.017, -0.055), (0.021, 0.0), (0.013, L * 0.86), (0.0, L), (-0.013, L * 0.86), (-0.021, 0.0)]
+    return [(u * KW, v * KW if v <= 0 else v) for u, v in [(-0.017, -0.055), (0.017, -0.055), (0.021, 0.0), (0.013, L * 0.86), (0.0, L), (-0.013, L * 0.86), (-0.021, 0.0)]]
 
 
 def outline_hour(L):
-    return [(-0.022, -0.045), (0.022, -0.045), (0.026, 0.0), (0.018, L * 0.55), (0.036, L * 0.68), (0.0, L), (-0.036, L * 0.68), (-0.018, L * 0.55), (-0.026, 0.0)]
+    return [(u * KW, v * KW if v <= 0 else v) for u, v in [(-0.022, -0.045), (0.022, -0.045), (0.026, 0.0), (0.018, L * 0.55), (0.036, L * 0.68), (0.0, L), (-0.036, L * 0.68), (-0.018, L * 0.55), (-0.026, 0.0)]]
 
 
 def inset(poly, e):
@@ -89,9 +96,10 @@ def add_plate(poly, d0, d1, grp):
 def circle(r, k=20): return [(r * math.cos(2 * math.pi * i / k), r * math.sin(2 * math.pi * i / k)) for i in range(k)]
 
 
-add_plate(outline_hour(HOUR_LEN), 0.004, 0.004 + T, 'HandHour')
-add_plate(outline_minute(MIN_LEN), 0.004 + T + 0.002, 0.004 + 2 * T + 0.002, 'HandMinute')
-add_plate(circle(0.034), 0.004 + 2 * T + 0.004, 0.004 + 3 * T + 0.004, 'HandMinute')     # centre cap
+G0 = 0.004 * max(K, 0.6)
+add_plate(outline_hour(HOUR_LEN), G0, G0 + T, 'HandHour')
+add_plate(outline_minute(MIN_LEN), G0 + T + 0.002, G0 + 2 * T + 0.002, 'HandMinute')
+add_plate(circle(0.034 * KW), G0 + 2 * T + 0.004, G0 + 3 * T + 0.004, 'HandMinute')     # centre cap
 
 me = bpy.data.meshes.new('ClockHands'); me.from_pydata(verts, [], faces); me.update()
 # winding: every face's normal must point away from the face's plate centre (front faces towards -Y)
@@ -112,7 +120,7 @@ for gname in ('HandHour', 'HandMinute'):
     vg.add([i for i, g_ in enumerate(group) if g_ == gname], 1.0, 'REPLACE')
 # texture: shadow edge on the left, matte warm gold on the right
 W, H = 64, 8
-tex = bpy.data.images.new('PocketWatchHands', W, H, alpha=False)
+tex = bpy.data.images.new(PREFIX, W, H, alpha=False)
 gold_c = (0xF0 / 255, 0xB0 / 255, 0x30 / 255); edge_c = (0x9A / 255, 0x52 / 255, 0x1C / 255)
 pix = []
 for yy in range(H):
@@ -126,11 +134,12 @@ tn = mat.node_tree.nodes.new('ShaderNodeTexImage'); tn.image = tex
 mat.node_tree.links.new(tn.outputs['Color'], mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
 me.materials.append(mat)
 ob.parent = bpy.data.objects['HourglassRig']
-tex.filepath_raw = os.path.join(ASSETS, 'PocketWatchHands.png'); tex.file_format = 'PNG'; tex.save()
+ob.name = 'ClockHands'
+tex.filepath_raw = os.path.join(ASSETS, PREFIX + '.png'); tex.file_format = 'PNG'; tex.save()
 tex.pack()
 json.dump({'pivot': [-cx, cz, -yface], 'normal': [0.0, 0.0, 1.0], 'up': [0.0, 1.0, 0.0],
            'faceRadius': rface, 'note': 'Unity model space (x, y, z) = Blender (-x, z, -y); hands point to 12 o\'clock at rest; '
                                          'a positive angle about normal turns them clockwise as seen from the front'},
-          open(os.path.join(ASSETS, 'PocketWatchHands.json'), 'w'), indent=1)
+          open(os.path.join(ASSETS, PREFIX + '.json'), 'w'), indent=1)
 bpy.ops.wm.save_as_mainfile(filepath=OUT)
 print('HANDS saved', OUT)

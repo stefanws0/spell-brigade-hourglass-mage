@@ -17,6 +17,10 @@ internal sealed class SkinModel
     public HgmMesh? Hands;
     public ClockHandsLayout? Layout;
     public Mesh? HourMesh, MinuteMesh;
+    public FlameLayout? Flame;
+    public HgmMesh? Bird;
+    public BirdLayout? BirdAt;
+    public Mesh? BirdMesh, CardMesh;
 }
 
 /// <summary>
@@ -32,6 +36,12 @@ internal static class OwnRig
     public const string HandsName = "ClockHands";
     public const string HourHandName = "HandHour";
     public const string MinuteHandName = "HandMinute";
+    public const string PartsName = "HeadParts";
+    public const string FlameName = "Flame";
+    public const string FlameOuterName = "FlameOuter";
+    public const string FlameInnerName = "FlameInner";
+    public const string EmbersName = "Embers";
+    public const string BirdName = "CuckooBird";
 
     private static readonly Dictionary<int, SkinModel?> Models = new();
 
@@ -64,6 +74,32 @@ internal static class OwnRig
                     m.Hands = null;
                     m.Layout = null;
                     ModLog.Warn($"{skin.Key}: clock hands not loaded ({ex.Message}); the face stays blank.");
+                }
+            }
+            if (skin.FlameLayout != null)
+            {
+                try
+                {
+                    m.Flame = FlameLayout.Parse(File.ReadAllText(Path.Combine(TextureFiles.Folder, skin.FlameLayout)));
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Warn($"{skin.Key}: flame layout not loaded ({ex.Message}); no flame.");
+                }
+            }
+
+            if (skin.BirdMesh != null && skin.BirdLayout != null)
+            {
+                try
+                {
+                    m.Bird = HgmMesh.Read(File.ReadAllBytes(Path.Combine(TextureFiles.Folder, skin.BirdMesh)));
+                    m.BirdAt = BirdLayout.Parse(File.ReadAllText(Path.Combine(TextureFiles.Folder, skin.BirdLayout)));
+                    if (m.BirdAt == null) m.Bird = null;
+                }
+                catch (Exception ex)
+                {
+                    m.Bird = null;
+                    ModLog.Warn($"{skin.Key}: bird not loaded ({ex.Message}).");
                 }
             }
         }
@@ -190,6 +226,8 @@ internal static class OwnRig
             smr.updateWhenOffscreen = false;
 
             if (sm.Hands != null && sm.Layout != null) AttachHands(sm, bones, donor, model.layer);
+            if (sm.Flame != null) AttachFlame(sm, bones, model.layer);
+            if (sm.Bird != null && sm.BirdAt != null) AttachBird(sm, bones, donor, model.layer);
 
             donor.enabled = false; // Eugenie's body stays (her Animator drives it, unseen)
             animator.gameObject.AddComponent<HourglassAnimator>();
@@ -237,7 +275,97 @@ internal static class OwnRig
         }
     }
 
-    /// <summary>One hand's triangles (by its vertex group) as a plain mesh, around the pivot.</summary>
+    /// <summary>A child of the Head bone in which mesh (model-space) coordinates land where the skinned head has them.</summary>
+    private static Transform HeadSpace(SkinModel sm, Il2CppReferenceArray<Transform> bones, string name, int layer)
+    {
+        int head = sm.Hga.IndexOf("Head");
+        var m2b = sm.Hga.ModelToBone(head);
+        var root = new GameObject(name);
+        root.layer = layer;
+        root.transform.SetParent(bones[head], false);
+        root.transform.localPosition = new Vector3(m2b.Pos.X, m2b.Pos.Y, m2b.Pos.Z);
+        root.transform.localRotation = new Quaternion(m2b.Rot.X, m2b.Rot.Y, m2b.Rot.Z, m2b.Rot.W);
+        return root.transform;
+    }
+
+    /// <summary>
+    /// The Candle Clock's flame on the wick: three crossed outer cards and three smaller inner ones (their materials are
+    /// made per player by HourglassAnimator: the game's MagicGlow shader when it is loaded), plus a few rising embers.
+    /// </summary>
+    private static void AttachFlame(SkinModel sm, Il2CppReferenceArray<Transform> bones, int layer)
+    {
+        if (sm.Hga.IndexOf("Head") < 0) return;
+        var l = sm.Flame!;
+        sm.CardMesh ??= CardMesh();
+        var parts = HeadSpace(sm, bones, PartsName, layer);
+        var flame = new GameObject(FlameName);
+        flame.layer = layer;
+        flame.transform.SetParent(parts, false);
+        flame.transform.localPosition = new Vector3(l.Pivot[0], l.Pivot[1], l.Pivot[2]);
+        foreach (var (name, w, h) in new[] { (FlameOuterName, 0.42f, 1f), (FlameInnerName, 0.24f, 0.62f) })
+            for (int i = 0; i < 3; i++)
+            {
+                var card = new GameObject(name);
+                card.layer = layer;
+                card.transform.SetParent(flame.transform, false);
+                card.transform.localRotation = Quaternion.Euler(0f, 60f * i, 0f);
+                card.transform.localScale = new Vector3(l.Height * w, l.Height * h, 1f);
+                card.AddComponent<MeshFilter>().sharedMesh = sm.CardMesh;
+                var mr = card.AddComponent<MeshRenderer>();
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+
+        var embers = Fx.Sand(flame.transform, EmbersName, 0.015f, 4f, -0.12f, 0.022f, new Color(1f, 0.55f, 0.15f, 0.9f),
+            ParticleSystemShapeType.Sphere, 1.1f, 0.06f);
+        embers.gameObject.layer = layer;
+        embers.transform.localPosition = new Vector3(0f, l.Height * 0.5f, 0f);
+    }
+
+    /// <summary>A double-sided quad, 1 wide and 1 high, standing on its bottom edge's centre.</summary>
+    private static Mesh CardMesh()
+    {
+        var mesh = new Mesh { name = "HourglassMage_FlameCard" };
+        mesh.hideFlags = HideFlags.HideAndDontSave;
+        var v = new Il2CppStructArray<Vector3>(4);
+        v[0] = new Vector3(-0.5f, 0f, 0f);
+        v[1] = new Vector3(0.5f, 0f, 0f);
+        v[2] = new Vector3(0.5f, 1f, 0f);
+        v[3] = new Vector3(-0.5f, 1f, 0f);
+        var uv = new Il2CppStructArray<Vector2>(4);
+        uv[0] = new Vector2(0, 0);
+        uv[1] = new Vector2(1, 0);
+        uv[2] = new Vector2(1, 1);
+        uv[3] = new Vector2(0, 1);
+        mesh.vertices = v;
+        mesh.uv = uv;
+        mesh.triangles = (Il2CppStructArray<int>)new[] { 0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3 };
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    /// <summary>The Cuckoo's bird, parked inside the house behind the door (hidden until it pops out).</summary>
+    private static void AttachBird(SkinModel sm, Il2CppReferenceArray<Transform> bones, SkinnedMeshRenderer donor, int layer)
+    {
+        if (sm.Hga.IndexOf("Head") < 0) return;
+        sm.BirdMesh ??= HandMesh(sm.Bird!, "Bird", Vector3.zero);
+        if (sm.BirdMesh == null) return;
+        var at = sm.BirdAt!;
+        var parts = HeadSpace(sm, bones, PartsName, layer);
+        var bird = new GameObject(BirdName);
+        bird.layer = layer;
+        bird.transform.SetParent(parts, false);
+        bird.transform.localPosition = new Vector3(at.Hidden[0], at.Hidden[1], at.Hidden[2]);
+        bird.AddComponent<MeshFilter>().sharedMesh = sm.BirdMesh;
+        var mr = bird.AddComponent<MeshRenderer>();
+        var mat = ModelAssets.MaterialFor(donor, sm.Info.BirdTexture!);
+        if (mat != null) mr.sharedMaterial = mat;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.enabled = false;
+    }
+
+    /// <summary>One group's triangles (hands, bird) as a plain mesh, around the pivot.</summary>
     private static Mesh? HandMesh(HgmMesh h, string group, Vector3 pivot)
     {
         int g = Array.IndexOf(h.BoneNames, group);
@@ -267,7 +395,7 @@ internal static class OwnRig
             uvs[kv.Value] = new Vector2(h.Uvs[kv.Key * 2], h.Uvs[kv.Key * 2 + 1]);
         }
 
-        var mesh = new Mesh { name = "PocketWatch_" + group };
+        var mesh = new Mesh { name = "HourglassMage_" + group };
         mesh.hideFlags = HideFlags.HideAndDontSave;
         mesh.vertices = verts;
         mesh.normals = normals;

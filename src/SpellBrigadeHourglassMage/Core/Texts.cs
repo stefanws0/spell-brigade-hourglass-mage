@@ -42,6 +42,10 @@ public static class Texts
         (SkinDescriptionKey, SkinDescription),
         (Skins.PocketWatch.NameKey, Skins.PocketWatch.Name),
         (Skins.PocketWatch.DescriptionKey, Skins.PocketWatch.Description),
+        (Skins.CandleClock.NameKey, Skins.CandleClock.Name),
+        (Skins.CandleClock.DescriptionKey, Skins.CandleClock.Description),
+        (Skins.Cuckoo.NameKey, Skins.Cuckoo.Name),
+        (Skins.Cuckoo.DescriptionKey, Skins.Cuckoo.Description),
         (TraitKey, Trait(s)),
     };
 

@@ -50,7 +50,16 @@ internal static class ModConfig
     public static ConfigEntry<bool> SlowedEnemyEffect = null!;
     public static ConfigEntry<bool> DebugHotkey = null!;
     public static ConfigEntry<RigMode> Rig = null!;
-    public static ConfigEntry<bool> PocketWatchSkin = null!;
+    public static ConfigEntry<bool> PocketWatchSkin = null!, CandleSkin = null!, CuckooSkin = null!;
+
+    /// <summary>Whether a skin is switched on (the Sandglass always is).</summary>
+    public static bool SkinEnabled(int skinId) => skinId switch
+    {
+        Ids.PocketWatchSkinId => PocketWatchSkin.Value,
+        Ids.CandleSkinId => CandleSkin.Value,
+        Ids.CuckooSkinId => CuckooSkin.Value,
+        _ => Skins.IsOurs(skinId),
+    };
     public static ConfigEntry<DialStyleMode> DialStyle = null!;
     public static ConfigEntry<bool> UseVfxBundle = null!;
     public static ConfigEntry<DialPaletteName> DialPalette = null!;
@@ -112,6 +121,10 @@ internal static class ModConfig
             "Offer Horatio's second skin, the Pocket Watch (ticking clock hands that rewind on Last Grain). Off = only the Sandglass " +
             "(a saved Pocket Watch choice falls back to it). Everyone in a co-op lobby needs the same setting, like the same mod version. " +
             "Restart the game after changing.");
+        CandleSkin = cfg.Bind("Model", "CandleSkin", true,
+            "Offer the Candle Clock skin (a wax candle with a flickering flame that flares on Last Grain). Same setting for every co-op player. Restart after changing.");
+        CuckooSkin = cfg.Bind("Model", "CuckooSkin", true,
+            "Offer the Cuckoo Clock skin (ticking dial hands, a bird that pops out on Last Grain and level-ups). Same setting for every co-op player. Restart after changing.");
         HeadSpring = cfg.Bind("Model", "HeadSpring", true,
             "The heavy glass leans and wobbles with Horatio's real movement (starting, stopping, turning) and settles.");
         HeadStiffness = cfg.Bind("Model", "HeadSpringStiffness", 90f, "Spring constant: higher = quicker, snappier wobble.");

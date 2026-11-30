@@ -30,8 +30,12 @@ def read_hgm(path):
 
 
 names, V, IDX = read_hgm(HGM)
-hnames, HV, HIDX = read_hgm(HHGM)
-HJ = json.load(open(HJSON))
+HAS_HANDS = os.path.basename(HHGM) != '-'
+if HAS_HANDS:
+    hnames, HV, HIDX = read_hgm(HHGM)
+    HJ = json.load(open(HJSON))
+else:
+    hnames, HV, HIDX, HJ = ['HandHour'], np.zeros(0, DT), np.zeros((0, 3), int), {'pivot': [0, 0, 0], 'normal': [0, 0, 1]}
 a = open(HGA, 'rb').read(); assert a[:4] == b'HGA1'
 _, bc = struct.unpack_from('<ii', a, 4); o = 12; bones = []
 for _ in range(bc):
@@ -164,7 +168,7 @@ def make(name, Vx, I, tex_path):
 
 
 body = make('Body', V, IDX, TEX)
-hands = make('Hands', HV, HIDX, HTEX)
+hands = make('Hands', HV, HIDX, HTEX) if HAS_HANDS else None
 PRESET = {'front': (0, 8, (0, 0, 1.0), 2.4), 'back': (180, 8, (0, 0, 1.0), 2.4), 'side': (90, 8, (0, 0, 1.0), 2.4),
           'sideL': (-90, 8, (0, 0, 1.0), 2.4), 'threequarter': (-35, 15, (0, 0, 1.0), 2.4),
           'top55': (-20, 55, (0, 0, 0.9), 2.6), 'face': (0, 4, (0, -0.2, 1.38), 1.0),
@@ -178,25 +182,33 @@ def place(view):
     cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.ortho_scale = ortho
 
 
+EXTRA = None          # skins with other moving parts (flame, bird) hook in here (see skins/review_extras.py)
+if os.environ.get('REVIEW_EXTRA'):
+    exec(open(os.environ['REVIEW_EXTRA']).read())
+
+
 def pose_and_render(pose, minute, hour, tag):
     S = skin_mats(pose)
     Bp = Bl(skin(S))
     for k, v in enumerate(body.vertices): v.co = Bp[k]
     body.update()
-    Hb = Bl(hands_world(S, minute, hour))
-    for k, v in enumerate(hands.vertices): v.co = Hb[k]
-    hands.update()
+    if hands is not None:
+        Hb = Bl(hands_world(S, minute, hour))
+        for k, v in enumerate(hands.vertices): v.co = Hb[k]
+        hands.update()
+    if EXTRA: EXTRA(S, minute, hour)
     for view in VIEWS:
         place(view); sc.render.filepath = os.path.join(OUT, f'{view}_{tag}.png'); bpy.ops.render.render(write_still=True)
 
 
 if JOBS.startswith('GIF:'):
     _, secs, fps, at, hold = JOBS.split(':'); secs, fps, at, hold = float(secs), float(fps), float(at), float(hold)
-    m = Motion(); n = int(secs * fps); dt = 1.0 / fps; fired = False
+    m = Motion(); n = int(secs * fps); globals()['MOTION'] = m; dt = 1.0 / fps; fired = False
     idle, flip = clips['Idle'], clips['Flip']
     for i in range(n):
         t = i * dt
         if not fired and t >= at: m.rewind(hold); fired = True
+        globals().update(T_NOW=t, LG_AT=at, LG_HOLD=hold)
         m.update(dt if i else 0.0)
         pose = idle[int(t * 30) % len(idle)].copy()
         ft = (t - at) * 30

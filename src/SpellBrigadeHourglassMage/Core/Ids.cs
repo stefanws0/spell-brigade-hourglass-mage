@@ -15,6 +15,10 @@ public static class Ids
     /// <summary>SkinId of the Pocket Watch skin (0.8.0).</summary>
     public const int PocketWatchSkinId = 1001;
 
+    /// <summary>SkinIds of the Candle Clock and Cuckoo Clock skins (0.8.1).</summary>
+    public const int CandleSkinId = 1002;
+    public const int CuckooSkinId = 1003;
+
     /// <summary>The game character the Hourglass Mage is built from (IllusionMage = Eugenie).</summary>
     public const int DonorCharacterId = 15;
 

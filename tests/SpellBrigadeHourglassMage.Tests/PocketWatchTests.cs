@@ -137,10 +137,10 @@ public class SkinsTests
     [Fact]
     public void RestoreFallsBackWhenSwitchedOffOrUnknown()
     {
-        Assert.Equal(1001, Skins.Restore(1001, true));
-        Assert.Equal(1000, Skins.Restore(1001, false));
-        Assert.Equal(1000, Skins.Restore(117, true));
-        Assert.Equal(1000, Skins.Restore(1000, false));
+        Assert.Equal(1001, Skins.Restore(1001, _ => true));
+        Assert.Equal(1000, Skins.Restore(1001, _ => false));
+        Assert.Equal(1000, Skins.Restore(117, _ => true));
+        Assert.Equal(1000, Skins.Restore(1000, _ => false));
     }
 
     [Fact]

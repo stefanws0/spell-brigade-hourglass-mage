@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.1
+
+- Two more Horatio skins from Stefan's Meshy models, built like the Pocket Watch (own skin resource, gameplay prefab and
+  menu model each, Horatio's rig and clips fitted to the new proportions, modded ids kept out of the game's save):
+  - **Candle Clock** (SkinId 1002): a monk scribe (hooded habit, rope belt, scrolls and quill, a brass bell) with a cream
+    wax candle for a head, red hour rings and a gold holder dish. 6,200 triangles. A flame burns on the wick: three
+    crossed outer cards and three inner ones drawn with the game's own MagicGlow shader (like the Last Grain dial; a
+    plain fallback until the game has loaded it), a warm orange core in a gold flame, flickering and swaying, with a
+    few rising embers. On Last Grain it flares bigger and gold for as long as the slow lasts. The drips were shifted
+    from blood red towards crimson-orange wax (the hour rings stay red; tools/blender/skins/candle_drips.py).
+  - **Cuckoo Clock** (SkinId 1003): a Black Forest woodcarver (green embroidered vest, lederhosen, puffy shirt, wool
+    socks, pinecone weights, tool pouch) with a carved cuckoo house for a head. 6,800 triangles. The small dial has
+    its own ticking hands (the Pocket Watch's system, scaled to the dial). A chunky painted cuckoo hides in the house and
+    slides out of the door, calls (three bobs) and slides back on Last Grain and on level-up (when the level-up
+    banner over the player turns on).
+  - Config `Model.CandleSkin` / `Model.CuckooSkin` (default on), like `PocketWatchSkin`.
+  - Pipeline: tools/blender/skins (generic rig fit from a json of landmarks). Review renders in
+    `Documents/SpellBrigadeRefs/meshy/skins/<candle|cuckoo>/review`.
+
 ## 0.8.0
 
 - Horatio's second skin, **Pocket Watch** (SkinId 1001), from Stefan's Meshy model: a gold pocket watch for a head

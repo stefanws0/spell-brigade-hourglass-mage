@@ -20,13 +20,14 @@ internal static class CharacterSetup
     public static CharacterSkinResource? Skin { get; private set; }
     public static GameObject? Prefab { get; private set; }
 
-    /// <summary>Every skin that is switched on (Sandglass always; Pocket Watch unless Model.PocketWatchSkin is off).</summary>
+    /// <summary>Every skin that is switched on (Sandglass always; the others unless their Model.*Skin setting is off).</summary>
     public static readonly List<(SkinInfo Info, CharacterSkinResource Resource, GameObject Prefab)> Built = new();
 
     public static IEnumerable<SkinInfo> EnabledSkins()
     {
-        yield return Skins.Sandglass;
-        if (ModConfig.PocketWatchSkin.Value) yield return Skins.PocketWatch;
+        foreach (var s in Skins.All)
+            if (s == Skins.Sandglass || ModConfig.SkinEnabled(s.SkinId))
+                yield return s;
     }
 
     /// <summary>One of our skins that exists in this game (built and switched on).</summary>

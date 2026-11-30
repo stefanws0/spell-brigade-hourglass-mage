@@ -101,8 +101,8 @@ internal static class SavePatches
                 }
             }
 
-            // the skin Horatio wears (0.8.0: Sandglass or Pocket Watch), back to the Sandglass if that one is switched off
-            int skin = Skins.Restore(mine.SelectedSkin, ModConfig.PocketWatchSkin.Value);
+            // the skin Horatio wears (0.8.0+), back to the Sandglass if that one is switched off
+            int skin = Skins.Restore(mine.SelectedSkin, ModConfig.SkinEnabled);
             var skinMap = __instance.selectedSkinPerCharacter;
             if (skinMap != null) skinMap[CharacterSetup.Id] = (SkinId)skin;
             if (mine.Selected)

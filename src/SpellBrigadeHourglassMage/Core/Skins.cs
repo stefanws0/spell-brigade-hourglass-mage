@@ -24,6 +24,15 @@ public sealed class SkinInfo
     public string? HandsTexture { get; init; }
     public string? HandsLayout { get; init; }
 
+    /// <summary>Candle flame (Candle Clock): layout json and the card mask.</summary>
+    public string? FlameLayout { get; init; }
+    public string? FlameTexture { get; init; }
+
+    /// <summary>Cuckoo bird: mesh (group "Bird"), palette texture and layout json.</summary>
+    public string? BirdMesh { get; init; }
+    public string? BirdTexture { get; init; }
+    public string? BirdLayout { get; init; }
+
     public string Name { get; init; } = "";
     public string Description { get; init; } = "";
 
@@ -34,7 +43,7 @@ public sealed class SkinInfo
     public string HashSeed => Ids.HashSeedFor(PrefabName);
 }
 
-/// <summary>Horatio's skins. Every co-op peer needs the same list (same mod version, same PocketWatchSkin setting).</summary>
+/// <summary>Horatio's skins. Every co-op peer needs the same list (same mod version, same Model.*Skin settings).</summary>
 public static class Skins
 {
     public static readonly SkinInfo Sandglass = new()
@@ -52,7 +61,24 @@ public static class Skins
         Name = "Pocket Watch", Description = "Always exactly on time. Rarely early.",
     };
 
-    public static readonly IReadOnlyList<SkinInfo> All = new[] { Sandglass, PocketWatch };
+    public static readonly SkinInfo CandleClock = new()
+    {
+        SkinId = Ids.CandleSkinId, Key = "Candle", Index = 2, PrefabName = "GameplayPlayer_HourglassMage_Skin2",
+        MeshFile = "HourglassMage_Candle.hgm", AnimFile = "HourglassMage_Candle.hga", TextureFile = "HourglassMage_Candle.png",
+        FlameLayout = "CandleFlame.json", FlameTexture = "FlameMask.png",
+        Name = "Candle Clock", Description = "Burns one hour per ring. Mind the drips.",
+    };
+
+    public static readonly SkinInfo Cuckoo = new()
+    {
+        SkinId = Ids.CuckooSkinId, Key = "Cuckoo", Index = 3, PrefabName = "GameplayPlayer_HourglassMage_Skin3",
+        MeshFile = "HourglassMage_Cuckoo.hgm", AnimFile = "HourglassMage_Cuckoo.hga", TextureFile = "HourglassMage_Cuckoo.png",
+        HandsMesh = "CuckooHands.hgm", HandsTexture = "CuckooHands.png", HandsLayout = "CuckooHands.json",
+        BirdMesh = "CuckooBird.hgm", BirdTexture = "CuckooBird.png", BirdLayout = "CuckooBird.json",
+        Name = "Cuckoo Clock", Description = "Carved in the Black Forest. Calls on the hour, and whenever it likes.",
+    };
+
+    public static readonly IReadOnlyList<SkinInfo> All = new[] { Sandglass, PocketWatch, CandleClock, Cuckoo };
 
     public static SkinInfo? ById(int skinId)
     {
@@ -65,8 +91,8 @@ public static class Skins
     public static bool IsOurs(int skinId) => ById(skinId) != null;
 
     /// <summary>The skin to restore from the mod's save: the saved one if it exists and is switched on, else skin 0.</summary>
-    public static int Restore(int saved, bool pocketWatchEnabled) =>
-        saved == Ids.PocketWatchSkinId && !pocketWatchEnabled ? Ids.SkinId : IsOurs(saved) ? saved : Ids.SkinId;
+    public static int Restore(int saved, System.Func<int, bool> enabled) =>
+        saved != Ids.SkinId && IsOurs(saved) && enabled(saved) ? saved : Ids.SkinId;
 }
 
 /// <summary>Where the clock hands turn: pivot and face normal in the skin mesh's (Unity) model space.</summary>
