@@ -1,0 +1,104 @@
+<#
+.SYNOPSIS
+  One unattended Hourglass self-test round in the r2modman TEST profile.
+
+.DESCRIPTION
+  1. Refuses if the game is running.
+  2. Copies ONLY the built Hourglass plugin files (bin\Release\SpellBrigadeHourglassMage.dll and the mod assets the
+     csproj packages) into the TEST profile's plugins\SpellBrigadeHourglassMage folder. Build first:
+       dotnet build src\SpellBrigadeHourglassMage -c Release
+  3. Arms the Hourglass config only (com.stefanws0.spellbrigadehourglassmage.cfg): Debug.VisualSelfTest = true,
+     Debug.SelfTestAutoRun = true, Debug.SelfTestScope = -Scope, and Wound.PopMinTicks when -PopMinTicks is given.
+     The self-test switches VisualSelfTest back off when it finishes.
+  4. Launches the game with the TEST profile (the BepInEx doorstop arguments r2modman uses) and waits for it to exit;
+     after -TimeoutSeconds it closes the game process it started, and only that one.
+  5. Prints the deployed DLL's md5, whether the Test Kit config is unchanged, and the new selftest folder.
+  It never writes the Test Kit config or anything outside the Hourglass plugin folder and the Hourglass config.
+
+.EXAMPLE
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\selftest-round.ps1 -Scope WoundOnly
+#>
+param(
+    [ValidateSet('WoundOnly', 'Soak', 'TickProcs', 'LastGrainOnly', 'Full')]
+    [string]$Scope = 'WoundOnly',
+    [ValidateRange(0, 100)]
+    [int]$PopMinTicks = -1,
+    [ValidateRange(60, 1800)]
+    [int]$TimeoutSeconds = 600
+)
+
+$ErrorActionPreference = 'Stop'
+$Repo = Split-Path -Parent $PSScriptRoot
+$ProfileDir = Join-Path $env:APPDATA 'r2modmanPlus-local\TheSpellBrigade\profiles\test'
+$BepInEx = Join-Path $ProfileDir 'BepInEx'
+$Plugin = Join-Path $BepInEx 'plugins\SpellBrigadeHourglassMage'
+$Cfg = Join-Path $BepInEx 'config\com.stefanws0.spellbrigadehourglassmage.cfg'
+$Kit = Join-Path $BepInEx 'config\com.stefanws0.spellbrigadetestkit.cfg'
+$Captures = Join-Path $BepInEx 'HourglassCaptures'
+$Game = 'C:\Program Files (x86)\Steam\steamapps\common\The Spell Brigade\TheSpellBrigade.exe'
+$AppId = '2904000'
+
+function Get-Md5([string]$Path) { if (Test-Path $Path) { (Get-FileHash -Algorithm MD5 $Path).Hash.ToLower() } else { 'missing' } }
+
+# 1. the game must be closed
+if (Get-Process -Name 'TheSpellBrigade' -ErrorAction SilentlyContinue) { Write-Output 'ABORT: The Spell Brigade is running.'; exit 2 }
+if (-not (Test-Path $Plugin)) { Write-Output "ABORT: no Hourglass folder in the TEST profile ($Plugin)."; exit 2 }
+$kitBefore = Get-Md5 $Kit
+
+# 2. the built plugin files only
+$dll = Join-Path $Repo 'src\SpellBrigadeHourglassMage\bin\Release\SpellBrigadeHourglassMage.dll'
+if (-not (Test-Path $dll)) { Write-Output "ABORT: not built ($dll)."; exit 2 }
+$assets = Join-Path $Repo 'assets'
+$files = @(Get-Item $dll)
+foreach ($pattern in '*.hgm', '*.hga', '*.png', '*.bundle') { $files += Get-ChildItem -Path $assets -Filter $pattern -File }
+foreach ($name in 'PocketWatchHands.json', 'CandleFlame.json', 'CuckooHands.json', 'CuckooBird.json') { $files += Get-Item (Join-Path $assets $name) }
+foreach ($f in $files) { Copy-Item -LiteralPath $f.FullName -Destination $Plugin -Force }
+Write-Output ("Copied {0} Hourglass files; DLL md5 built {1}, deployed {2}." -f $files.Count, (Get-Md5 $dll), (Get-Md5 (Join-Path $Plugin 'SpellBrigadeHourglassMage.dll')))
+
+# 3. arm the Hourglass config (UTF-8 without BOM, as BepInEx writes it)
+$text = [IO.File]::ReadAllText($Cfg)
+function Set-Key([string]$t, [string]$section, [string]$key, [string]$value) {
+    $rx = "(?m)^$([regex]::Escape($key)) = .*$"
+    if ($t -match $rx) { return [regex]::Replace($t, $rx, "$key = $value") }
+    $hdr = "[$section]"
+    $i = $t.IndexOf($hdr)
+    if ($i -lt 0) { return $t + "`r`n$hdr`r`n$key = $value`r`n" }
+    $j = $i + $hdr.Length
+    return $t.Substring(0, $j) + "`r`n$key = $value" + $t.Substring($j)
+}
+$text = Set-Key $text 'Debug' 'VisualSelfTest' 'true'
+$text = Set-Key $text 'Debug' 'SelfTestAutoRun' 'true'
+$text = Set-Key $text 'Debug' 'SelfTestScope' $Scope
+if ($PopMinTicks -ge 0) { $text = Set-Key $text 'BorrowedTime.Wound' 'PopMinTicks' "$PopMinTicks" }
+[IO.File]::WriteAllText($Cfg, $text, (New-Object Text.UTF8Encoding($false)))
+Write-Output ("Armed: " + ((Select-String -Path $Cfg -Pattern '^(VisualSelfTest|SelfTestAutoRun|SelfTestScope|PopMinTicks) = ').Line -join ', '))
+
+# 4. launch with the TEST profile and wait
+$started = Get-Date
+$env:SteamAppId = $AppId
+$env:SteamGameId = $AppId
+$target = Join-Path $BepInEx 'core\BepInEx.Unity.IL2CPP.dll'
+$proc = Start-Process -FilePath $Game -ArgumentList @('--doorstop-enabled', 'true', '--doorstop-target-assembly', "`"$target`"") -PassThru
+Write-Output "Launched the game (pid $($proc.Id))."
+$deadline = $started.AddSeconds($TimeoutSeconds)
+$ids = @($proc.Id)
+while ((Get-Date) -lt $deadline) {
+    Start-Sleep -Seconds 5
+    $alive = @(Get-Process -Name 'TheSpellBrigade' -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge $started.AddSeconds(-2) })
+    # Steam may restart the exe it was handed: that new process is the game this round started
+    foreach ($p in $alive) { if ($ids -notcontains $p.Id) { $ids += $p.Id } }
+    if ($alive.Count -eq 0 -and ((Get-Date) - $started).TotalSeconds -gt 30) { break }
+}
+$left = @(Get-Process -Id $ids -ErrorAction SilentlyContinue)
+if ($left.Count -gt 0) {
+    Write-Output "TIMEOUT after $TimeoutSeconds s: closing the game this round started."
+    foreach ($p in $left) { $null = $p.CloseMainWindow() }
+    Start-Sleep -Seconds 10
+    Get-Process -Id $ids -ErrorAction SilentlyContinue | Stop-Process -Force
+}
+Write-Output ("Game closed after {0:0} s." -f ((Get-Date) - $started).TotalSeconds)
+
+# 5. results
+if ((Get-Md5 $Kit) -eq $kitBefore) { Write-Output 'Test Kit config unchanged.' } else { Write-Output 'WARNING: the Test Kit config changed during the run (the game or the Test Kit wrote it).' }
+$new = Get-ChildItem -Path $Captures -Directory -Filter 'selftest_*' -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $started } | Sort-Object CreationTime | Select-Object -Last 1
+if ($new) { Write-Output "Selftest folder: $($new.FullName)" } else { Write-Output 'Selftest folder: none created this round.' }
