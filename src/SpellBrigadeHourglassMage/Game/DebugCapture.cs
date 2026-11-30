@@ -36,6 +36,30 @@ public static class DebugCapture
         foreach (var t in times) Queued.Add((real + t, FormattableString.Invariant($"{prefix}_{t:0.0#}s")));
     }
 
+    private static readonly System.Collections.Generic.List<(float at, string tag)> Pending = new();
+    private static readonly System.Collections.Generic.HashSet<string> Seen = new();
+
+    /// <summary>
+    /// 0.8.12, Debug.SkinCaptures: a Horatio skin model appeared (or played its Select): queue screenshots of it, once
+    /// per skin, scene and kind, into HourglassCaptures\skins. Stefan only has to open each screen.
+    /// </summary>
+    public static void SkinShown(string skin, bool menu, string what)
+    {
+        if (!ModConfig.SkinCaptures.Value) return;
+        string scene;
+        try { scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name; } catch { scene = "scene"; }
+        string where = menu ? "select" : scene;
+        string key = $"{skin}_{where}_{what}";
+        if (!Seen.Add(key)) return;
+        float now = Time.realtimeSinceStartup;
+        if (what == "shown")
+        {
+            Pending.Add((now + 1.5f, key + "_a"));
+            Pending.Add((now + 4f, key + "_b"));
+        }
+        else Pending.Add((now + 1f, key));
+    }
+
     public static void Tick(float real)
     {
         for (int i = Queued.Count - 1; i >= 0; i--)
@@ -44,6 +68,14 @@ public static class DebugCapture
                 var tag = Queued[i].Tag;
                 Queued.RemoveAt(i);
                 Shoot(tag);
+            }
+
+        for (int i = Pending.Count - 1; i >= 0; i--)
+            if (real >= Pending[i].at)
+            {
+                var tag = Pending[i].tag;
+                Pending.RemoveAt(i);
+                Shoot(tag, "skins");
             }
 
         if (!ModConfig.DebugHotkey.Value) return;
@@ -68,11 +100,11 @@ public static class DebugCapture
     /// <summary>One shot now into HourglassCaptures\<paramref name="subdir"/> (the visual self-test).</summary>
     public static void ShootInto(string subdir, string tag) => Shoot(tag, subdir);
 
-    private static void Shoot(string tag, string? subdir = null)
+    internal static void Shoot(string tag, string? subdir = null)
     {
         LastShotFrame = Time.frameCount;
         var dir = Path.Combine(Paths.BepInExRootPath, "HourglassCaptures");
-        if (subdir != null) dir = Path.Combine(dir, subdir);
+        if (!string.IsNullOrEmpty(subdir)) dir = Path.Combine(dir, subdir);
         Directory.CreateDirectory(dir);
         var file = Path.Combine(dir, $"hg_{DateTime.Now:yyyyMMdd_HHmmss_fff}_{tag}.png");
         string how;

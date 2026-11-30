@@ -87,6 +87,8 @@ internal static class ModConfig
     public static ConfigEntry<bool> CaptureOnHotkey = null!;
     public static ConfigEntry<bool> VisualSelfTest = null!, SelfTestAutoRun = null!;
     public static ConfigEntry<int> SelfTestWatchdogMinutes = null!;
+    public static ConfigEntry<bool> SkinCaptures = null!;
+    public static ConfigEntry<string> SkinCaptureTour = null!;
     public static ConfigEntry<RigMode> Rig = null!;
     public static ConfigEntry<bool> PocketWatchSkin = null!, CandleSkin = null!, CuckooSkin = null!;
 
@@ -230,6 +232,13 @@ internal static class ModConfig
             "With Hotkey on: Ctrl+G (Last Grain) and Ctrl+B (Borrowed Time) also save ONE screenshot (2 s into the bubble, " +
             "1.5 s after the pin). Off by default: the game build has no ScreenCapture, so a shot re-renders the cameras " +
             "and hitches for a moment.");
+        SkinCaptures = cfg.Bind("Debug", "SkinCaptures", false,
+            "For testing the skins: saves screenshots into BepInEx/HourglassCaptures/skins whenever a Horatio skin model shows up " +
+            "(select screen, lobby, run): 1.5 s and 4 s after it appears and 1 s into its Select. Leave off.");
+        SkinCaptureTour = cfg.Bind("Debug", "SkinCaptureTour", "",
+            "For testing the skins without anyone at the keyboard: \"menus,1002\" walks into a solo game, shows every Horatio skin in the " +
+            "lobby and on the select screen, then plays a short run as skin 1002, saving screenshots into BepInEx/HourglassCaptures/tour, " +
+            "and quits the game. It changes your selected character for the tour and puts it back. Leave empty.");
     }
 
     public static LastGrainSettings Settings() => new()

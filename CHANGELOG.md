@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.18
+
+- Merged the skins' final 0.8.12-0.8.13 (b3e8432): rigid Cuckoo boots, an LDR Candle flame, the Pocket Watch's run and
+  Select at Horatio's pace (its head leans back against the bow), a softer Cuckoo, and Debug.SkinCaptures /
+  Debug.SkinCaptureTour (developer aids, off by default). Their entries follow below, marked "(skins branch)".
+
 ## 0.9.17
 
 - One cog for the throw and the enemy (Stefan: they must be the same model and look): CogVisual builds both. Its
@@ -395,6 +401,38 @@ From the first in-game self-test (Stefan's "pink pocket watches"):
 - Borrowed Time's own icons (one per element) are now on its spell panel at character select, through
   Game/SpellIcons. In a run the HUD and store still show the host spell's (Orb's) icons: Borrowed Time is the Orb
   for Horatio, and swapping the Orb's own icons would change them for every character too.
+## 0.8.13 (skins branch)
+
+Checked in the real game for the first time: lobby, select screen and a solo run for every skin (Debug.SkinCaptureTour).
+- Candle Clock flame: the 0.8.12 material holds up in game. It is a small orange flame in the lobby, on the select
+  screen and in a run, with no black card and no bloom disc. The Select flare was too much on the real select screen
+  (a big pale cone over the head): it now grows to 1.2× (was 1.4×) and stays orange-gold.
+- Pocket Watch select screen: the bow at the end of his Select tipped the watch 18° and lowered it 9.5 cm, which
+  from the lobby's raised camera read as the face squashed and sunk into the collar. The body still bows, but the
+  head leans back against it: the watch now tips at most 8° and drops at most 3.9 cm (tools/head_shape.py).
+- Cuckoo Clock bird: seen from the front, sliding out of the door barely showed. It now comes further out
+  (0.30, was 0.21), a little up, and grows by 30 % while it is out.
+- Debug.SkinCaptureTour (developer aid, empty = off): "menus,1002" walks into a solo game, shows every skin in the lobby
+  and on the select screen, then plays a short run as skin 1002 (standing, running in a circle, standing), saves
+  screenshots into BepInEx/HourglassCaptures/tour and quits the game.
+
+## 0.8.12 (skins branch)
+
+- Cuckoo Clock boots: each boot is now rigid on its foot bone, blending into the shin only over its top 5 cm. Before,
+  the heels were partly on the pelvis and the shafts on the shins, so a boot bent and swelled (up to 21 % in the run)
+  instead of lifting with the foot. BootShapeTests checks every frame of every clip: each boot keeps its rest-pose size
+  within 3 % in its foot's space (tools/boot_check.py prints the numbers).
+- Cuckoo Clock select screen, softer: the bob's body follows the bird's calls through a spring (it lags, overshoots and
+  settles, with a small lean back before each bob), the head follows the body through a looser one, the thumbs ride
+  the belt as he tips, and the hips shift his weight; the proud nod settles the same way (2.2 s). In the MenuIdle the
+  pendulum sway now travels up the body (chest and head lag the hips), the hands ride the hips and the wing-flaps are
+  smooth at their turns.
+- Pocket Watch Select at Horatio's pace: 2.5 s (was 1.8 s), the presenting hand rises over 0.6 s and the bow eases in
+  and out over 0.8 s. Peak arm speed is now 9.7 degrees a frame, against 15.4 in Horatio's Select (was 21.7).
+- Select screen, all skins: the Select clip eases in from the idle and back out over 0.3 s (was a 0.08 s linear cut,
+  kept for the in-game Flip's timing but now eased too).
+- tools/arm_speed.py: peak arm angular speed per clip.
+
 ## 0.8.11 (skins branch)
 
 - Pocket Watch MenuIdle at Horatio's full range: the arms follow his clock path as it is, stopped only where a glove

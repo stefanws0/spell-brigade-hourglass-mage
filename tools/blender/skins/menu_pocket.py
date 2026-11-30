@@ -3,7 +3,7 @@
 #     straight arm follows it round like a clock hand in his ticks and timing (the left from the top down through 3 to
 #     about 5 o'clock, the right from 7 up through 9 to the top, each swinging back in one sweep, alternating). His full
 #     range, stopped only where the glove would come within 3 cm of the watch rim (about 1:50 o'clock) or the coat.
-#   Select (1.8 s, 0.8.5): he presents his watch face. The right hand comes up palm-up beside it while the clock hands put
+#   Select (2.5 s, 0.8.5; slowed 0.8.12): he presents his watch face. The right hand comes up palm-up beside it while the clock hands put
 #     on their show in game (ClockHandsMotion.Show: a fast spin, a snap back onto 12); a small nod on the snap (0.8.7:
 #     no head tilt, it pulled the collar); then a short gentleman's bow with the hand stopping just in front of the
 #     lapel and the other arm swept out low.
@@ -76,27 +76,36 @@ def menu_idle(f):
 
 
 # ---------------- Select ----------------
+HEAD_COUNTER = 0.6
+SELECT_FRAMES = 75                                       # 2.5 s (0.8.12; was 1.8 s): Horatio's Select pace
+
+
 def select(f):
+    """0.8.12: slowed to Horatio's Select pace (peak arm speed at or under his, no arm move shorter than 6 frames):
+    the presenting hand rises over 0.6 s, stays up through the hands' show, and the bow eases in over 0.5 s, holds a
+    beat and eases back up."""
     t = f / 30.0
-    up = ease(t / 0.25) * (1 - ease((t - 1.40) / 0.15))           # presenting hand up, then into the bow
-    bow_k = bump(t, 1.40, 1.80, 0.45)
-    bow = 20 * bow_k
-    nod = 5 * bump(t, SPIN1, SNAP1 + 0.05, 0.4)
+    up = ease(t / 0.6) * (1 - ease((t - 1.55) / 0.5))              # presenting hand up, then over into the bow
+    bow_k = bump(t, 1.55, 2.5, 0.42)
+    bow = 18 * bow_k
+    nod = 5 * bump(t, SPIN1 - 0.05, SNAP1 + 0.25, 0.4)
     present = Vector((-0.46, -0.17, 0.78)); rest_r = Vector((-0.38, -0.14, 0.64)); chest_r = Vector((-0.12, -0.38, 0.80))
     hip_l = Vector((0.38, -0.14, 0.64)); sweep_l = Vector((0.46, -0.10, 0.64))
     hr = rest_r.lerp(present, up).lerp(chest_r, bow_k)
     hl = hip_l.lerp(sweep_l, bow_k)
     return dict(
-        pelvis_off=Vector((0, 0.01 * bow_k, -0.01 * bow_k)),
+        pelvis_off=Vector((0, 0.01 * bow_k, 0)),               # 0.8.13: no sink (kept the watch above 4 cm of drop)
         spine=(bow * 0.5 - 2 * up, 0, 0), chest=(bow * 0.5 - 3 * up, 0, 0),
-        head=(nod - 3 * up, 0, 0),                                  # nod only: a tilt dragged the collar along
+        # 0.8.13: the head leans back against half the bow, so the watch tips at most ~9 deg in the world and stays
+        # above the collar (the full 18 deg read as the face sunk and squashed from the lobby camera)
+        head=(nod - 3 * up - HEAD_COUNTER * bow, 0, 0),             # nod only: a tilt dragged the collar along
         hand_R=bowed(hr, bow), hand_L=bowed(hl, bow * 0.5),
         pole_R=Vector((-0.8, 0.4, -1)), pole_L=Vector((0.9, 0.5, -1)),
         bend_R=(-15 * up, 0, 60 * up), bend_L=(0, 0, -10))
 
 
 write_clip('MenuIdle', IDLE_FRAMES, True, menu_idle)
-write_clip('Select', 54, False, select)
-report('MenuIdle', IDLE_FRAMES); report('Select', 54)
+write_clip('Select', SELECT_FRAMES, False, select)
+report('MenuIdle', IDLE_FRAMES); report('Select', SELECT_FRAMES)
 bpy.ops.wm.save_as_mainfile(filepath=OUT)
 print('SAVED', OUT)

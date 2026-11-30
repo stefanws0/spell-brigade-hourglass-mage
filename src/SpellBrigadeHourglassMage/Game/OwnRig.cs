@@ -290,7 +290,7 @@ internal static class OwnRig
 
     /// <summary>
     /// The Candle Clock's flame on the wick: three crossed outer cards and three smaller inner ones (their materials are
-    /// made per player by HourglassAnimator: the game's MagicGlow shader when it is loaded), plus a few rising embers.
+    /// made per player by HourglassAnimator: soft LDR cards since 0.8.12), plus a few rising embers.
     /// </summary>
     private static void AttachFlame(SkinModel sm, Il2CppReferenceArray<Transform> bones, int layer)
     {
@@ -319,6 +319,9 @@ internal static class OwnRig
         var embers = Fx.Sand(flame.transform, EmbersName, 0.015f, 4f, -0.12f, 0.022f, new Color(1f, 0.55f, 0.15f, 0.9f),
             ParticleSystemShapeType.Sphere, 1.1f, 0.06f);
         embers.gameObject.layer = layer;
+        // 0.8.12: scale with the model (the lobby shows the characters bigger than gameplay does)
+        var em = embers.main;
+        em.scalingMode = ParticleSystemScalingMode.Hierarchy;
         embers.transform.localPosition = new Vector3(0f, l.Height * 0.5f, 0f);
     }
 

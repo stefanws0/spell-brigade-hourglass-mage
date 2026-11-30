@@ -277,6 +277,7 @@ public sealed class ClipMixer
     {
         if (FlipTime < 0) return 0f;
         if (FlipBlend <= 0) return 1f;
-        return Math.Clamp(Math.Min(FlipTime, flipLength - FlipTime) / FlipBlend, 0f, 1f);
+        float x = Math.Clamp(Math.Min(FlipTime, flipLength - FlipTime) / FlipBlend, 0f, 1f);
+        return x * x * (3f - 2f * x);   // eased (0.8.12): the select-screen blends are long enough to see a linear ramp
     }
 }
