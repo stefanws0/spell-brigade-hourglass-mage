@@ -847,6 +847,22 @@ internal static partial class VisualSelfTest
 
             // 0.9.22: the dummy never dies (topped up below half health, on the host's synced health), so the damage log
             // measures damage into one enemy rather than the horde's spawn rate
+            // and it stays 3 m from the player (a standing wizard's short-range attacks reach it; held, not walked)
+            if (_dummy != null)
+            {
+                try
+                {
+                    var at = LocalPlayerPos() + new Vector3(3f, 0f, 0f);
+                    var agent = _dummy.GetComponent<UnityEngine.AI.NavMeshAgent>();
+                    if (agent != null && agent.enabled && agent.isOnNavMesh) agent.Warp(at);
+                    else _dummy.transform.position = at;
+                }
+                catch (Exception ex)
+                {
+                    ModLog.WarnOnce("st-dummy-move", $"Visual self-test: couldn't hold the single target near the player ({ex.Message}).");
+                }
+            }
+
             var hc = _dummy != null ? HealthOf(_dummy) : null;
             if (hc != null && hc.CurrentHealth < hc.MaxHealth * 0.5f)
             {
