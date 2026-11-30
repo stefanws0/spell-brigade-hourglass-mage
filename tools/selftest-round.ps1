@@ -140,6 +140,9 @@ if ($left.Count -gt 0) {
     Get-Process -Id $ids -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 Write-Output ("Game closed after {0:0} s." -f ((Get-Date) - $started).TotalSeconds)
+# keep this round's log before another thread's game in the same profile overwrites it
+$keep = Join-Path $Captures ("round_{0:yyyyMMdd_HHmmss}.log" -f $started)
+try { if (-not (Test-Path $Captures)) { New-Item -ItemType Directory -Path $Captures | Out-Null }; Copy-Item -LiteralPath $Log -Destination $keep -Force; Write-Output "Round log: $keep" } catch { Write-Output "Round log not kept ($($_.Exception.Message))." }
 if ((Get-LockPid) -in (@($ids) + $PID)) { Remove-Item $Lock -ErrorAction SilentlyContinue; Write-Output 'Game lock released.' }
 
 # 5. results
