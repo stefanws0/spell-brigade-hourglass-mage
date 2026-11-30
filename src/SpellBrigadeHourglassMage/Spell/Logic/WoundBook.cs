@@ -17,6 +17,9 @@ public sealed class Wound<T>
     public int Ticks;
     public float TickDamage;
 
+    /// <summary>HitTicks, 0.9.22 co-op: part ticks from teammates' hits (Wound.OtherPlayerTickWeight), whole ones move to Ticks.</summary>
+    public float TickCredit;
+
     /// <summary>When its next damage-over-time hit is due.</summary>
     public float NextDot;
 
@@ -74,12 +77,30 @@ public sealed class WoundBook<T>
     public bool Record(long enemy, float damage, float share) => Record(enemy, damage, WoundMode.PercentOfDamage, share, 0);
 
     /// <summary>Records a hit on the enemy's wound by the mode's rule. False = no wound (or nothing to count).</summary>
-    public bool Record(long enemy, float damage, WoundMode mode, float share, int maxTicks)
+    public bool Record(long enemy, float damage, WoundMode mode, float share, int maxTicks) => Record(enemy, damage, mode, share, maxTicks, 1f);
+
+    /// <summary>
+    /// As above, a hit worth <paramref name="weight"/> of a tick (0.9.22 co-op: a teammate's hit counts
+    /// Wound.OtherPlayerTickWeight). HitTicks: part ticks add up, true only when a whole tick lands. PercentOfDamage:
+    /// the recorded share is scaled by the weight.
+    /// </summary>
+    public bool Record(long enemy, float damage, WoundMode mode, float share, int maxTicks, float weight)
     {
         if (!_wounds.TryGetValue(enemy, out var w)) return false;
         if (damage <= 0f || float.IsNaN(damage) || float.IsInfinity(damage)) return false;
-        if (mode == WoundMode.HitTicks) w.Ticks = Math.Min(Math.Max(1, maxTicks), w.Ticks + 1);
-        else w.Recorded = WoundMath.Record(w.Recorded, damage, share * w.Scale);
+        if (float.IsNaN(weight) || weight <= 0f) return false;
+        weight = Math.Min(1f, weight);
+        if (mode == WoundMode.HitTicks)
+        {
+            int cap = Math.Max(1, maxTicks);
+            if (w.Ticks >= cap) return weight >= 1f; // full: an owner's hit still counts as a hit (procs), part ticks don't
+            w.TickCredit += weight;
+            int whole = (int)Math.Floor(w.TickCredit + 1e-4f);
+            if (whole <= 0) return false;
+            w.TickCredit = Math.Max(0f, w.TickCredit - whole);
+            w.Ticks = Math.Min(cap, w.Ticks + whole);
+        }
+        else w.Recorded = WoundMath.Record(w.Recorded, damage, share * w.Scale * weight);
         return true;
     }
 

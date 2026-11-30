@@ -115,6 +115,28 @@ internal static class ProjectileLook
 
     private static float LastCastAt(ulong owner) => Casts.TryGetValue(owner, out var t) ? t : -10f;
 
+    /// <summary>
+    /// 0.9.22 co-op: from a bolt's hit. When no cast of <paramref name="owner"/> was seen in the last 2 s (a client's
+    /// Horatio whose bolt the host never saw leave), starts one here: a new visited set, the +1 cog, Haste. From the
+    /// thrower's position when known, else the hit.
+    /// </summary>
+    public static void CastFromHit(ulong owner, Vector3 hitAt, ElementType element)
+    {
+        float? last = Casts.TryGetValue(owner, out var t) ? t : null;
+        if (!CoopRules.CastFromHit(last, Time.time, 2f)) return;
+        Casts[owner] = Time.time;
+        var from = hitAt;
+        var mgr = GameplayPlayerManager.Instance;
+        if (mgr?.AlivePlayers != null)
+            foreach (var p in mgr.AlivePlayers)
+                if (p != null && p.OwnerClientId == owner)
+                    from = p.transform.position;
+        if (_loggedHitCasts++ < 3) ModLog.Info($"Borrowed Time: cast of client {owner} started from its bolt's hit (its launch wasn't seen here).");
+        WoundUpgrades.OnCast(owner, from, element, ElementColorsGame.For(element));
+    }
+
+    private static int _loggedHitCasts;
+
     /// <summary>Self-test: the spin angle of the youngest flying bolt of ours (degrees), or -1.</summary>
     public static float DebugSpin()
     {

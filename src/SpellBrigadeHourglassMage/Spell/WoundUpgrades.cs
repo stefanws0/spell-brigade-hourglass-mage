@@ -99,9 +99,12 @@ internal static class WoundUpgrades
         if (mgr == null || mgr.AlivePlayers == null) return;
         GameplayPlayer? best = null;
         float bestD = WoundVariants.HasteReach * WoundVariants.HasteReach;
+        // 0.9.22 stopgap: only a player on this machine gets the cast speed (no network message yet), so only they're picked
+        var nm = NetworkManager.Singleton;
+        ulong local = nm != null ? nm.LocalClientId : 0UL;
         foreach (var p in mgr.AlivePlayers)
         {
-            if (p == null || p.OwnerClientId == owner || Hasted.IsHasted(p.OwnerClientId)) continue;
+            if (p == null || !CoopRules.HasteTarget(p.OwnerClientId, owner, local, Hasted.IsHasted(p.OwnerClientId))) continue;
             float d = (p.transform.position - from).sqrMagnitude;
             if (d < bestD)
             {

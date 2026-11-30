@@ -99,7 +99,7 @@ internal static class DamageHook
             }
 
             // a hit on a wounded enemy (any source; damage-over-time ticks don't count) adds a tick
-            if (lost > 0f && !DotGuard.Active && WoundSystem.HasWound(__instance)) WoundSystem.OnDamage(__instance, lost, SourceKey(damageSource), Kind(damageSource, burst));
+            if (lost > 0f && !DotGuard.Active && WoundSystem.HasWound(__instance)) WoundSystem.OnDamage(__instance, lost, SourceKey(damageSource), Kind(damageSource, burst), PlayerOf(damageSource));
             // Dark (toggle): a corrupted wounded enemy's damage to other enemies goes into its own wound
             if (lost > 0f && damageSource != null)
             {
@@ -139,6 +139,9 @@ internal static class DamageHook
                     $"Borrowed Time: first bolt hit seen (client {spell.OwnerClientId}, {amount:0.#} damage, {lost:0.#} health lost)."));
             }
 
+            // 0.9.22 co-op: a client's Horatio. The host may not see his bolt leave, so his hit starts the cast
+            // (+1 cog, Haste) when none of his was seen just now
+            ProjectileLook.CastFromHit(spell.OwnerClientId, __instance.transform.position, spell.Element);
             WoundSystem.OnCogHit(__instance, spell.OwnerClientId, Time.time, spell.Element);
         }
         catch (Exception ex)
@@ -156,6 +159,13 @@ internal static class DamageHook
         var e = d.TryCast<EnemyDamageInfo>();
         if (e != null) return 2_000_000L + (long)e.AttackerObjectId;
         return d.GetIl2CppType().Name.GetHashCode();
+    }
+
+    /// <summary>0.9.22: the player who dealt it (for the teammate tick weight), or null for any other source.</summary>
+    private static ulong? PlayerOf(DamageInfo? d)
+    {
+        var p = d?.TryCast<PlayerDamageInfo>();
+        return p != null ? p.OwnerClientId : null;
     }
 
     /// <summary>What kind of hit it was, for the per-second wound log.</summary>

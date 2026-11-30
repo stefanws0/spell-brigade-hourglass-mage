@@ -64,6 +64,7 @@ internal static class SpellConfig
     public static ConfigEntry<bool> BoltVanillaCore = null!;
     public static ConfigEntry<float> EarthTickCooldown = null!, TickNearFullAt = null!;
     public static ConfigEntry<int> LightningTickBounces = null!;
+    public static ConfigEntry<float> OtherPlayerTickWeight = null!;
     public static ConfigEntry<bool> Sounds = null!;
     public static ConfigEntry<bool> PopShake = null!;
     public static ConfigEntry<string> SoundStick = null!, SoundHit = null!, SoundPop = null!;
@@ -128,6 +129,8 @@ internal static class SpellConfig
             new ConfigDescription("0.9.21: TickFinishMode NearFull's threshold: from this fill Dark ticks may corrupt fully and Ice ticks may freeze.", new AcceptableValueRange<float>(0f, 1f)));
         LightningTickBounces = cfg.Bind(W, "LightningTickBounces", 1,
             new ConfigDescription("0.9.21: how many enemies a Lightning tick's arc reaches (1 = the arc alone, 2 = one bounce on; the proc tagging stops any chain beyond).", new AcceptableValueRange<int>(1, 4)));
+        OtherPlayerTickWeight = cfg.Bind(W, "OtherPlayerTickWeight", 0.5f,
+            new ConfigDescription("0.9.22 co-op: how much of a tick a teammate's hit adds to a cog (1 = a whole tick, as the owner's own hits). Part ticks add up.", new AcceptableValueRange<float>(0f, 1f)));
         TickProcMin = cfg.Bind(W, "TickProcMin", 0.5f,
             new ConfigDescription("The tick procs' strength at an empty cog (x the small hit's damage).", new AcceptableValueRange<float>(0f, 3f)));
         TickProcMax = cfg.Bind(W, "TickProcMax", 1.0f,

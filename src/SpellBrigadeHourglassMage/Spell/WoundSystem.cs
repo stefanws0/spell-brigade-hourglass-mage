@@ -310,7 +310,7 @@ internal static class WoundSystem
     /// From the damage hook: <paramref name="hc"/> lost <paramref name="lost"/> health from <paramref name="source"/>
     /// (not a damage-over-time tick). Each source adds at most one tick per 0.1 s.
     /// </summary>
-    public static void OnDamage(EnemyHealthContainer hc, float lost, long source, string kind = "?")
+    public static void OnDamage(EnemyHealthContainer hc, float lost, long source, string kind = "?", ulong? player = null)
     {
         var w = Book.Get(Key(hc));
         if (w == null) return;
@@ -318,7 +318,9 @@ internal static class WoundSystem
         if (LastTick.TryGetValue((w.Enemy, source), out var last) && t - last < 0.1f) return;
         LastTick[(w.Enemy, source)] = t;
         if (LastTick.Count > 4096) LastTick.Clear();
-        if (!Book.Record(w.Enemy, lost, _s.Mode, _s.WoundRecord, _s.MaxTicks)) return;
+        // 0.9.22 co-op: a teammate's hit adds Wound.OtherPlayerTickWeight of a tick (part ticks add up)
+        float weight = CoopRules.TickWeight(player, w.Owner, SpellConfig.OtherPlayerTickWeight.Value);
+        if (!Book.Record(w.Enemy, lost, _s.Mode, _s.WoundRecord, _s.MaxTicks, weight)) return;
         w.Payload.Cog?.Hit();
         w.Payload.TicksBy[kind] = (w.Payload.TicksBy.TryGetValue(kind, out var had) ? had : 0) + 1;
         LogFeed(w);
