@@ -1,8 +1,8 @@
 # Pocket Watch's own select-screen clips:
-#   MenuIdle (5.6 s loop, 0.8.10): Horatio's own clock-hand idle: his clip is read from the rig and each arm follows
-#     it round like a clock hand in ticks (the left from 12 down through 3 to about 5 o'clock, the right from 7 up
-#     through 9 to about 11, each swinging back in one sweep, alternating), squeezed into the elevations the coat and
-#     gloves can take (nearly straight arms). Frame 0 and the loop's end are the same pose, as in his.
+#   MenuIdle (5.6 s loop, 0.8.11): Horatio's own clock-hand idle: his clip is read from the rig and each nearly
+#     straight arm follows it round like a clock hand in his ticks and timing (the left from the top down through 3 to
+#     about 5 o'clock, the right from 7 up through 9 to the top, each swinging back in one sweep, alternating). His full
+#     range, stopped only where the glove would come within 3 cm of the watch rim (about 1:50 o'clock) or the coat.
 #   Select (1.8 s, 0.8.5): he presents his watch face. The right hand comes up palm-up beside it while the clock hands put
 #     on their show in game (ClockHandsMotion.Show: a fast spin, a snap back onto 12); a small nod on the snap (0.8.7:
 #     no head tilt, it pulled the collar); then a short gentleman's bow with the hand stopping just in front of the
@@ -27,8 +27,8 @@ def ease(x):
 # ---------------- MenuIdle ----------------
 IDLE_FRAMES = 168
 LOOP = IDLE_FRAMES / 30.0
-LO_E, HI_E = -48.0, 30.0                                # the safe range of the arm's elevation (deg from level)
-SRC_LO, SRC_HI = -62.0, 86.0                            # the range Horatio's own MenuIdle uses (6 o'clock-ish to 12)
+LO_E, HI_E = -54.0, 36.0                                # his range, stopped where the glove clears the rim and coat by 3 cm
+SRC_LO, SRC_HI = -62.0, 86.0                            # the range Horatio's own MenuIdle uses (about 5 to 12:30 o'clock)
 
 
 def horatio_elevations():
@@ -59,9 +59,8 @@ def arm_target(sg, e_deg):
 
 
 def mapped(e):
-    """Horatio's elevation squeezed into the safe range: same ticks and timing, a smaller sweep at the top."""
-    k = min(max((e - SRC_LO) / (SRC_HI - SRC_LO), 0.0), 1.0)
-    return LO_E + (HI_E - LO_E) * k
+    """Horatio's elevation as it is (0.8.11: his full range), only stopped at HI_E, where the glove would reach the rim."""
+    return min(max(e, LO_E), HI_E)
 
 
 def menu_idle(f):

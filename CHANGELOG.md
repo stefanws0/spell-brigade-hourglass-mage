@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.11
+
+- Pocket Watch MenuIdle at Horatio's full range: the arms follow his clock path as it is, stopped only where a glove
+  would come within 3 cm of the watch rim (about 1:50 and 10:10 o'clock: the watch is much wider than his hourglass)
+  or the coat (about 4:50 and 7:10). Both hands now come up beside the watch at the start and end of the loop.
+- Pocket Watch weights: the shoulder smoothing reaches further (22 cm round each shoulder joint, was 14 cm), so the
+  coat's shoulder follows the raised arm in a smooth falloff to the chest instead of a seam; the armpit tube, the cuff
+  rings on the forearms and the rigid gloves are unchanged.
+- Packaging: the skins' layout files (PocketWatchHands.json, CandleFlame.json, CuckooHands.json, CuckooBird.json) now
+  ship next to the other skin assets in the deploy and the Thunderstore zip; a missing mod asset fails the build, and
+  SkinAssetTests checks that every file a skin names is packaged.
+
 ## 0.8.10
 
 - Pocket Watch MenuIdle goes round like a clock, as Horatio's own does: his clip is read from the rig and each arm
