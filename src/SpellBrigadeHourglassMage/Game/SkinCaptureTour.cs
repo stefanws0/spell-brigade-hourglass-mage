@@ -266,7 +266,9 @@ internal static class SkinCaptureTour
         if (selector == null) { ModLog.Info("Skin tour: no outfit selector."); return; }
         var button = selector.GetOutfitButton((SkinId)skin);
         ModLog.Info($"Skin tour: outfit: clicking skin {skin} (button {(button != null ? "found" : "missing")}).");
-        if (button != null) selector.SelectOutfit((SkinId)skin);
+        if (button == null) return;
+        Find<OutfitPanel>()?.OnHighlightStarted((SkinId)skin);   // a real click hovers first: the preview follows the hover
+        selector.SelectOutfit((SkinId)skin);
     }
 
     private static void PickVanilla(int character)
