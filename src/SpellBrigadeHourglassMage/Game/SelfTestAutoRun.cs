@@ -194,6 +194,7 @@ internal static class SelfTestAutoRun
         return false;
     }
 
+    private static (CharacterId Char, SkinId Skin)? _origVanilla;
     private static CharacterId? _origChar;
     private static SkinId? _origSkin;
 
@@ -218,8 +219,22 @@ internal static class SelfTestAutoRun
             // a balance run as a vanilla wizard, in its own selected skin
             var vc = (CharacterId)vanilla;
             if (cur != vc) lp.SetSelectedCharacter(vc);
+            // 0.9.22: a set skin (the StarMage's Prestige skin starts with Smg, not Starfall)
+            if (ModConfig.SelfTestSkin.Value >= 0)
+            {
+                try
+                {
+                    if (_origVanilla == null) _origVanilla = (vc, lp.GetSelectedSkin(vc));
+                    lp.selectedSkinPerCharacter[vc] = (SkinId)ModConfig.SelfTestSkin.Value;
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Info($"Self-test auto-run: lobby: couldn't set skin {ModConfig.SelfTestSkin.Value} ({ex.Message}).");
+                }
+            }
+
             MainMenuManager.Instance?.SyncCharacter(vc, lp.GetSelectedSkin(vc));
-            ModLog.Info($"Self-test auto-run: lobby: the save had character {(int)cur}; character {vanilla} for this balance run, put back at the end.");
+            ModLog.Info($"Self-test auto-run: lobby: the save had character {(int)cur}; character {vanilla} in skin {(int)lp.GetSelectedSkin(vc)} for this balance run, put back at the end.");
             return;
         }
 
@@ -266,6 +281,7 @@ internal static class SelfTestAutoRun
             if (lp != null)
             {
                 if (_origSkin is { } sk) lp.selectedSkinPerCharacter[CharacterSetup.Id] = sk;
+                if (_origVanilla is { } ov) lp.selectedSkinPerCharacter[ov.Char] = ov.Skin;
                 lp.SetSelectedCharacter(c);
             }
 

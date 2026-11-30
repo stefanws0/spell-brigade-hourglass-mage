@@ -86,7 +86,7 @@ internal static class ModConfig
     public static ConfigEntry<bool> DebugHotkey = null!;
     public static ConfigEntry<bool> CaptureOnHotkey = null!;
     public static ConfigEntry<bool> VisualSelfTest = null!, SelfTestAutoRun = null!;
-    public static ConfigEntry<int> SelfTestWatchdogMinutes = null!, SelfTestCharacter = null!, SelfTestStartLevel = null!;
+    public static ConfigEntry<int> SelfTestWatchdogMinutes = null!, SelfTestCharacter = null!, SelfTestStartLevel = null!, SelfTestSkin = null!;
     public static ConfigEntry<bool> SelfTestSingleTarget = null!;
     public static ConfigEntry<bool> SkinCaptures = null!;
     public static ConfigEntry<string> SkinCaptureTour = null!;
@@ -232,6 +232,9 @@ internal static class ModConfig
             "0.9.21: the passive stat's value, in the game's own units (XPGain +3 = MoonMage's). 0 = no passive. Restart after changing.");
         SelfTestCharacter = cfg.Bind("Debug", "SelfTestCharacter", -1,
             "Developer check (balance), with SelfTestAutoRun: the wizard the run is played as (a vanilla CharacterId: 0 Reginald, 6 Hatty, 9 Smithy, ...); -1 = Horatio. The save's selection is put back.");
+        SelfTestSkin = cfg.Bind("Debug", "SelfTestSkin", -1,
+            "Developer check (balance), with SelfTestCharacter: the vanilla wizard's skin for the run (a SkinId; a Prestige skin starts with the prestige spell). " +
+            "-1 = the save's. The save's skin is put back.");
         SelfTestSingleTarget = cfg.Bind("Debug", "SelfTestSingleTarget", false,
             "Developer check (balance), Soak scope: during the 75 s soak only one enemy is kept (the nearest; the others are despawned as they come), " +
             "so the damage log measures single-target damage. Off: the Test Kit's horde, a pack fight.");
