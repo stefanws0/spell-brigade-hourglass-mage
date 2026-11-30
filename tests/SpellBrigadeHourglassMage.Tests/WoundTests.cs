@@ -156,8 +156,8 @@ public class WoundTests
         Assert.InRange(r[0], 0.99f, 1.05f);     // 0 degrees: a side
         Assert.True(CogRim.Strength(1f, 0f) > CogRim.Strength(0f, 0f)); // 0.9.17: nearly full from fresh (0.85), full at 1
         Assert.InRange(CogRim.Strength(0f, 0f), 0.84f, 0.86f);
-        Assert.InRange(CogRim.Strength(0.5f, 1f) / CogRim.Strength(0.5f, 0f), 0.29f, 0.31f); // the flicker dims it to 30 %
-        Assert.InRange(CogRim.Dim(0.5f), 0.64f, 0.66f);
+        Assert.InRange(CogRim.Strength(0.5f, 1f) / CogRim.Strength(0.5f, 0f), 0.19f, 0.21f); // the flicker dims it to 20 %
+        Assert.InRange(CogRim.Dim(0.5f), 0.59f, 0.61f);
         // 0.9.17: the edge only on the tooth tips: 8 teeth of 6 bins at radius 1 over a root of 0.8 (gaps 9 bins)
         var teeth = new float[120];
         for (int b = 0; b < teeth.Length; b++) teeth[b] = b % 15 < 6 ? 1f : 0.8f;

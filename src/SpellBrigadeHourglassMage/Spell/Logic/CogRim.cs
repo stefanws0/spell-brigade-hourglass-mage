@@ -106,7 +106,7 @@ public static class CogRim
     }
 
     /// <summary>How far the edge flicker dims it at most.</summary>
-    public const float RimDim = 0.7f; // round 8: dimming to half didn't show in 0.12 s frames
+    public const float RimDim = 0.8f; // round 8: dimming to half didn't show in 0.12 s frames
 
     /// <summary>
     /// 0.9.16 (0.9.13 review: the flicker measured under 3 %): Perlin noise sits mostly in 0.3..0.7, so it is stretched
@@ -140,6 +140,25 @@ public static class CogRim
 
     /// <summary>0.9.17 (0.9.16 review: Ice and Air edges faint): cool edges get a little more alpha too.</summary>
     public const float CoolAlpha = 1.25f;
+
+    /// <summary>
+    /// 0.9.18 round 11 review: the tip colour some elements' buzzsaw teeth actually render at in game (measured on the
+    /// side-by-side captures), where the material's edge colour lands off once lit and bloomed: Lightning a cyan-blue,
+    /// Dark a blue-violet, FireLightning a soft red-orange, Earth and Air a warm yellow, DarkDouble a silver. Null: use
+    /// the material's edge colour (Default, Fire, Ice match; Acid stays the clear green Stefan asked for).
+    /// </summary>
+    public static Rgb? RenderedTip(int element) => element switch
+    {
+        3 => new Rgb(0.47f, 0.76f, 0.79f),
+        15 => new Rgb(0.53f, 0.25f, 0.9f),
+        5 => new Rgb(0.84f, 0.5f, 0.38f),
+        101 or 103 => new Rgb(0.81f, 0.79f, 0.44f),
+        16 => new Rgb(0.8f, 0.8f, 0.84f),
+        _ => null,
+    };
+
+    /// <summary>The brightest a tip cap's colour channel may be (round 11 review: Air and DarkDouble tips read as flat white slabs).</summary>
+    public const float CapMax = 0.86f;
 
     public static (Rgb Colour, bool Warm) Tint(Rgb c)
     {

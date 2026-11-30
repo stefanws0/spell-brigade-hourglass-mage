@@ -27,7 +27,7 @@ internal sealed class CogVisual
     public const float CoreRatio = 1.05f * 0.5143f / BladeRadius, SwirlRatio = 1.05f * 1.272f / BladeRadius;
 
     /// <summary>How much brighter than the vanilla's our rim swirl is drawn (its wisps are small on a cog).</summary>
-    public const float SwirlBoost = 3f; // round 6 review: the rim glow measured 3-6x weaker than the buzzsaw's at 1.6
+    public const float SwirlBoost = 4.5f; // round 6 review: the rim glow measured 3-6x weaker than the buzzsaw's at 1.6
 
     public readonly Transform Root, Spin;
     public float HalfDepth { get; } = 0.06f;
@@ -140,6 +140,12 @@ internal sealed class CogVisual
         }
 
         (_edgeColour, _warm) = CogRim.Tint(tipSrc.Normalized());
+        if (CogRim.RenderedTip(v) is { } rendered)
+        {
+            _edgeColour = rendered;
+            _warm = false;
+            edgeFrom += ", set to the buzzsaw's rendered tip colour";
+        }
         if (Logged.Add("el" + v))
             ModLog.Info($"Borrowed Time: cog look for {element}: core {coreFrom}, swirl {swirlFrom}{(vanilla ? "" : " (recoloured)")}, tooth-tip edge {_edgeColour}{(_warm ? " warm" : "")} from {edgeFrom}.");
     }
@@ -157,9 +163,12 @@ internal sealed class CogVisual
         if (_edge == null) return;
         var rc = _edgeColour;
         // the cap: the element colour, solid (90 % at full strength), steady; the glow on top flickers
-        float capA = Mathf.Min(1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f)) * 0.75f * intensity; // round 10: 0.9 read as flat stickers
-        Fx.SetColor(_cap, new Color(rc.R, rc.G, rc.B, capA));
         float dim = CogRim.Dim(nz);
+        // round 11 review: the cap flickers with the glow (between 60 and 100 %), and no channel goes past CapMax
+        float capA = Mathf.Min(1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f)) * 0.75f * intensity * (0.6f + 0.4f * dim);
+        float cm = Mathf.Max(rc.R, Mathf.Max(rc.G, rc.B));
+        float cs = cm > CogRim.CapMax ? CogRim.CapMax / cm : 1f;
+        Fx.SetColor(_cap, new Color(rc.R * cs, rc.G * cs, rc.B * cs, capA));
         float a = Mathf.Min(_warm ? CogRim.MaxAlpha : 1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f) * (_warm ? CogRim.WarmAlpha : CogRim.CoolAlpha)) * dim * intensity;
         float gk = (_warm ? CogRim.WarmGlow : CogRim.CoolGlow) * dim;
         GameVfx.SetGlow(_edge, new Color(rc.R, rc.G, rc.B, 1f), new Color(rc.R * gk, rc.G * gk, rc.B * gk, 1f), a);

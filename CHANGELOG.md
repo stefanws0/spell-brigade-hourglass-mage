@@ -7,7 +7,11 @@
   Debug.SkinCaptureTour (developer aids, off by default). Their entries follow below, marked "(skins branch)".
 - Borrowed Time tooth tips (review rounds 10-11): the colour caps are 75 % opaque (90 % read as flat stickers), so the
   brass shading shows through; a pure red (FireLightning) is no longer lifted like a warm brass hue and stays red; a
-  dark blue (Lightning) moves half way to a sky blue, as the buzzsaw's blue teeth read.
+  dark blue (Lightning) moves half way to a sky blue, as the buzzsaw's blue teeth read. Round 11 review: some elements'
+  tips are set to the colour their buzzsaw's teeth actually render at (Lightning cyan-blue, Dark blue-violet,
+  FireLightning red-orange, Earth and Air warm yellow, DarkDouble silver; Acid stays green); no cap channel past 0.86
+  (Air and DarkDouble tips read as white slabs); the cap flickers with the glow (60-100 %), the glow dims to 20 %; the
+  rim swirl x4.5.
 
 ## 0.9.17
 
