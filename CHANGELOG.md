@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.2
+
+- The wound's cog floats fully ABOVE the enemy (Stefan): its bottom 0.3 m over the top of the visible model
+  (Visual.CogGap), following tall enemies and Air's lift, tilted 25° to the camera; 0.6 m across (Visual.StuckSize).
+- Fix: the pop's crit. The game's crit chance and damage are percentages (26 and 182 in the log): 0.8.1 sent a 1 %
+  chance and divided the payout by 182. Now a 100 % chance and the payout divided by 1.82, so the total is right.
+
 ## 0.8.1
 
 - The stuck cog sits in the enemy (about 60 % up, pushed into the body, tilted to the camera), not in front of it.

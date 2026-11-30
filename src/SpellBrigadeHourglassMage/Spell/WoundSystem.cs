@@ -122,7 +122,11 @@ internal static class WoundSystem
         if (!IsHost) return;
         float dt = Time.deltaTime;
         foreach (var w in Book.All)
-            w.Payload.Cog?.Update(VisualSelfTest.DebugFill ?? WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp), now, dt);
+        {
+            var cog = w.Payload.Cog;
+            if (cog == null) continue;
+            cog.Update(VisualSelfTest.DebugFill ?? WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp), now, dt, Above(w.Payload, cog.Radius));
+        }
     }
 
     // ------------------------------------------------------------------ from the damage hook
@@ -155,7 +159,7 @@ internal static class WoundSystem
         if (isNew)
         {
             w.Payload.LastPos = enemy != null ? enemy.transform.position : hc.transform.position;
-            w.Payload.Cog = StuckCog.Create(enemy != null && enemy.visualsRoot != null ? enemy.visualsRoot : enemy?.transform, at, w.Payload.Look);
+            w.Payload.Cog = StuckCog.Create(null, at, w.Payload.Look);
         }
 
         SpellSound.Stick(at);
@@ -244,7 +248,7 @@ internal static class WoundSystem
                 nw.Depth = w.Depth;
                 nw.Scale = w.Scale;
                 Visited.Add((w.CastId, Key(h)));
-                refs.Cog?.Reparent(e != null && e.visualsRoot != null ? e.visualsRoot : e?.transform, StickPoint(nw.Payload));
+                refs.Cog?.Reparent(null, StickPoint(nw.Payload));
                 WoundUpgrades.ExtraCogs.FlyVisual(from + Vector3.up * 0.8f, h); // the jump, for show
                 VisualSelfTest.LastOverkillAt = Time.time;
                 ModLog.Info(FormattableString.Invariant($"Borrowed Time: Overkill: the cog jumped to '{h.gameObject.name}' carrying {WoundMath.Payout(w, _s.Mode):0}."));
@@ -284,14 +288,16 @@ internal static class WoundSystem
             if (SpellConfig.PayoutAsCrit.Value)
             {
                 // a certain crit, its damage bonus cancelled: the game's crit number, the same amount
-                float critMult = info.CriticalDamage;
+                // the game's values are percentages (0.8.1 log: CriticalChance 26, CriticalDamage 182): a 100 % chance,
+                // and the amount divided by the crit multiplier so the total stays the same
+                float critMult = info.CriticalDamage > 10f ? info.CriticalDamage / 100f : info.CriticalDamage;
                 if (!_loggedCrit)
                 {
                     _loggedCrit = true;
                     ModLog.Info(FormattableString.Invariant($"Borrowed Time: payout crit: the cast's CriticalChance {info.CriticalChance:0.###}, CriticalDamage {critMult:0.###}."));
                 }
 
-                info.CriticalChance = 1f;
+                info.CriticalChance = info.CriticalChance > 1.5f || info.CriticalDamage > 10f ? 100f : 1f;
                 if (critMult > 1.0001f) info.Damage = amount / critMult;
             }
 
@@ -390,8 +396,40 @@ internal static class WoundSystem
 
     private static Vector3 Pos(Refs r) => r.Enemy != null ? r.Enemy.transform.position : r.LastPos;
 
-    /// <summary>Where the cog sticks: 60 % up the visible model, a little towards the camera.</summary>
-    private static Vector3 StickPoint(Refs r)
+    /// <summary>
+    /// Where the cog floats (0.8.2, Stefan: fully ABOVE the enemy): over the top of its visible model (mesh and skinned
+    /// renderers under visualsRoot, so it follows Air's lift and stands clear of tall enemies), its bottom
+    /// <see cref="SpellConfig.CogGap"/> above it.
+    /// </summary>
+    private static Vector3 Above(Refs r, float radius)
+    {
+        var body = Body(r);
+        if (body != null)
+        {
+            Bounds b = default;
+            bool any = false;
+            foreach (var rd in body)
+            {
+                if (rd == null || !rd.enabled || !rd.gameObject.activeInHierarchy) continue;
+                if (!any)
+                {
+                    b = rd.bounds;
+                    any = true;
+                }
+                else b.Encapsulate(rd.bounds);
+            }
+
+            if (any) return new Vector3(b.center.x, b.max.y + SpellConfig.CogGap.Value + radius, b.center.z);
+        }
+
+        return Pos(r) + Vector3.up * (1.8f + SpellConfig.CogGap.Value + radius);
+    }
+
+    /// <summary>Where a cog first appears: above the enemy (see <see cref="Above"/>).</summary>
+    private static Vector3 StickPoint(Refs r) => Above(r, SpellConfig.StuckSize.Value / 2f);
+
+    /// <summary>Where the 0.8.1 cog stuck: 60 % up the visible model, pushed into the body (kept for reference).</summary>
+    private static Vector3 InBody(Refs r)
     {
         var body = Body(r);
         Vector3 c;

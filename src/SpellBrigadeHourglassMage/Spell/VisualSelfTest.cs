@@ -32,6 +32,7 @@ internal static class VisualSelfTest
     private static bool _recording;
     private static GameObject? _ref;
     private static float _mark;
+    private static bool _shotRicochet, _shotFire;
 
     public static float LastRicochetAt = -10f;
     public static float LastBounceAt = -10f;
@@ -151,14 +152,19 @@ internal static class VisualSelfTest
                 Next(real, 0f);
                 break;
             case 12: // the pop (Default), the ricochet (Lightning), a burning wound (Fire)
-                if (Names[_el] == "Lightning" && LastRicochetAt > _t0 && Time.time - LastRicochetAt < 0.25f)
+                if (Names[_el] == "Lightning" && !_shotRicochet && LastRicochetAt > _t0 && Time.time - LastRicochetAt < 0.25f)
                 {
                     Shot("lightning_ricochet");
-                    LastRicochetAt = -10f;
+                    _shotRicochet = true;
                 }
 
-                if (Names[_el] == "Fire" && real < _deadline - 4.5f && real > _deadline - 5f) Shot("fire_burning");
-                if (WoundSystem.LastPopAt > _mark && Time.time - WoundSystem.LastPopAt < 0.15f)
+                if (Names[_el] == "Fire" && !_shotFire && real > _deadline - 5f)
+                {
+                    Shot("fire_burning");
+                    _shotFire = true;
+                }
+
+                if (WoundSystem.LastPopAt > _mark && Time.time - WoundSystem.LastPopAt < 0.3f)
                 {
                     if (_el == 0) Shot("pop_Default");
                     Next(real, 1.2f);

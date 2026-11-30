@@ -71,10 +71,14 @@ internal sealed class StuckCog
     /// <summary>A recorded hit: +6 % for 80 ms.</summary>
     public void Hit() => _hitAt = Time.time;
 
-    /// <summary>Every frame while it records: <paramref name="fill"/> 0..1 of the way to fully grown.</summary>
-    public void Update(float fill, float now, float dt)
+    /// <summary>The cog's radius now (it grows with the fill), for keeping its bottom above the enemy.</summary>
+    public float Radius => _face != null ? _face.localScale.x : SpellConfig.StuckSize.Value / 2f;
+
+    /// <summary>Every frame while it records: <paramref name="fill"/> 0..1 of the way to fully grown; <paramref name="at"/> where it floats.</summary>
+    public void Update(float fill, float now, float dt, Vector3? at = null)
     {
         if (_root == null || _popAt >= 0f) return;
+        if (at is { } p) _root.transform.position = p;
         Face();
         _angle = (_angle + WoundMath.Spin(fill) * dt) % 360f;
         _spin.localRotation = Quaternion.Euler(0f, 0f, -_angle); // backwards as the camera sees it
