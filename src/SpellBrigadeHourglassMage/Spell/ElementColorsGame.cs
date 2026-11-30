@@ -29,7 +29,9 @@ internal static class ElementColorsGame
             var orb = FromOrb(element, ElementLook.For(v).Name);
             // Fire's field (0.8.1 review): the Orb's fire glow (0.96, 0.65, 0) read like Default gold; the vanilla fire
             // Sawblade trail (8, 3.6, 0) is clearly fire: about (1, 0.45, 0.05)
-            if (orb != null && ElementLook.Split(v) is { First: ElementLook.Fire })
+            // (pure Fire and FireDouble only, 0.8.5: FireLightning and FireIce kept losing their second half)
+            var split = ElementLook.Split(v);
+            if (orb != null && split is { First: ElementLook.Fire, Second: ElementLook.Fire })
                 orb = orb with
                 {
                     Core1 = new Rgb(2f, 0.9f, 0.1f), Halo = new Rgb(1f, 0.45f, 0.05f), Swirl1 = new Rgb(2.5f, 1.1f, 0.12f),
@@ -37,6 +39,15 @@ internal static class ElementColorsGame
                 };
             final = orb != null || Time.realtimeSinceStartup > 120f; // the prefabs load with the run: keep trying a while
             look = orb ?? ElementLook.For(v);
+            // combos: the vanilla combo glow as the field, the swirl from the half that differs most from it
+            if (split is { } s && s.First != s.Second)
+            {
+                var a = For((ElementType)s.First);
+                var b = For((ElementType)s.Second);
+                var field = orb ?? a;
+                look = ElementLook.Combo(element.ToString(), field, a, b);
+                if (final) ModLog.Info($"Borrowed Time: combo {element}: field from {(orb != null ? "the vanilla combo Orb glow" : a.Name + " (no usable combo glow)")}, swirl from {ElementLook.SwirlHalf(look, a, b)}.");
+            }
         }
         else
         {

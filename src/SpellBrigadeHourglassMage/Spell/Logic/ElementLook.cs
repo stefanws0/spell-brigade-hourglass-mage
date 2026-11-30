@@ -136,6 +136,29 @@ public static class ElementLook
         return new ElementColors(name, c.Scale(2f), n.Scale(0.9f), n.Scale(3f), n.Scale(3.5f), n.Scale(1.5f), n, n.Scale(1.5f));
     }
 
+    /// <summary>
+    /// A two-element combo (0.8.5, Stefan: "the combos too"): the field, halo and trail keep the vanilla combo Orb's
+    /// own glow (<paramref name="field"/>; the first half's look when the game's is unusable), and the swirl and
+    /// sparks take whichever half's colours differ most from that field, so neither half disappears (FireIce's glow is
+    /// ice cyan: the swirl goes fire orange; IceLightning's glow is ice: the swirl goes lightning blue).
+    /// </summary>
+    public static ElementColors Combo(string name, ElementColors field, ElementColors first, ElementColors second)
+    {
+        var f = field.Base.Normalized();
+        var swirl = Distance(f, first.Base.Normalized()) >= Distance(f, second.Base.Normalized()) ? first : second;
+        return field with { Name = name, Swirl1 = swirl.Swirl1, Swirl2 = swirl.Swirl2, Spark = swirl.Spark };
+    }
+
+    /// <summary>Which half the combo's swirl took (for the logs and the self-test).</summary>
+    public static string SwirlHalf(ElementColors look, ElementColors first, ElementColors second) =>
+        look.Swirl1 == first.Swirl1 ? first.Name : look.Swirl1 == second.Swirl1 ? second.Name : "?";
+
+    private static float Distance(Rgb a, Rgb b)
+    {
+        float r = a.R - b.R, g = a.G - b.G, bl = a.B - b.B;
+        return r * r + g * g + bl * bl;
+    }
+
     /// <summary>False for the "no colour" answers (black, white or grey).</summary>
     public static bool Usable(Rgb c) => c.Max > 0.05f && c.Max - Math.Min(c.R, Math.Min(c.G, c.B)) > 0.08f;
 }

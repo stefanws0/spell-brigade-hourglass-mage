@@ -5,6 +5,12 @@
 - The wound's cog lies FLAT over the enemy like a halo (Stefan): face up, spinning backwards about the vertical, no
   camera tilt. The "about to pop" halo lies flat just under it. The CogGap is measured from the cog's underside (its
   thickness), not its radius.
+- Element combos (Stefan): every vanilla double and pair keeps the vanilla combo Orb's own glow as the field and
+  halo, and takes its swirl and sparks from whichever half differs most from it, so neither half is lost (FireLightning
+  and FireIce used to turn plain fire orange). The trail is the vanilla combo Sawblade's. The cog hit, the small hits
+  and the pop all carry the combo, so the game runs its own combo effect (FireLightningEffect, AcidIceEffect, ...).
+- Self-test: after the single elements it walks every combo (the 15 vanilla ones, EarthDouble, AirDouble) with a
+  bolt shot, a 50 % wound beside the vanilla combo glow and a log line of its colours and effects.
 
 ## 0.8.4
 

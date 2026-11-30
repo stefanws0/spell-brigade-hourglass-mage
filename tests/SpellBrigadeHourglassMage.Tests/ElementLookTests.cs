@@ -78,4 +78,18 @@ public class ElementLookTests
         var acid = ElementLook.FromOrb("Acid", new Rgb(0.46f, 0.59f, 0.04f), null);
         Assert.True(acid.Base.G > acid.Base.R && acid.Base.B < 0.1f); // green leads
     }
+
+    [Fact]
+    public void ComboKeepsBothHalves()
+    {
+        var fire = ElementLook.FromBase("Fire", new Rgb(1f, 0.45f, 0.05f));
+        var ice = ElementLook.FromBase("Ice", new Rgb(0.49f, 0.84f, 1f));
+        var cyan = ElementLook.FromOrb("FireIce", new Rgb(0.19f, 0.89f, 1f), null);
+        var look = ElementLook.Combo("FireIce", cyan, fire, ice);
+        Assert.Equal(cyan.Core1, look.Core1);      // the vanilla combo glow stays the field
+        Assert.Equal(fire.Swirl1, look.Swirl1);    // the swirl is the half the glow doesn't show
+        Assert.Equal("Fire", ElementLook.SwirlHalf(look, fire, ice));
+        var orange = ElementLook.FromOrb("FireDouble", new Rgb(0.96f, 0.32f, 0f), null);
+        Assert.Equal("Ice", ElementLook.SwirlHalf(ElementLook.Combo("x", orange, fire, ice), fire, ice));
+    }
 }

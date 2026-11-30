@@ -11,8 +11,9 @@ using UnityEngine;
 /// BepInEx\HourglassCaptures\selftest_&lt;time&gt;\, then switches itself off and quits:
 ///  1. 3 s of baseline frame times; Last Grain (as Ctrl+G) with captures at 0.1, 2 and 6.1 s and its frame times;
 ///  2. Default: the cog in flight, then cogs stuck in the 3 nearest enemies at 0 %, 50 % and full fill, and the pop;
-///  3. every element (Fire, Ice, Lightning, Acid, Dark, Earth 101, Air 103): the cog in flight and a stuck cog at
-///     50 %, with the vanilla Orb's own glow for that element beside Horatio; Lightning also waits for a ricochet;
+///  3. every element (Fire, Ice, Lightning, Acid, Dark, Earth 101, Air 103), then every combo (the 15 vanilla doubles
+///     and pairs, EarthDouble 102, AirDouble 104): the cog in flight and a stuck cog at 50 %, with the vanilla Orb's
+///     own glow for that element beside Horatio and a log line of its colours and effects; Lightning waits for a ricochet;
 ///  4. the red upgrades: an Overkill jump, a Chain bounce at depth 1 and 2, a hasted Horatio (solo Haste).
 /// The element and the fill are forced on the VISUALS only (<see cref="DebugElement"/>, <see cref="DebugFill"/>).
 /// </summary>
@@ -21,8 +22,17 @@ internal static class VisualSelfTest
     public static int? DebugElement;
     public static float? DebugFill;
 
-    private static readonly int[] Elements = { 0, 1, 10, 3, 6, 15, 101, 103 };
-    private static readonly string[] Names = { "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "Earth", "Air" };
+    private static readonly int[] Elements = { 0, 1, 10, 3, 6, 15, 101, 103, 2, 4, 5, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 20, 102, 104 };
+
+    private static readonly string[] Names =
+    {
+        "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "Earth", "Air", "FireDouble", "LightningDouble", "FireLightning",
+        "AcidDouble", "AcidFire", "AcidLightning", "IceDouble", "FireIce", "AcidIce", "IceLightning", "DarkDouble", "DarkFire",
+        "DarkLightning", "AcidDark", "DarkIce", "EarthDouble", "AirDouble",
+    };
+
+    /// <summary>From here on <see cref="Elements"/> are the combos (doubles and pairs): no pop wait, one log line each.</summary>
+    private const int FirstCombo = 8;
 
     private static bool _done, _started;
     private static float _t0, _inRunSince = -1f, _waitUntil, _deadline;
@@ -146,9 +156,10 @@ internal static class VisualSelfTest
             case 10: Shot("wound_Default_full"); DebugFill = 0.5f; Next(real, 0.5f); break;
             case 11:
                 Shot($"wound_{Names[_el]}_50");
+                LogCombo(Elements[_el], Names[_el]);
                 DebugFill = null;
                 _mark = WoundSystem.LastPopAt;
-                _deadline = real + 6f;
+                _deadline = real + (_el >= FirstCombo ? 0.3f : 6f);
                 Next(real, 0f);
                 break;
             case 12: // the pop (Default), the ricochet (Lightning), a burning wound (Fire)
@@ -294,6 +305,20 @@ internal static class VisualSelfTest
         {
             ModLog.Info($"Visual self-test: vanilla Orb glow failed: {ex.Message}");
         }
+    }
+
+    /// <summary>One line per element: its colours, the game's effect class, the Lightning ricochet and Dark corruption.</summary>
+    private static void LogCombo(int v, string name)
+    {
+        var look = ElementColorsGame.For((ElementType)v);
+        var split = ElementLook.Split(v);
+        bool lightning = split is { } s1 && (s1.First == ElementLook.Lightning || s1.Second == ElementLook.Lightning);
+        bool dark = split is { } s2 && (s2.First == ElementLook.Dark || s2.Second == ElementLook.Dark);
+        string effect = v == 0 ? "none" : v > 100 ? "the Elements mod's (Execute patch)" : $"{(ElementType)v}Effect";
+        ModLog.Info($"Visual self-test: element {name} ({v}): field {look.Base}, swirl {look.Swirl1.Normalized()}, sparks {look.Spark.Normalized()}, " +
+                    $"halo {look.Base}, trail {(split != null || v == 0 ? "vanilla Sawblade " + name : "Sawblade Default tinted " + look.Name)}; " +
+                    $"effect on cog hit / dot / pop: {effect}; per-tick ricochet {(lightning ? "yes" : "no")}; " +
+                    $"Dark corruption recording {(dark ? (SpellConfig.DarkRecordsCorruptedDamage.Value ? "yes" : "yes when the toggle is on") : "n/a")}.");
     }
 
     private static void LogFrames(string what)
