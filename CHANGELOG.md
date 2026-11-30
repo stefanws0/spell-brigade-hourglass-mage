@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.7
+
+- Pocket Watch MenuIdle: its own clip now, with the arms doing the moving. Both hands start up beside the watch, tick
+  down in clock-hand steps to his sides (each arm swinging at the shoulder and unbending at the elbow, the left a
+  moment behind the right), rest there with a breath, then tick back up beside the watch. The elbows stay at least
+  6 cm below the shoulders, the wrists hardly turn, and frame 0 and the loop's end are the same pose.
+- Pocket Watch Select: no head tilt any more (turning the head pulled the collar and shoulders along), only a small
+  nod on the snap; the resting hand hangs beside the coat instead of on it, and the bow's hand stops in front of the
+  lapel.
+- Cuckoo Clock Select: the Schuhplattler is gone; now a simple Cuckoo bob (2 s). His thumbs stay in his belt, the
+  bird pops out at once and bobs twice, and on each bob the whole house tips forward with a small knee dip, the head
+  trailing the body; then a small proud nod as the bird goes back in.
+
 ## 0.8.6
 
 - Cuckoo Clock's Schuhplattler, reworked:

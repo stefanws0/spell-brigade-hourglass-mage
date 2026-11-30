@@ -92,7 +92,7 @@ public class HourglassAnimator : MonoBehaviour
         // 0.8.3: the skins' own select clips have their moving parts join in: the candle's bow flares the flame, the
         // cuckoo's bird dance brings the bird out for the whole dance
         if (_flame != null) _flameMotion.Flare(_select.Length * 0.6f);
-        // 0.8.5: the Cuckoo's Schuhplattler brings the bird out on its final stomp; the Pocket Watch's hands put on
+        // the Cuckoo's bird comes out to call during his bob (0.8.7); the Pocket Watch's hands put on
         // their show (spin, snap onto 12) while he presents the watch
         if (_bird != null) _birdPopIn = CuckooSelectPopAt;
         if (_minuteHand != null && _bird == null) _hands.Show(_select.Length);
@@ -101,8 +101,9 @@ public class HourglassAnimator : MonoBehaviour
     /// <summary>Where in the Cuckoo's MenuIdle loop the bird peeks out (its small wing-flap), in seconds.</summary>
     public const float MenuPeekAt = 2.8f, MenuPeekCall = 0.8f;
 
-    /// <summary>Seconds into the Cuckoo's Select (the Schuhplattler) of the final stomp, when the bird pops out.</summary>
-    public const float CuckooSelectPopAt = 2.1f, CuckooSelectCall = 0.8f;
+    /// <summary>The Cuckoo's Select (0.8.7, Cuckoo bob): the bird pops out this many seconds in and calls for as long
+    /// (two bobs); the clip tips the house forward on each.</summary>
+    public const float CuckooSelectPopAt = 0.1f, CuckooSelectCall = 1.2f;
 
     private bool Init()
     {

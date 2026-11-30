@@ -1,9 +1,8 @@
 #!/bin/sh
 # 0.8.3: weight clean-up + select-screen clips + export, per skin, from its rigged blend.
 #   sh build_menu.sh <Key> <rigged.blend> <work_dir>
-#   PocketWatch: pw_3_rigged.blend, Horatio's MenuIdle with the elbows held 25 deg below the shoulders, own Select
-#                (menu_pocket.py: presenting the watch while its hands put on their show); menuidle_handup.py puts the
-#                hands back up beside the head at the MenuIdle loop seam
+#   PocketWatch: pw_3_rigged.blend, own clips (menu_pocket.py, 0.8.7; menuidle_lower.py and menuidle_handup.py were
+#                the 0.8.2-0.8.6 way of reworking Horatio's MenuIdle)
 #   Candle:      s3_rigged.blend,   own clips (menu_candle.py)
 #   Cuckoo:      s3_rigged.blend,   own clips (menu_cuckoo.py), the green vest never follows the arms
 # Writes <work_dir>/s3c_clean.blend, <work_dir>/s3m_menu.blend and assets/HourglassMage_<Key>.{hgm,hga} (the texture
@@ -11,7 +10,7 @@
 B="${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.3/blender.exe}"
 HERE=$(cd "$(dirname "$0")" && pwd); A=$(cd "$HERE/../../../assets" && pwd -W); K="$1"; W="$3"
 case "$K" in
-  PocketWatch) OBJ=PocketWatch; RULES="cuff,shoulder"; CLIPS="$HERE/menuidle_lower.py"; CARGS="-25 -50 0.5"; CLIPS2="$HERE/menuidle_handup.py $HERE/menu_pocket.py";;
+  PocketWatch) OBJ=PocketWatch; RULES="cuff,shoulder"; CLIPS="$HERE/menu_pocket.py"; CARGS="";;
   Candle)      OBJ=Candle;      RULES=""; CLIPS="$HERE/menu_candle.py"; CARGS="";;
   Cuckoo)      OBJ=Cuckoo;      RULES="green"; CLIPS="$HERE/menu_cuckoo.py"; CARGS="";;
   *) echo "unknown skin $K"; exit 1;;
