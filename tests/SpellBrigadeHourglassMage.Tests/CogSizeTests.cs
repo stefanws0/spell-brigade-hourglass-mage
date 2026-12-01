@@ -35,6 +35,15 @@ public class CogSizeTests
     }
 
     [Fact]
+    public void AnExplosionBanksTicksIntoACog()
+    {
+        Assert.Equal(3, CogSize.BankedTicks(300f, 100f, 10));
+        Assert.Equal(1, CogSize.BankedTicks(10f, 100f, 10));
+        Assert.Equal(10, CogSize.BankedTicks(5000f, 100f, 10));
+        Assert.Equal(1, CogSize.BankedTicks(300f, 0f, 10));
+    }
+
+    [Fact]
     public void BiggerCogsTickHarder()
     {
         Assert.Equal(1f, CogSize.TickMultiplier(1, 0.15f), 4);

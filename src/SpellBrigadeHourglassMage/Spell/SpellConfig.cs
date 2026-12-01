@@ -61,6 +61,7 @@ internal static class SpellConfig
     public static ConfigEntry<float> CritPerSize = null!, RadiusPerSize = null!, BounceDamageFactor = null!, TickDamagePerSize = null!, LateScalePerLevel = null!, LateScaleMax = null!;
     public static ConfigEntry<int> LateScaleFrom = null!;
     public static ConfigEntry<string> ElementProcScale = null!, ElementDamageScale = null!;
+    public static ConfigEntry<bool> ExplosionBanks = null!;
     public static ConfigEntry<float> SplitScale = null!;
 
     public static ConfigEntry<float> BoltSize = null!, BoltVisualScale = null!;
@@ -190,6 +191,10 @@ internal static class SpellConfig
             new ConfigDescription("0.9.23 (Stefan): a bigger cog's small hits do more: +this per size step above 1 (0.15 = +15 %; size 5 = +60 %).", new AcceptableValueRange<float>(0f, 2f)));
         LateScalePerLevel = cfg.Bind(W, "LateScalePerLevel", 0.1f,
             new ConfigDescription("0.9.23 (balance: it fell behind late): the wounds' damage (ticks, pop, bounces) grows this much per party level above LateScaleFrom.", new AcceptableValueRange<float>(0f, 1f)));
+        ExplosionBanks = cfg.Bind(W, "ExplosionBanks", true,
+            "0.9.23 (Explosion measured below the base at level 16: its blasts killed wounded neighbours, popping their cogs early for less): " +
+            "the Explosion's blast banks into a neighbour's cog instead of hitting it (the cog grows a size step and gains the blast's worth in ticks); " +
+            "neighbours without a cog take the hit as before.");
         ElementDamageScale = cfg.Bind(W, "ElementDamageScale", "1=1.22;10=1.31;6=1.1;15=0.96;101=0.92;103=1.29;2=1.89;4=0.82;5=0.53;7=1.59;8=0.68;11=1.87;13=1.16;16=0.88;18=0.75;19=1.18;20=1.92;102=2.8;105=1.32;106=0.84;107=1.49;108=1.05;111=0.55;113=1.59;114=1.37;115=0.81",
             "0.9.23 (balance matrix with a no-element control before every element, packs at level 10): a per-element factor on the wound's damage " +
             "(small hits, tick procs, bounces, pop), element=factor; unlisted = 1. Targets vs a plain cog: singles 1.1-1.35x, doubles and pairs (two infusions) 1.4-1.7x, " +

@@ -22,7 +22,9 @@
   small hits and its pop (+5 % per step, CritPerSize). The pop is a single-target hit with a real crit roll; there is
   no area hit unless you pick the new red upgrade Explosion (replacing +1 cog): the pop then bursts for 0.3x around
   it, 1 m + 0.4 m per size step (PopBurstFactor, PopBurstRadius, RadiusPerSize). Arc-planted cogs never arc-plant
-  (loop guard). The split-on-hit experiment is off (SplitOnHit 0).
+  (loop guard). The split-on-hit experiment is off (SplitOnHit 0). Explosion's blast banks into a neighbour's cog
+  (a size step and the blast's worth in ticks) instead of hitting it, so it never kills wounded enemies early and
+  pops their cogs for less (Wound.ExplosionBanks; it had measured below the base at level 16).
 - Balance (Stefan: check every element and pair): measured per element with a no-element control window before each
   (packs, level 10, levels frozen). Per-element damage factors (Wound.ElementDamageScale) aim singles at 1.1-1.35x a
   plain cog and doubles/pairs (two infusions) at 1.4-1.7x, Lightning pairs at the top: the pairs above ~1.8x are trimmed

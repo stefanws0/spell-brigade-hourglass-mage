@@ -26,6 +26,13 @@ public static class CogSize
     /// <summary>0.9.23: a cog's small-hit damage multiplier: 1 + <paramref name="perStep"/> per step above 1.</summary>
     public static float TickMultiplier(int size, float perStep) => 1f + Math.Max(0f, perStep) * Math.Max(0, size - 1);
 
+    /// <summary>
+    /// 0.9.23 (Explosion banks into cogs): how many ticks a blast of <paramref name="damage"/> adds to a cog worth
+    /// <paramref name="tickDamage"/> a tick (at least 1, at most <paramref name="cap"/>).
+    /// </summary>
+    public static int BankedTicks(float damage, float tickDamage, int cap) =>
+        tickDamage <= 0f ? 1 : Math.Max(1, Math.Min(Math.Max(1, cap), (int)Math.Round(damage / tickDamage)));
+
     public static float CritBonus(int size, float perStep) => Math.Max(0f, perStep) * Math.Max(0, size - 1);
 
     /// <summary>The pop burst's radius: <paramref name="radiusBase"/> + <paramref name="perStep"/> per step above 1.</summary>

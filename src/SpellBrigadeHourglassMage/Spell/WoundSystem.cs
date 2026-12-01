@@ -568,6 +568,18 @@ internal static class WoundSystem
         {
             foreach (var (hb, h) in hits)
             {
+                // 0.9.23: a neighbour with a cog banks the blast into it (a size step, the blast's worth in ticks)
+                var nw = SpellConfig.ExplosionBanks.Value ? Book.Get(Key(h)) : null;
+                if (nw != null)
+                {
+                    nw.Size = CogSize.Grow(nw.Size, MaxSize(nw.Owner));
+                    nw.Ticks = Math.Min(_s.MaxTicks, nw.Ticks + CogSize.BankedTicks(damage, nw.TickDamage * nw.Scale, _s.MaxTicks));
+                    nw.Payload.Cog?.Hit();
+                    BurstHits++;
+                    BurstTicks++;
+                    continue;
+                }
+
                 var info = WoundInfo(w.Owner, stats, damage, w.Payload.Element, rollCrit: false);
                 Strike(hb, h, info);
                 BurstHits++;
