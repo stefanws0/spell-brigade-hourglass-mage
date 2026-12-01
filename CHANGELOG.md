@@ -15,6 +15,11 @@
 - Fix (Stefan): the end-of-run stats showed Borrowed Time as "Astral Orbs" with the Orb's picture (the run is over,
   so the in-run swaps were off). The end screen's spell rows now show Borrowed Time's name and icon on a Horatio's
   row; other players' Orbs stay Astral Orbs (EndScreenTests). Untested on a live end screen.
+- Split on hit (Stefan: "2 cogs springing out of the enemy hit ... instead" of the area burst): when a thrown cog sticks
+  in a fresh enemy, 2 smaller cogs spring out of it to the nearest enemies without a cog within 6 m (enemies first)
+  and stick there (Wound.SplitOnHit 2); each generation pays half (SplitScale 0.5). The pop's area burst is off
+  (PopBurstFactor 0). The red +1 Cog becomes +1 Split: each pick lets the split cogs split once more (3, 7, 15, 31
+  cogs a hit), up to 3 picks (Wound.SplitGenerationsMax). Chain bounces, Overkill jumps and arc cogs never split.
 - Fix (Stefan: with Lightning + Air the cog's ticks fired no Lightning): the Elements mod's pairs (105-115, e.g.
   Lightning + Air = 111 "Lightning Rod") weren't in the tick procs' table, so a wound of such an element fired nothing.
   Each tick now fires both halves: the Lightning arc (or the game element's mini) and the Air hop or Earth crack, each

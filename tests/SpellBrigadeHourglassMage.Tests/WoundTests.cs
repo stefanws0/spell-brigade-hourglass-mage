@@ -85,7 +85,7 @@ public class WoundTests
         {
             Assert.NotEqual("?", WoundVariants.Name(v));
             Assert.NotEmpty(WoundVariants.Description(v));
-            Assert.Equal(1, WoundVariants.MaxStacks(v));
+            Assert.Equal(v == WoundVariants.ExtraCog ? 3 : 1, WoundVariants.MaxStacks(v)); // 0.9.23: +1 Split stacks to 3
         }
     }
 

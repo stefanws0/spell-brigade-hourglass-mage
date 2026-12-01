@@ -198,7 +198,7 @@ internal static class DamageHook
             // 0.9.22 co-op: a client's Horatio. The host may not see his bolt leave, so his hit starts the cast
             // (+1 cog, Haste) when none of his was seen just now
             ProjectileLook.CastFromHit(spell.OwnerClientId, __instance.transform.position, spell.Element);
-            WoundSystem.OnCogHit(__instance, spell.OwnerClientId, Time.time, spell.Element);
+            WoundSystem.OnCogHit(__instance, spell.OwnerClientId, Time.time, spell.Element, directHit: true);
         }
         catch (Exception ex)
         {

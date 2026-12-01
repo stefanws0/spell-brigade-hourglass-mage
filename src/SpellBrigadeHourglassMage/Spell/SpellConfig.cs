@@ -57,6 +57,8 @@ internal static class SpellConfig
     public static ConfigEntry<int> ChainFanOut = null!;
     public static ConfigEntry<bool> ChainCarriesOnDeath = null!, LightningArcCogs = null!;
     public static ConfigEntry<float> ArcCogScale = null!;
+    public static ConfigEntry<int> SplitOnHit = null!, SplitGenerationsMax = null!;
+    public static ConfigEntry<float> SplitScale = null!;
 
     public static ConfigEntry<float> BoltSize = null!, BoltVisualScale = null!;
     public static ConfigEntry<bool> SoftTrail = null!;
@@ -139,7 +141,7 @@ internal static class SpellConfig
             new ConfigDescription("0.9.22: the least time between two Lightning, Acid or Air tick procs of one wound, in seconds (0 = every tick; 0.9.6-0.9.21: 1).", new AcceptableValueRange<float>(0f, 5f)));
         TickPairFactor = cfg.Bind(W, "TickPairFactor", 1.0f,
             new ConfigDescription("0.9.22: a pair combo's tick procs: each of its two elements at this x the single's strength (0.9.6-0.9.21: 0.7).", new AcceptableValueRange<float>(0f, 2f)));
-        PopBurstFactor = cfg.Bind(W, "PopBurstFactor", 0.2f,
+        PopBurstFactor = cfg.Bind(W, "PopBurstFactor", 0f,
             new ConfigDescription("0.9.22: the pop's area burst: every other enemy within PopBurstRadius takes this x the pop (one hit of the cast's element, tagged: " +
                                   "it sticks no cog and counts no tick by itself) and its own cog, if it has one, gains 1 tick. 0 = no burst.", new AcceptableValueRange<float>(0f, 2f)));
         PopBurstRadius = cfg.Bind(W, "PopBurstRadius", 2f,
@@ -173,6 +175,13 @@ internal static class SpellConfig
         LightningArcCogs = cfg.Bind(W, "LightningArcCogs", false,
             "0.9.23 option B: a Lightning tick arc plants a small cog on each enemy it jumps to that has none (ArcCogScale as much, no pop floor). " +
             "Those cogs never plant more and never chain. With it, PopBurstFactor about 0.1.");
+        SplitOnHit = cfg.Bind(W, "SplitOnHit", 2,
+            new ConfigDescription("0.9.23 (Stefan): when a thrown cog (or the +1 cog) sticks in a fresh enemy, this many smaller cogs spring out of it to the " +
+                                  "nearest enemies without a cog within 6 m and stick there. They never split again. 0 = off.", new AcceptableValueRange<int>(0, 4)));
+        SplitScale = cfg.Bind(W, "SplitScale", 0.5f,
+            new ConfigDescription("0.9.23: what a split cog pays (its ticks, small hits and pop), x the cog it sprang from (0.5, 0.25, ... per generation).", new AcceptableValueRange<float>(0f, 2f)));
+        SplitGenerationsMax = cfg.Bind(W, "SplitGenerationsMax", 3,
+            new ConfigDescription("0.9.23: how often the +1 Split red upgrade can be picked; each pick lets split cogs split once more (2 splits: 7, 15, 31 cogs a hit).", new AcceptableValueRange<int>(0, 6)));
         ArcCogScale = cfg.Bind(W, "ArcCogScale", 0.5f,
             new ConfigDescription("0.9.23: what an arc-planted cog pays, x a normal cog.", new AcceptableValueRange<float>(0f, 2f)));
 

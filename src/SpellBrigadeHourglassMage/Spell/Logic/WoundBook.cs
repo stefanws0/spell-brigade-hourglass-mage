@@ -154,7 +154,7 @@ public static class WoundVariants
         Overkill => "Overkill",
         Chain => "Chain",
         Haste => "Haste",
-        ExtraCog => "+1 Cog",
+        ExtraCog => "+1 Split",
         _ => "?",
     };
 
@@ -163,11 +163,44 @@ public static class WoundVariants
         Overkill => "When a wounded enemy dies early, its cog jumps to the nearest enemy within 4 m, keeping what it recorded; its timer starts again.",
         Chain => "When a wound pops, its cog splits on to the 2 nearest enemies without a cog (60% as much each), up to 2 times; when a wounded enemy dies early, its cog moves on to the nearest one, keeping its ticks.",
         Haste => "Each cast also throws a cog at a teammate: +25% cast speed for 3 s. Solo: each pop hastes you for 1.5 s.",
-        ExtraCog => "Each cast throws one more cog, at the next-nearest enemy.",
+        ExtraCog => "The cogs that spring out of a hit split into 2 again: one more generation per pick (up to 3), each half as strong.",
         _ => "",
     };
 
-    public static int MaxStacks(int v) => 1;
+    /// <summary>How often a red upgrade can be picked: +1 Split up to <paramref name="splitMax"/> (0.9.23), the rest once.</summary>
+    public static int MaxStacks(int v, int splitMax = 3) => v == ExtraCog ? System.Math.Max(1, splitMax) : 1;
+
+    /// <summary>
+    /// 0.9.23 (Stefan: "2 cogs springing out of the enemy hit"): how many smaller cogs spring out of a fresh direct
+    /// hit (a bolt or the +1 cog). Split cogs, Chain bounces, Overkill jumps and arc cogs never split (loop guard).
+    /// </summary>
+    public static int SplitCount(bool directHit, bool isNew, int splitOnHit) => directHit && isNew ? System.Math.Max(0, splitOnHit) : 0;
+
+    /// <summary>
+    /// 0.9.23 (+1 Split): how many cogs spring out of a fresh cog of split generation <paramref name="gen"/> (0 = the
+    /// direct hit, -1 = a Chain bounce, Overkill jump or arc cog: never). The base game has 1 generation (a hit splits
+    /// into <paramref name="splitOnHit"/>); each +1 Split pick adds one, up to <paramref name="maxPicks"/>.
+    /// </summary>
+    public static int Splits(int gen, bool isNew, int splitOnHit, int picks, int maxPicks) =>
+        isNew && gen >= 0 && gen < Generations(picks, maxPicks) ? System.Math.Max(0, splitOnHit) : 0;
+
+    public static int Generations(int picks, int maxPicks) => 1 + System.Math.Max(0, System.Math.Min(picks, System.Math.Max(0, maxPicks)));
+
+    /// <summary>The most cogs one hit can become: 1 + n + n^2 + ... over the generations (2 splits, 3 picks: 31).</summary>
+    public static int CogsPerHit(int splitOnHit, int generations)
+    {
+        int total = 1, level = 1;
+        for (int g = 0; g < generations; g++)
+        {
+            level *= System.Math.Max(0, splitOnHit);
+            total += level;
+        }
+
+        return total;
+    }
+
+    /// <summary>What a cog of split generation <paramref name="gen"/> pays: <paramref name="perGen"/>^gen.</summary>
+    public static float SplitScale(int gen, float perGen) => (float)System.Math.Pow(System.Math.Max(0f, perGen), System.Math.Max(0, gen));
 
     /// <summary>0.9.23: how many cogs one cast's Chain can make at most: 1 + f + f^2 + ... over <paramref name="maxBounces"/> levels.</summary>
     public static int ChainCogsPerCast(int fanOut, int maxBounces)

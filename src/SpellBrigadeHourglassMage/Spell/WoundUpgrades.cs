@@ -47,6 +47,19 @@ internal static class WoundUpgrades
 
     private static int Base(ulong owner, int v) => Baseline.TryGetValue((owner, v), out var b) ? b : 0;
 
+    /// <summary>0.9.23: how often <paramref name="owner"/> picked <paramref name="variant"/> this run (a test grant counts once).</summary>
+    public static int Stacks(ulong owner, int variant)
+    {
+        float t = Time.unscaledTime;
+        if (StackCache.TryGetValue((owner, variant), out var hit) && t - hit.At < 0.5f) return hit.N;
+        int n = Math.Max(0, GameStacks(owner, variant) - Base(owner, variant));
+        if (n == 0 && Grants.TryGetValue((owner, variant), out var g) && g) n = 1;
+        StackCache[(owner, variant)] = (n, t);
+        return n;
+    }
+
+    private static readonly Dictionary<(ulong, int), (int N, float At)> StackCache = new();
+
     /// <summary>The game's count of a variant on the host spell for <paramref name="owner"/> (allocates: callers cache).</summary>
     public static int GameStacks(ulong owner, int variant)
     {
@@ -93,7 +106,7 @@ internal static class WoundUpgrades
     {
         if (!WoundSystem.IsHost) return;
         long cast = WoundSystem.NewCast(owner);
-        if (Has(owner, WoundVariants.ExtraCog)) ExtraCogs.Throw(owner, from, element, look, cast);
+        // 0.9.23: +1 Split (was +1 cog) adds a split generation (WoundSystem.SplitFrom), no extra thrown cog
         if (!Has(owner, WoundVariants.Haste)) return;
         var mgr = GameplayPlayerManager.Instance;
         if (mgr == null || mgr.AlivePlayers == null) return;
@@ -190,7 +203,7 @@ internal static class WoundUpgrades
             d.hideFlags = HideFlags.DontUnloadUnusedAsset;
             d.Configuration = hostCfg;
             d.SpellVariant = (SpellVariant)v;
-            d.RepeatAmount = WoundVariants.MaxStacks(v);
+            d.RepeatAmount = WoundVariants.MaxStacks(v, SpellConfig.SplitGenerationsMax.Value);
             d.UsesDynamicRepeatLogic = false;
             d.HideForSinglePlayer = false;
             d.StatModifiers = new Il2CppSystem.Collections.Generic.List<StaticStatModifier>();
@@ -303,6 +316,7 @@ internal static class WoundUpgrades
 
             // 0.9.22 cog sync: a client's show-only flight follows a transform (its enemy), not a health container
             public bool Follows;
+            public int SplitGen = -1; // 0.9.23: a split cog of this generation (-1: not a split cog)
             public Transform? Follow;
             public Vector3 LastTo;
         }
@@ -328,6 +342,27 @@ internal static class WoundUpgrades
             var side = Quaternion.Euler(0f, WoundVariants.ExtraFan, 0f) * to - to; // the fan: an arc 12° off the line
             Live.Add(new Flight { T = go.transform, Target = target, From = from + Vector3.up * 0.8f, Side = side * 0.5f, Start = Time.time, Owner = owner, Cast = cast, Element = element });
             CogSync.HostFlight(from + Vector3.up * 0.8f, target, 2);
+        }
+
+        /// <summary>
+        /// 0.9.23: a smaller cog springing out of the enemy hit (<paramref name="index"/> fans it left or right) to
+        /// <paramref name="target"/>; on arrival it sticks a split wound there.
+        /// </summary>
+        public static void ThrowSplit(ulong owner, Vector3 from, HealthContainer target, ElementType element, long cast, int index, int gen)
+        {
+            var go = new GameObject("HourglassMage_SplitCog");
+            var cog = FrameMeshes.Get(FrameMeshes.CogName);
+            if (cog != null)
+            {
+                var body = MeshBuild.Part(go.transform, "Cog", cog, FrameMeshes.Material(FrameMeshes.CogName), Vector3.zero);
+                body.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                body.localScale = Vector3.one * (SpellConfig.BoltSize.Value * (gen <= 1 ? 0.35f : 0.28f));
+            }
+
+            var to = target.transform.position - from;
+            to.y = 0f;
+            var side = Quaternion.Euler(0f, index % 2 == 0 ? 25f : -25f, 0f) * to - to; // springing out to either side
+            Live.Add(new Flight { T = go.transform, Target = target, From = from, Side = side * 0.5f + Vector3.up * 0.6f, Start = Time.time, Owner = owner, Cast = cast, Element = element, SplitGen = gen });
         }
 
         /// <summary>A cog flying from <paramref name="from"/> to <paramref name="target"/> for show only (Chain bounces, Overkill jumps).</summary>
@@ -389,7 +424,7 @@ internal static class WoundUpgrades
                 bool gone = f.Target == null || f.Target.WasCollected || f.Target.CurrentHealth <= 0f || f.Cast < 0 && u >= 1f;
                 if (u >= 1f || gone)
                 {
-                    if (!gone) WoundSystem.OnCogHit(f.Target, f.Owner, now, f.Element, f.Cast);
+                    if (!gone) WoundSystem.OnCogHit(f.Target, f.Owner, now, f.Element, f.Cast, splitGen: f.SplitGen);
                     if (f.T != null) UObject.Destroy(f.T.gameObject);
                     Live.RemoveAt(i);
                     continue;

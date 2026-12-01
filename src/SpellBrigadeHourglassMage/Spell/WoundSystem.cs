@@ -35,6 +35,9 @@ internal static class WoundSystem
 
         // 0.9.23 option B: planted by a Lightning tick arc (it plants no more and never chains)
         public bool ArcCog;
+
+        // 0.9.23: split generation (0 = the direct hit, 1 = sprang out of it, ...; -1 = Chain/Overkill/arc: never splits)
+        public int SplitGen = -1;
         public float LastRicochet = -10f;
 
         // 0.9.3: what fed this wound in the last second (logged once a second when anything happened)
@@ -264,8 +267,10 @@ internal static class WoundSystem
     // ------------------------------------------------------------------ from the damage hook
 
     /// <summary>A Borrowed Time cog of <paramref name="owner"/> hit <paramref name="hc"/>: stick a wound (or extend it).</summary>
-    public static void OnCogHit(HealthContainer hc, ulong owner, float now, ElementType element = ElementType.None, long cast = 0, int depth = 0, bool arcCog = false)
+    public static void OnCogHit(HealthContainer hc, ulong owner, float now, ElementType element = ElementType.None, long cast = 0, int depth = 0, bool arcCog = false,
+        bool directHit = false, int splitGen = -1)
     {
+        if (directHit) splitGen = 0;
         if (!Alive(hc)) return;
         if (cast == 0) cast = CastOf(owner);
         Visited.Add((cast, Key(hc)));
@@ -292,7 +297,15 @@ internal static class WoundSystem
                 w.Depth = Math.Max(1, SpellConfig.ChainMaxBounces.Value);
                 w.Scale = SpellConfig.ArcCogScale.Value;
             }
+
+            w.Payload.SplitGen = splitGen;
+            if (splitGen > 0) w.Scale = WoundVariants.SplitScale(splitGen, SpellConfig.SplitScale.Value); // 0.5, 0.25, ...
         }
+
+        // 0.9.23 (Stefan): smaller cogs spring out of a fresh hit to the nearest enemies without a cog; +1 Split adds generations
+        int picks = WoundUpgrades.Stacks(owner, WoundVariants.ExtraCog);
+        int splits = WoundVariants.Splits(isNew ? w.Payload.SplitGen : -1, isNew, SpellConfig.SplitOnHit.Value, picks, SpellConfig.SplitGenerationsMax.Value);
+        if (splits > 0) Safe("split", () => SplitFrom(w, splits, now));
 
         var at = StickPoint(w.Payload);
         if (isNew)
@@ -599,6 +612,26 @@ internal static class WoundSystem
         }
 
         if (made == 0 && _loggedChain++ < 40) ModLog.Info($"Borrowed Time: Chain: cast {w.CastId} ends at depth {w.Depth} (no enemy left to bounce to).");
+    }
+
+    private static int _loggedSplits;
+
+    /// <summary>0.9.23: <paramref name="count"/> smaller cogs fly from <paramref name="w"/>'s enemy to the nearest enemies without a cog (enemies first).</summary>
+    private static void SplitFrom(Wound<Refs> w, int count, float now)
+    {
+        var from = Pos(w.Payload) + Vector3.up * 0.8f;
+        int made = 0;
+        for (int i = 0; i < count; i++)
+        {
+            var (h, _) = Nearest(Pos(w.Payload), WoundVariants.ChainRange, except: w.Enemy, skipWounded: true, cast: w.CastId);
+            if (h == null) break;
+            Visited.Add((w.CastId, Key(h))); // claimed now, so the next split picks another enemy
+            WoundUpgrades.ExtraCogs.ThrowSplit(w.Owner, from, h, w.Payload.Element, w.CastId, i, w.Payload.SplitGen + 1);
+            CogSync.HostFlight(from, h, 2);
+            made++;
+        }
+
+        if (_loggedSplits++ < 4) ModLog.Info($"Borrowed Time: {made} cog(s) sprang out of '{w.Payload.Health.gameObject.name}' (cast {w.CastId}).");
     }
 
     /// <summary>0.9.23 option B: a Lightning tick arc reached <paramref name="hc"/>: plant a small cog there (see <see cref="WoundVariants.ArcPlants"/>).</summary>
