@@ -33,7 +33,7 @@ public class Plugin : BasePlugin
                  {
                      typeof(RepositoryPatches), typeof(NetworkSetup), typeof(MenuPatches), typeof(LobbyPatches),
                      typeof(SavePatches), typeof(ProjectilePatches),
-                 }.Concat(ModConfig.VisualSelfTest.Value && ModConfig.SelfTestMatrix.Value ? new[] { typeof(LevelFreezePatch) } : System.Type.EmptyTypes))
+                 }.Concat(ModConfig.VisualSelfTest.Value && ModConfig.SelfTestMatrix.Value ? new[] { typeof(LevelFreezePatch), typeof(OneSpellPatch) } : System.Type.EmptyTypes))
         {
             ModLog.Step($"Load: patching {t.Name}");
             try
