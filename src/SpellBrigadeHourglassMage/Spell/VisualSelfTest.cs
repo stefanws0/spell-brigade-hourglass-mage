@@ -500,6 +500,7 @@ internal static partial class VisualSelfTest
                 if (ModConfig.SelfTestMatrix.Value)
                 {
                     _el = 0;
+                    SpellBrigadeHourglassMage.Game.LevelFreezePatch.Frozen = true; // the same level for every element
                     _step = 310; // 0.9.23 (Stefan: balance every element and pair)
                     break;
                 }

@@ -1,6 +1,7 @@
 namespace SpellBrigadeHourglassMage;
 
 using System;
+using System.Linq;
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
@@ -32,7 +33,7 @@ public class Plugin : BasePlugin
                  {
                      typeof(RepositoryPatches), typeof(NetworkSetup), typeof(MenuPatches), typeof(LobbyPatches),
                      typeof(SavePatches), typeof(ProjectilePatches),
-                 })
+                 }.Concat(ModConfig.VisualSelfTest.Value && ModConfig.SelfTestMatrix.Value ? new[] { typeof(LevelFreezePatch) } : System.Type.EmptyTypes))
         {
             ModLog.Step($"Load: patching {t.Name}");
             try
