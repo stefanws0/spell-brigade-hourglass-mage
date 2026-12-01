@@ -195,7 +195,7 @@ internal static class SpellConfig
             "0.9.23 (Explosion measured below the base at level 16: its blasts killed wounded neighbours, popping their cogs early for less): " +
             "the Explosion's blast banks into a neighbour's cog instead of hitting it (the cog grows a size step and gains the blast's worth in ticks); " +
             "neighbours without a cog take the hit as before.");
-        ElementDamageScale = cfg.Bind(W, "ElementDamageScale", "1=1.22;10=1.31;6=1.1;15=0.96;101=0.92;103=1.29;2=1.89;4=0.82;5=0.32;7=1.59;8=0.68;11=1.87;13=1.16;16=0.88;18=0.75;19=1.18;20=1.92;102=2.8;105=1.32;106=0.84;107=1.49;108=1.05;111=0.55;113=1.59;114=1.37;115=0.81",
+        ElementDamageScale = cfg.Bind(W, "ElementDamageScale", "1=1.22;10=1.31;6=1.1;15=0.96;101=0.92;103=1.29;2=1.89;4=0.82;5=0.25;7=1.59;8=0.68;11=1.87;13=1.16;16=0.88;18=0.75;19=1.18;20=1.92;102=2.8;105=1.32;106=0.84;107=1.49;108=1.05;111=0.55;113=1.59;114=1.37;115=0.81",
             "0.9.23 (balance matrix with a no-element control before every element, packs at level 10): a per-element factor on the wound's damage " +
             "(small hits, tick procs, bounces, pop), element=factor; unlisted = 1. Targets vs a plain cog: singles 1.1-1.35x, doubles and pairs (two infusions) 1.4-1.7x, " +
             "Lightning pairs at the top; only pairs above ~1.8x trimmed (FireLightning and AirLightning measured ~3x, DarkLightning 2.3x, AcidFire 2.5x, EarthAir, " +
