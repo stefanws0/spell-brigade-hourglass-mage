@@ -521,9 +521,18 @@ internal static partial class VisualSelfTest
 
                 if (_el >= Elements.Length - 1) // the last entry is the padding Default
                 {
-                    DebugElement = null;
-                    _step = 301;
-                    break;
+                    // 0.9.23: the whole list again for the next pass (Debug.SelfTestMatrixPasses)
+                    if (++_matrixPass < Math.Max(1, ModConfig.SelfTestMatrixPasses.Value))
+                    {
+                        _el = 1; // Default (0) itself is the control
+                        ModLog.Info($"Visual self-test: matrix pass {_matrixPass + 1}.");
+                    }
+                    else
+                    {
+                        DebugElement = null;
+                        _step = 301;
+                        break;
+                    }
                 }
 
                 WoundSystem.DebugResetPopStats();
@@ -535,7 +544,7 @@ internal static partial class VisualSelfTest
                     _matrixControl = true;
                     _matrixControlDone = true;
                     ModLog.Info($"Visual self-test: matrix element Control (0) from run time {Time.timeSinceLevelLoad:0} s.");
-                    _waitUntil = real + 25f;
+                    _waitUntil = real + 30f;
                     break;
                 }
 
@@ -543,7 +552,7 @@ internal static partial class VisualSelfTest
                 DebugElement = Elements[_el] == 0 ? null : Elements[_el];
                 ModLog.Info($"Visual self-test: matrix element {Names[_el]} ({Elements[_el]}) from run time {Time.timeSinceLevelLoad:0} s.");
                 _el++;
-                _waitUntil = real + 25f;
+                _waitUntil = real + 30f;
                 break;
             case 301:
                 ModLog.Info($"Visual self-test: Soak done: {WoundSystem.DebugPopStats()} (grants '{ModConfig.SelfTestGrants.Value}').");
@@ -1009,6 +1018,7 @@ internal static partial class VisualSelfTest
     }
 
     private static bool _matrixControl, _matrixControlDone;
+    private static int _matrixPass;
     private static float _bounceSeen = -10f, _structureBefore;
     private static HealthContainer? _structure;
     private static string _structureName = "";
