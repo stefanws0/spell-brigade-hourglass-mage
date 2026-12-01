@@ -98,6 +98,8 @@ internal static class TickProcs
     private static void One(Wound<WoundSystem.Refs> w, ElementEffectHandlers h, HealthContainer hc, int e, float amount,
         ulong owner, IPlayerStats stats, float now, State st, bool isDouble, int partner)
     {
+        // 0.9.23 (NREs inside the game's Burn and StartLightningChain on a dying enemy): only on a live, active enemy
+        if (hc == null || hc.WasCollected || hc.CurrentHealth <= 0f || !hc.gameObject.activeInHierarchy) return;
         var cfg = Config();
         switch (e)
         {
