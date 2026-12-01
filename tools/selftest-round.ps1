@@ -139,8 +139,9 @@ $text = Set-Key $text 'Debug' 'SelfTestSkin' "$Skin"
 $text = Set-Key $text 'Debug' 'SelfTestGrants' "$Grants"
 $text = Set-Key $text 'Debug' 'SelfTestMatrix' ($(if ($Matrix) { 'true' } else { 'false' }))
 $text = Set-Key $text 'Debug' 'SelfTestSingleTarget' ($(if ($SingleTarget) { 'true' } else { 'false' }))
-foreach ($pair in ($Set -split ';')) {
-    if ($pair -notmatch '^\s*([A-Za-z]+)\s*=\s*([^=]+?)\s*$') { continue }
+# pairs split on '|' (or ';' when no '|' is given); the value may itself hold '=' and ';' (e.g. ElementDamageScale)
+foreach ($pair in ($(if ($Set.Contains('|')) { $Set -split '\|' } else { $Set -split ';' }))) {
+    if ($pair -notmatch '^\s*([A-Za-z]+)\s*=\s*(.+?)\s*$') { continue }
     $k = $Matches[1]; $v = $Matches[2]
     $rxk = "(?m)^$([regex]::Escape($k)) = .*$"
     if ($text -match $rxk) { $text = [regex]::Replace($text, $rxk, "$k = $v"); Write-Output "Set (stays): $k = $v" } else { Write-Output "Set: no key '$k' in the Hourglass config; skipped." }
