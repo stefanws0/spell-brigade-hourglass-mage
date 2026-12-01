@@ -511,6 +511,9 @@ internal static partial class VisualSelfTest
             case 310:
                 // 0.9.23: a plain (no element) control window before every element, so the run-time drift (enemies get
                 // tougher, less overkill) cancels out: each element is read against the control just before it
+                // 0.9.23: a window with a boss (or mini-boss) alive is flagged invalid; the parser leaves it out
+                if (BossAlive(out var bossName))
+                    ModLog.Info($"Visual self-test: matrix window INVALID (boss '{bossName}' alive) at run time {Time.timeSinceLevelLoad:0} s.");
                 if (_matrixControl)
                 {
                     ModLog.Info($"Visual self-test: matrix element Control (0) done at run time {Time.timeSinceLevelLoad:0} s: {WoundSystem.DebugPopStats()}.");
@@ -998,6 +1001,36 @@ internal static partial class VisualSelfTest
     }
 
     /// <summary>0.9.23 matrix: every enemy despawned (host), wounds cleared; the horde refills it.</summary>
+    private static bool IsBossEnemy(Enemy e)
+    {
+        try
+        {
+            var h = e.hitbox != null ? e.hitbox.HealthContainer?.TryCast<EnemyHealthContainer>() : null;
+            return h != null && h.IsBoss;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool BossAlive(out string name)
+    {
+        name = "";
+        var all = Enemy.AllEnemies;
+        if (all == null) return false;
+        foreach (var e in all)
+        {
+            if (e == null || !e.gameObject.activeInHierarchy) continue;
+            bool boss = IsBossEnemy(e) || e.gameObject.name.Contains("Elite");
+            if (!boss) continue;
+            name = e.gameObject.name;
+            return true;
+        }
+
+        return false;
+    }
+
     private static int ClearEnemies()
     {
         int n = 0;
@@ -1015,6 +1048,8 @@ internal static partial class VisualSelfTest
                 // 0.9.23: never an objective's enemy (a hunt target): despawning it broke HuntTargetObjective.EndObjective,
                 // which then threw "ArgumentNullException: obj" every frame
                 if (e.GetComponentInParent<HuntTarget>() != null || e.GetComponentInChildren<HuntTarget>() != null) continue;
+                // 0.9.23 (Stefan: our clear despawned the boss): never a boss
+                if (IsBossEnemy(e)) continue;
                 var no = e.NetworkObject;
                 if (no != null && no.IsSpawned)
                 {
