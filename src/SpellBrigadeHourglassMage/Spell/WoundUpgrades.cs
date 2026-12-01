@@ -53,12 +53,13 @@ internal static class WoundUpgrades
         float t = Time.unscaledTime;
         if (StackCache.TryGetValue((owner, variant), out var hit) && t - hit.At < 0.5f) return hit.N;
         int n = Math.Max(0, GameStacks(owner, variant) - Base(owner, variant));
-        if (n == 0 && Grants.TryGetValue((owner, variant), out var g) && g) n = 1;
+        if (GrantCount.TryGetValue((owner, variant), out var g)) n += g;
         StackCache[(owner, variant)] = (n, t);
         return n;
     }
 
     private static readonly Dictionary<(ulong, int), (int N, float At)> StackCache = new();
+    private static readonly Dictionary<(ulong, int), int> GrantCount = new();
 
     /// <summary>The game's count of a variant on the host spell for <paramref name="owner"/> (allocates: callers cache).</summary>
     public static int GameStacks(ulong owner, int variant)
@@ -166,6 +167,7 @@ internal static class WoundUpgrades
             foreach (var o in WoundVariants.Ours)
             {
                 Grants.Remove((me, o));
+                GrantCount.Remove((me, o));
                 Baseline[(me, o)] = GameStacks(me, o); // what the game has now no longer counts
             }
 
@@ -174,6 +176,8 @@ internal static class WoundUpgrades
         }
 
         Grants[(me, v)] = true;
+        GrantCount[(me, v)] = (GrantCount.TryGetValue((me, v), out var c) ? c : 0) + 1; // 0.9.23: a test grant per pick (+1 Split stacks)
+        StackCache.Clear();
         Say($"Borrowed Time test: {WoundVariants.Name(v)} on.");
     }
 

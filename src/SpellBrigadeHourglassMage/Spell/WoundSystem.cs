@@ -615,6 +615,7 @@ internal static class WoundSystem
     }
 
     private static int _loggedSplits;
+    public static int SplitsMade;
 
     /// <summary>0.9.23: <paramref name="count"/> smaller cogs fly from <paramref name="w"/>'s enemy to the nearest enemies without a cog (enemies first).</summary>
     private static void SplitFrom(Wound<Refs> w, int count, float now)
@@ -631,7 +632,8 @@ internal static class WoundSystem
             made++;
         }
 
-        if (_loggedSplits++ < 4) ModLog.Info($"Borrowed Time: {made} cog(s) sprang out of '{w.Payload.Health.gameObject.name}' (cast {w.CastId}).");
+        SplitsMade += made;
+        if (_loggedSplits++ < 4 || SpellConfig.VerboseLog.Value) ModLog.Info($"Borrowed Time: {made} cog(s) sprang out of '{w.Payload.Health.gameObject.name}' (cast {w.CastId}).");
     }
 
     /// <summary>0.9.23 option B: a Lightning tick arc reached <paramref name="hc"/>: plant a small cog there (see <see cref="WoundVariants.ArcPlants"/>).</summary>
@@ -1072,7 +1074,7 @@ internal static class WoundSystem
     /// <summary>0.9.17 Soak: how many pops, their average counted ticks and payout so far.</summary>
     public static string DebugPopStats() => _pops == 0
         ? "no pops"
-        : FormattableString.Invariant($"{_pops} pops, {(float)_popTicks / _pops:0.0} ticks counted on average, {_popPaid / _pops:0} paid on average, {BurstHits} burst hits, {BurstTicks} burst ticks, party level {PartyLevel()}");
+        : FormattableString.Invariant($"{_pops} pops, {(float)_popTicks / _pops:0.0} ticks counted on average, {_popPaid / _pops:0} paid on average, {BurstHits} burst hits, {BurstTicks} burst ticks, {SplitsMade} split cogs, party level {PartyLevel()}");
 
     /// <summary>0.9.17 self-test: the centre and radius of the live cog with the most ticks (null: none).</summary>
     public static (Vector3 Centre, float Radius)? DebugFullestCog()
