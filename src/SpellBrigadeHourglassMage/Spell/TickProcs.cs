@@ -28,6 +28,7 @@ internal static class TickProcs
     private static ElementEffectConfiguration? _cfg;
     private static float _nextCfgLook;
     private static readonly Dictionary<long, float> EarthAt = new();
+    private static readonly HashSet<int> LoggedPairs = new();
     private static int _logged;
 
     /// <summary>Per wound: the last Lightning arc and Acid poison, the corruption its ticks added.</summary>
@@ -64,6 +65,7 @@ internal static class TickProcs
         // 0.9.23: the Elements mod's pairs (Lightning + Air = 111 ...): each half fires, the Lightning arc included
         if (ModPairs.Halves(v) is { } mp)
         {
+            if (LoggedPairs.Add(v)) ModLog.Info($"Borrowed Time: tick procs for the Elements mod's pair {v}: {mp.First} and {mp.Second}, each at {SpellConfig.TickPairFactor.Value:0.##}.");
             float pf = SpellConfig.TickPairFactor.Value;
             foreach (int half in new[] { mp.First, mp.Second })
             {
@@ -215,6 +217,8 @@ internal static class TickProcs
                     }
                 }
 
+                // 0.9.23 (an NRE inside the game's StartLightningChain on a dying enemy): only from a live, active enemy
+                if (hc.CurrentHealth <= 0f || !hc.gameObject.activeInHierarchy || !lh.isActiveAndEnabled) return;
                 WoundSystem.WithPaying(() => lh.StartLightningChain(hc, dmg, SpellConfig.LightningTickBounces.Value, info, onBounce!));
                 Count(w, partner != 0 ? "Lightning arc (+partner)" : "Lightning arc");
                 break;

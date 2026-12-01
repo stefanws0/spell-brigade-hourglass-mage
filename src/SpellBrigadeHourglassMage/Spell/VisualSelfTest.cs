@@ -26,7 +26,7 @@ internal static partial class VisualSelfTest
     public static float? DebugFill;
 
     private static readonly int[] Elements = { 0, 1, 10, 3, 6, 15, 101, 103, 2, 4, 5, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 20, 102, 104,
-        105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115 };
+        105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 0 };
 
     private static readonly string[] Names =
     {
@@ -35,6 +35,7 @@ internal static partial class VisualSelfTest
         "DarkLightning", "AcidDark", "DarkIce", "EarthDouble", "AirDouble",
         // 0.9.23: the Elements mod's pairs
         "EarthFire", "EarthLightning", "EarthAcid", "EarthIce", "EarthDark", "AirFire", "AirLightning", "AirAcid", "AirIce", "AirDark", "EarthAir",
+        "Default (end)", // the last pair's ticks get their full 3.5 s too
     };
 
     /// <summary>From here on <see cref="Elements"/> are the combos (doubles and pairs): no pop wait, one log line each.</summary>

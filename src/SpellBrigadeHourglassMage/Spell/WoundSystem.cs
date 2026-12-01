@@ -1010,6 +1010,7 @@ internal static class WoundSystem
             return 0;
         }
 
+        if (direct) NewCast(me.OwnerClientId); // 0.9.23: a fresh cast, as a real throw (its splits find unvisited enemies)
         var list = new List<(float d, HealthContainer h)>();
         foreach (var (h, e, d) in Around(body.transform.position, 60f)) list.Add((WoundTarget.Preference(d, e != null), h)); // enemies first
         list.Sort((a, b) => a.d.CompareTo(b.d));
