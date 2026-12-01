@@ -148,7 +148,7 @@ internal static class SpellConfig
             new ConfigDescription("0.9.22: the least time between two Lightning, Acid or Air tick procs of one wound, in seconds (0 = every tick; 0.9.6-0.9.21: 1).", new AcceptableValueRange<float>(0f, 5f)));
         TickPairFactor = cfg.Bind(W, "TickPairFactor", 1.0f,
             new ConfigDescription("0.9.22: a pair combo's tick procs: each of its two elements at this x the single's strength (0.9.6-0.9.21: 0.7).", new AcceptableValueRange<float>(0f, 2f)));
-        PopBurstFactor = cfg.Bind(W, "PopBurstFactor", 0.3f,
+        PopBurstFactor = cfg.Bind(W, "PopBurstFactor", 0.5f,
             new ConfigDescription("0.9.23: with the red Explosion only (Stefan): the pop's area burst: every other enemy within PopBurstRadius (+RadiusPerSize per size step) takes this x the pop (one hit of the cast's element, tagged: " +
                                   "it sticks no cog and counts no tick by itself) and its own cog, if it has one, gains 1 tick. 0 = no burst.", new AcceptableValueRange<float>(0f, 2f)));
         PopBurstRadius = cfg.Bind(W, "PopBurstRadius", 1f,
