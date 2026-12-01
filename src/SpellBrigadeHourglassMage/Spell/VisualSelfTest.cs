@@ -549,6 +549,7 @@ internal static partial class VisualSelfTest
                 {
                     // the control first
                     DebugElement = null;
+                    if (ModConfig.SelfTestCharacter.Value >= 0) KitForce("None");
                     _matrixControl = true;
                     _matrixControlDone = true;
                     ModLog.Info($"Visual self-test: matrix element Control (0) from run time {Time.timeSinceLevelLoad:0} s.");
@@ -558,6 +559,8 @@ internal static partial class VisualSelfTest
 
                 _matrixControlDone = false;
                 DebugElement = Elements[_el] == 0 ? null : Elements[_el];
+                // 0.9.23: a vanilla wizard's matrix: its starting spell gets the element through the Test Kit (0.3.19+)
+                if (ModConfig.SelfTestCharacter.Value >= 0) KitForce(KitName(Elements[_el]));
                 ModLog.Info($"Visual self-test: matrix element {Names[_el]} ({Elements[_el]}) from run time {Time.timeSinceLevelLoad:0} s.");
                 _el++;
                 _waitUntil = real + 30f;
@@ -1027,6 +1030,45 @@ internal static partial class VisualSelfTest
 
     private static bool _matrixControl, _matrixControlDone;
     private static int _matrixPass;
+
+    /// <summary>The Test Kit's name for an element ("Fire", "Fire+Ice", "Earth+Dark"; doubles "Fire+Fire").</summary>
+    private static string KitName(int v)
+    {
+        string N(int e) => e switch { 1 => "Fire", 3 => "Lightning", 6 => "Acid", 10 => "Ice", 15 => "Dark", 101 => "Earth", 103 => "Air", _ => "None" };
+        if (v == 0) return "None";
+        if (v is 1 or 3 or 6 or 10 or 15 or 101 or 103) return N(v);
+        if (v == 102) return "Earth+Earth";
+        if (v == 104) return "Air+Air";
+        if (ModPairs.Halves(v) is { } mp) return N(mp.First) + "+" + N(mp.Second);
+        if (ElementLook.Split(v) is { } sp) return N(sp.First) + "+" + N(sp.Second);
+        return "None";
+    }
+
+    private static System.Reflection.MethodInfo? _kitForce;
+    private static bool _kitLooked;
+
+    /// <summary>0.9.23: SpellBrigadeTestKit.SelfTestApi.ForceElement(0, combo) by reflection; logs what it returned.</summary>
+    private static void KitForce(string combo)
+    {
+        try
+        {
+            if (!_kitLooked)
+            {
+                _kitLooked = true;
+                var t = Type.GetType("SpellBrigadeTestKit.SelfTestApi, SpellBrigadeTestKit");
+                _kitForce = t?.GetMethod("ForceElement", new[] { typeof(int), typeof(string) });
+                ModLog.Info($"Visual self-test: matrix: Test Kit SelfTestApi.ForceElement {(_kitForce != null ? "found" : "not found (needs Test Kit 0.3.19)")}.");
+            }
+
+            if (_kitForce == null) return;
+            var r = _kitForce.Invoke(null, new object[] { 0, combo });
+            ModLog.Info($"Visual self-test: matrix: Test Kit forced '{combo}' -> {(r ?? "null")}.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("st-kitforce", $"Visual self-test: matrix: Test Kit ForceElement failed ({ex.InnerException?.Message ?? ex.Message}).");
+        }
+    }
 
     private static bool MatrixSkips(int el)
     {
