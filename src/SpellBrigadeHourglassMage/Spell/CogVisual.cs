@@ -207,6 +207,9 @@ internal sealed class CogVisual
         float capA = Mathf.Min(1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f)) * 0.75f * intensity * (0.6f + 0.4f * dim);
         float cm = Mathf.Max(rc.R, Mathf.Max(rc.G, rc.B));
         float cs = cm > CogRim.CapMax ? CogRim.CapMax / cm : 1f;
+        // 0.9.23 (review: Earth's dark brown tips read as the gold body): a dark tip colour only shows through its cap
+        // (the additive glow of a dark colour adds next to nothing), so a dark cap is laid on fully opaque
+        if (0.2126f * rc.R + 0.7152f * rc.G + 0.0722f * rc.B < 0.35f) capA = Mathf.Min(1f, capA * 1.6f);
         Fx.SetColor(_cap, new Color(rc.R * cs, rc.G * cs, rc.B * cs, capA));
         float a = Mathf.Min(_warm ? CogRim.MaxAlpha : 1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f) * (_warm ? CogRim.WarmAlpha : CogRim.CoolAlpha)) * dim * intensity;
         float gk = (_warm ? CogRim.WarmGlow : CogRim.CoolGlow) * dim;
