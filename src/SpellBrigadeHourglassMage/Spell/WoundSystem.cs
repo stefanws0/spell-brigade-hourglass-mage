@@ -1000,7 +1000,7 @@ internal static class WoundSystem
         return $"'{hc.gameObject.name}'";
     }
 
-    public static int DebugWoundNearest(float now, int count = 6)
+    public static int DebugWoundNearest(float now, int count = 6, bool direct = false)
     {
         var me = Horatios.LocalHoratio;
         var body = me != null ? me.currentGameplayPlayer : null;
@@ -1011,13 +1011,13 @@ internal static class WoundSystem
         }
 
         var list = new List<(float d, HealthContainer h)>();
-        foreach (var (h, _, d) in Around(body.transform.position, 60f)) list.Add((d, h));
+        foreach (var (h, e, d) in Around(body.transform.position, 60f)) list.Add((WoundTarget.Preference(d, e != null), h)); // enemies first
         list.Sort((a, b) => a.d.CompareTo(b.d));
         int n = 0;
         foreach (var (_, h) in list)
         {
             if (n++ >= count) break;
-            OnCogHit(h, me.OwnerClientId, now, me.stats != null ? me.stats.GetElement(Horatios.Host) : ElementType.None);
+            OnCogHit(h, me.OwnerClientId, now, me.stats != null ? me.stats.GetElement(Horatios.Host) : ElementType.None, directHit: direct);
         }
 
         ModLog.Info($"Borrowed Time debug: wounds on {Math.Min(count, list.Count)} enemies ({Book.Count} live).");

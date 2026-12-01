@@ -25,13 +25,16 @@ internal static partial class VisualSelfTest
     public static bool ParkCogs;
     public static float? DebugFill;
 
-    private static readonly int[] Elements = { 0, 1, 10, 3, 6, 15, 101, 103, 2, 4, 5, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 20, 102, 104 };
+    private static readonly int[] Elements = { 0, 1, 10, 3, 6, 15, 101, 103, 2, 4, 5, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 20, 102, 104,
+        105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115 };
 
     private static readonly string[] Names =
     {
         "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "Earth", "Air", "FireDouble", "LightningDouble", "FireLightning",
         "AcidDouble", "AcidFire", "AcidLightning", "IceDouble", "FireIce", "AcidIce", "IceLightning", "DarkDouble", "DarkFire",
         "DarkLightning", "AcidDark", "DarkIce", "EarthDouble", "AirDouble",
+        // 0.9.23: the Elements mod's pairs
+        "EarthFire", "EarthLightning", "EarthAcid", "EarthIce", "EarthDark", "AirFire", "AirLightning", "AirAcid", "AirIce", "AirDark", "EarthAir",
     };
 
     /// <summary>From here on <see cref="Elements"/> are the combos (doubles and pairs): no pop wait, one log line each.</summary>
@@ -62,8 +65,16 @@ internal static partial class VisualSelfTest
     private static GameObject? _lineSparks, _lineVanilla;
     private static bool _spinDone, _beatShot;
     private static float _lineSpin;
-    private static readonly int[] WoundElements = { 0, 1, 10, 3, 6, 15, 16, 101, 103, 5 };
-    private static readonly string[] WoundNames = { "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "DarkDouble", "Earth", "Air", "FireLightning" };
+    // 0.9.23 (Stefan: check every element combo): every single, double and pair, the Elements mod's included
+    private static readonly int[] WoundElements = { 0, 1, 10, 3, 6, 15, 101, 103, 2, 4, 5, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 20, 102, 104,
+        105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115 };
+    private static readonly string[] WoundNames =
+    {
+        "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "Earth", "Air", "FireDouble", "LightningDouble", "FireLightning",
+        "AcidDouble", "AcidFire", "AcidLightning", "IceDouble", "FireIce", "AcidIce", "IceLightning", "DarkDouble", "DarkFire",
+        "DarkLightning", "AcidDark", "DarkIce", "EarthDouble", "AirDouble",
+        "EarthFire", "EarthLightning", "EarthAcid", "EarthIce", "EarthDark", "AirFire", "AirLightning", "AirAcid", "AirIce", "AirDark", "EarthAir",
+    };
     private static bool _pauseLogged, _kitLogged;
     private static float _pausedSince = -1f, _nextPick;
 
@@ -509,7 +520,8 @@ internal static partial class VisualSelfTest
 
                 DebugElement = Elements[_el];
                 ModLog.Info($"Visual self-test: tick procs for {Names[_el]} ({Elements[_el]}).");
-                WoundSystem.DebugWoundNearest(now, 1);
+                WoundSystem.DebugClearWounds();
+                WoundSystem.DebugWoundNearest(now, 1, direct: true); // 0.9.23: as a bolt's hit: its 2 split cogs too
                 _el++;
                 _waitUntil = real + 3.5f;
                 break;
@@ -561,7 +573,7 @@ internal static partial class VisualSelfTest
                     // worm if one is slowed, and of any rimmed enemy
                     var worm = GoldRim.Sample("Worm");
                     if (worm.HasValue) DebugCapture.CloseUp(_dir, $"lastgrain_rim_close_{worm.Value.Name.Replace("(Clone)", "")}", worm.Value.Pos, 1.3f);
-                    var anyRim = GoldRim.Sample(" ");
+                    var anyRim = GoldRim.Sample("#none#");
                     if (anyRim.HasValue) DebugCapture.CloseUp(_dir, "lastgrain_rim_close_any", anyRim.Value.Pos, 1.3f);
                     ModLog.Info($"Visual self-test: gold rim close-ups: {(worm.HasValue ? worm.Value.Name : "no rimmed enemy")}.");
                     ModLog.Info($"Visual self-test: Last Grain at 1.5 s: {WoundSystem.Count} wound(s), gold rim on {GoldRim.Count} enemies, biggest slowed enemy {LastGrainSystem.BiggestSlowed()}.");
