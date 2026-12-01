@@ -239,7 +239,7 @@ internal static class ModConfig
         SelfTestGrants = cfg.Bind("Debug", "SelfTestGrants", "",
             "Developer check (balance), Soak scope: Borrowed Time's red upgrades granted for the soak, comma-separated (204 Overkill, 205 Chain, 206 Haste, 207 +1 cog). Empty = none.");
         SelfTestMatrix = cfg.Bind("Debug", "SelfTestMatrix", false,
-            "Developer check (balance), Soak scope: instead of one 75 s soak, every element and pair in turn for 25 s (the cogs, their ticks and pops forced to it), " +
+            "Developer check (balance), Soak scope: instead of one 75 s soak, every element and pair in turn for 30 s (the cogs, their ticks and pops forced to it), " +
             "logged with its run time, so the Test Kit's damage log gives Borrowed Time's damage per element.");
         SelfTestSingleTarget = cfg.Bind("Debug", "SelfTestSingleTarget", false,
             "Developer check (balance), Soak scope: during the 75 s soak only one enemy is kept (the nearest; the others are despawned as they come), " +

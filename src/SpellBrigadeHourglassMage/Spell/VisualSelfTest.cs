@@ -521,7 +521,7 @@ internal static partial class VisualSelfTest
                 WoundSystem.DebugResetPopStats();
                 ModLog.Info($"Visual self-test: matrix element {Names[_el]} ({Elements[_el]}) from run time {Time.timeSinceLevelLoad:0} s.");
                 _el++;
-                _waitUntil = real + 25f;
+                _waitUntil = real + 30f;
                 break;
             case 301:
                 ModLog.Info($"Visual self-test: Soak done: {WoundSystem.DebugPopStats()} (grants '{ModConfig.SelfTestGrants.Value}').");
