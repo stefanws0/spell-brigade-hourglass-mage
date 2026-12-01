@@ -87,7 +87,7 @@ internal static class ModConfig
     public static ConfigEntry<bool> CaptureOnHotkey = null!;
     public static ConfigEntry<bool> VisualSelfTest = null!, SelfTestAutoRun = null!;
     public static ConfigEntry<int> SelfTestWatchdogMinutes = null!, SelfTestCharacter = null!, SelfTestStartLevel = null!, SelfTestSkin = null!;
-    public static ConfigEntry<bool> SelfTestSingleTarget = null!;
+    public static ConfigEntry<bool> SelfTestSingleTarget = null!, SelfTestMatrix = null!;
     public static ConfigEntry<string> SelfTestGrants = null!;
     public static ConfigEntry<bool> SkinCaptures = null!;
     public static ConfigEntry<string> SkinCaptureTour = null!;
@@ -238,6 +238,9 @@ internal static class ModConfig
             "-1 = the save's. The save's skin is put back.");
         SelfTestGrants = cfg.Bind("Debug", "SelfTestGrants", "",
             "Developer check (balance), Soak scope: Borrowed Time's red upgrades granted for the soak, comma-separated (204 Overkill, 205 Chain, 206 Haste, 207 +1 cog). Empty = none.");
+        SelfTestMatrix = cfg.Bind("Debug", "SelfTestMatrix", false,
+            "Developer check (balance), Soak scope: instead of one 75 s soak, every element and pair in turn for 25 s (the cogs, their ticks and pops forced to it), " +
+            "logged with its run time, so the Test Kit's damage log gives Borrowed Time's damage per element.");
         SelfTestSingleTarget = cfg.Bind("Debug", "SelfTestSingleTarget", false,
             "Developer check (balance), Soak scope: during the 75 s soak only one enemy is kept (the nearest; the others are despawned as they come), " +
             "so the damage log measures single-target damage. Off: the Test Kit's horde, a pack fight.");

@@ -1142,6 +1142,15 @@ internal static class WoundSystem
     private static float _popPaid;
 
     /// <summary>0.9.17 Soak: how many pops, their average counted ticks and payout so far.</summary>
+    /// <summary>0.9.23 matrix self-test: the pop counters back to 0 (each element measured on its own).</summary>
+    public static void DebugResetPopStats()
+    {
+        _pops = 0;
+        _popTicks = 0;
+        _popPaid = 0;
+        BurstHits = BurstTicks = SplitsMade = BouncesMade = 0;
+    }
+
     public static string DebugPopStats() => _pops == 0
         ? "no pops"
         : FormattableString.Invariant($"{_pops} pops, {(float)_popTicks / _pops:0.0} ticks counted on average, {_popPaid / _pops:0} paid on average, {BurstHits} burst hits, {BurstTicks} burst ticks, {SplitsMade} split cogs, {BouncesMade} bounces, party level {PartyLevel()}");

@@ -497,8 +497,31 @@ internal static partial class VisualSelfTest
                 ModLog.Info($"Visual self-test: scope Soak: 75 s from run time {Time.timeSinceLevelLoad:0} s at party level {WoundSystem.PartyLevel()} " +
                             $"as character {(ModConfig.SelfTestCharacter.Value >= 0 ? ModConfig.SelfTestCharacter.Value.ToString() : "Horatio")} (PopMinTicks {SpellConfig.PopMinTicks.Value}, " +
                             $"Cooldown {SpellConfig.Cooldown.Value}, BoltDamageFactor {SpellConfig.BoltDamageFactor.Value}, DotFraction {SpellConfig.DotFraction.Value}).");
+                if (ModConfig.SelfTestMatrix.Value)
+                {
+                    _el = 0;
+                    _step = 310; // 0.9.23 (Stefan: balance every element and pair)
+                    break;
+                }
+
                 _step = 301;
                 _waitUntil = real + 75f;
+                break;
+            case 310:
+                if (_el > 0)
+                    ModLog.Info($"Visual self-test: matrix element {Names[_el - 1]} ({Elements[_el - 1]}) done at run time {Time.timeSinceLevelLoad:0} s: {WoundSystem.DebugPopStats()}.");
+                if (_el >= Elements.Length - 1) // the last entry is the padding Default
+                {
+                    DebugElement = null;
+                    _step = 301;
+                    break;
+                }
+
+                DebugElement = Elements[_el] == 0 ? null : Elements[_el];
+                WoundSystem.DebugResetPopStats();
+                ModLog.Info($"Visual self-test: matrix element {Names[_el]} ({Elements[_el]}) from run time {Time.timeSinceLevelLoad:0} s.");
+                _el++;
+                _waitUntil = real + 25f;
                 break;
             case 301:
                 ModLog.Info($"Visual self-test: Soak done: {WoundSystem.DebugPopStats()} (grants '{ModConfig.SelfTestGrants.Value}').");
