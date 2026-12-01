@@ -60,6 +60,7 @@ internal static class SpellConfig
     public static ConfigEntry<int> SplitOnHit = null!, SplitGenerationsMax = null!, SizeMax = null!, BounceCount = null!;
     public static ConfigEntry<float> CritPerSize = null!, RadiusPerSize = null!, BounceDamageFactor = null!, TickDamagePerSize = null!, LateScalePerLevel = null!;
     public static ConfigEntry<int> LateScaleFrom = null!;
+    public static ConfigEntry<string> ElementProcScale = null!;
     public static ConfigEntry<float> SplitScale = null!;
 
     public static ConfigEntry<float> BoltSize = null!, BoltVisualScale = null!;
@@ -189,6 +190,10 @@ internal static class SpellConfig
             new ConfigDescription("0.9.23 (Stefan): a bigger cog's small hits do more: +this per size step above 1 (0.15 = +15 %; size 5 = +60 %).", new AcceptableValueRange<float>(0f, 2f)));
         LateScalePerLevel = cfg.Bind(W, "LateScalePerLevel", 0.1f,
             new ConfigDescription("0.9.23 (balance: it fell behind late): the wounds' damage (ticks, pop, bounces) grows this much per party level above LateScaleFrom.", new AcceptableValueRange<float>(0f, 1f)));
+        ElementProcScale = cfg.Bind(W, "ElementProcScale", "5=0.3;16=0.45;17=0.55;18=0.6;8=0.65;111=0.7;19=0.75;14=0.75",
+            "0.9.23 (balance matrix, packs at level 10, per enemy hit vs no element): the tick procs' strength per element, element=factor; unlisted = 1. " +
+            "FireLightning (5) measured 3.7x, DarkDouble (16) 2.3x, DarkFire (17) 1.9x, DarkLightning (18) 1.7x, AcidFire (8) 1.6x, AirLightning (111) 1.5x, " +
+            "AcidDark (19) and IceLightning (14) 1.45x.");
         LateScaleFrom = cfg.Bind(W, "LateScaleFrom", 10,
             new ConfigDescription("0.9.23: the party level from which LateScalePerLevel applies.", new AcceptableValueRange<int>(0, 100)));
         RadiusPerSize = cfg.Bind(W, "RadiusPerSize", 0.4f,

@@ -29,6 +29,8 @@ internal static class TickProcs
     private static float _nextCfgLook;
     private static readonly Dictionary<long, float> EarthAt = new();
     private static readonly HashSet<int> LoggedPairs = new();
+    private static string? _scaleText;
+    private static Dictionary<int, float> _scaleMap = new();
     private static int _logged;
 
     /// <summary>Per wound: the last Lightning arc and Acid poison, the corruption its ticks added.</summary>
@@ -46,6 +48,13 @@ internal static class TickProcs
         float fill = maxTicks > 0 ? Mathf.Clamp01(w.Ticks / maxTicks) : 0f;
         float s = Mathf.Lerp(SpellConfig.TickProcMin.Value, SpellConfig.TickProcMax.Value, fill);
         int v = (int)w.Payload.Element;
+        if (SpellConfig.ElementProcScale.Value != _scaleText)
+        {
+            _scaleText = SpellConfig.ElementProcScale.Value;
+            _scaleMap = ElementScale.Parse(_scaleText);
+        }
+
+        s *= ElementScale.For(_scaleMap, v); // 0.9.23: per-element trim (balance matrix)
         var st = w.Payload.Procs;
         st.Fill = fill;
 
