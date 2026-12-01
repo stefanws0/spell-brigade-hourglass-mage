@@ -535,6 +535,14 @@ internal static partial class VisualSelfTest
                     }
                 }
 
+                // 0.9.23: only the listed elements (Debug.SelfTestMatrixElements), when given
+                if (!_matrixControlDone && MatrixSkips(_el))
+                {
+                    _el++;
+                    _waitUntil = real;
+                    break;
+                }
+
                 WoundSystem.DebugResetPopStats();
                 ModLog.Info($"Visual self-test: matrix: {ClearEnemies()} enemies cleared for the next window.");
                 if (!_matrixControlDone)
@@ -1019,6 +1027,16 @@ internal static partial class VisualSelfTest
 
     private static bool _matrixControl, _matrixControlDone;
     private static int _matrixPass;
+
+    private static bool MatrixSkips(int el)
+    {
+        var list = ModConfig.SelfTestMatrixElements.Value;
+        if (string.IsNullOrWhiteSpace(list) || el < 0 || el >= Elements.Length) return false;
+        foreach (var part in list.Split(','))
+            if (int.TryParse(part.Trim(), out var v) && v == Elements[el])
+                return false;
+        return true;
+    }
     private static float _bounceSeen = -10f, _structureBefore;
     private static HealthContainer? _structure;
     private static string _structureName = "";

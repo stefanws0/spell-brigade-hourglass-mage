@@ -89,6 +89,7 @@ internal static class ModConfig
     public static ConfigEntry<int> SelfTestWatchdogMinutes = null!, SelfTestCharacter = null!, SelfTestStartLevel = null!, SelfTestSkin = null!;
     public static ConfigEntry<bool> SelfTestSingleTarget = null!, SelfTestMatrix = null!;
     public static ConfigEntry<int> SelfTestMatrixPasses = null!;
+    public static ConfigEntry<string> SelfTestMatrixElements = null!;
     public static ConfigEntry<string> SelfTestGrants = null!;
     public static ConfigEntry<bool> SkinCaptures = null!;
     public static ConfigEntry<string> SkinCaptureTour = null!;
@@ -244,6 +245,8 @@ internal static class ModConfig
             "logged with its run time, so the Test Kit's damage log gives Borrowed Time's damage per element.");
         SelfTestMatrixPasses = cfg.Bind("Debug", "SelfTestMatrixPasses", 2,
             new ConfigDescription("Developer check (balance), with SelfTestMatrix: how many times the whole element list is measured (each window after a fresh no-element control).", new AcceptableValueRange<int>(1, 5)));
+        SelfTestMatrixElements = cfg.Bind("Debug", "SelfTestMatrixElements", "",
+            "Developer check (balance), with SelfTestMatrix: only these elements (comma-separated element numbers); empty = all.");
         SelfTestSingleTarget = cfg.Bind("Debug", "SelfTestSingleTarget", false,
             "Developer check (balance), Soak scope: during the 75 s soak only one enemy is kept (the nearest; the others are despawned as they come), " +
             "so the damage log measures single-target damage. Off: the Test Kit's horde, a pack fight.");
