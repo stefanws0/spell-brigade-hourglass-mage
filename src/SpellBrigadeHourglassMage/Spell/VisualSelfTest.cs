@@ -520,6 +520,9 @@ internal static partial class VisualSelfTest
 
                 DebugElement = Elements[_el] == 0 ? null : Elements[_el];
                 WoundSystem.DebugResetPopStats();
+                // 0.9.23: the same pack for every element: the 10x-health horde piled up from 24 to 97 enemies over the
+                // run (and every later element measured stronger), so it starts again from what the horde spawns now
+                ModLog.Info($"Visual self-test: matrix: {ClearEnemies()} enemies cleared for the next element.");
                 ModLog.Info($"Visual self-test: matrix element {Names[_el]} ({Elements[_el]}) from run time {Time.timeSinceLevelLoad:0} s.");
                 _el++;
                 _waitUntil = real + 30f;
@@ -954,6 +957,37 @@ internal static partial class VisualSelfTest
                 if (p != null && p.IsOwner)
                     return p.transform.position;
         return Vector3.zero;
+    }
+
+    /// <summary>0.9.23 matrix: every enemy despawned (host), wounds cleared; the horde refills it.</summary>
+    private static int ClearEnemies()
+    {
+        int n = 0;
+        try
+        {
+            WoundSystem.DebugClearWounds();
+            var all = Enemy.AllEnemies;
+            if (all == null || !IsServer()) return 0;
+            var list = new List<Enemy>();
+            foreach (var e in all)
+                if (e != null && e.gameObject.activeInHierarchy)
+                    list.Add(e);
+            foreach (var e in list)
+            {
+                var no = e.NetworkObject;
+                if (no != null && no.IsSpawned)
+                {
+                    no.Despawn(true);
+                    n++;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("st-clear", $"Visual self-test: matrix: couldn't clear the enemies ({ex.Message}).");
+        }
+
+        return n;
     }
 
     private static float _bounceSeen = -10f, _structureBefore;
