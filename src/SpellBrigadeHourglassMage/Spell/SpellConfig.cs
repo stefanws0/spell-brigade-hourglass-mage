@@ -190,11 +190,11 @@ internal static class SpellConfig
             new ConfigDescription("0.9.23 (Stefan): a bigger cog's small hits do more: +this per size step above 1 (0.15 = +15 %; size 5 = +60 %).", new AcceptableValueRange<float>(0f, 2f)));
         LateScalePerLevel = cfg.Bind(W, "LateScalePerLevel", 0.1f,
             new ConfigDescription("0.9.23 (balance: it fell behind late): the wounds' damage (ticks, pop, bounces) grows this much per party level above LateScaleFrom.", new AcceptableValueRange<float>(0f, 1f)));
-        ElementDamageScale = cfg.Bind(W, "ElementDamageScale", "2=1.22;4=0.63;5=0.41;8=0.52;9=0.74;11=1.2;14=0.9;15=0.92;16=0.67;17=0.83;18=0.57;20=1.23;101=0.89;102=1.4;104=0.87;106=0.64;110=0.85;111=0.42;112=0.73;115=0.62",
+        ElementDamageScale = cfg.Bind(W, "ElementDamageScale", "1=1.22;10=1.31;6=1.1;15=0.96;101=0.92;103=1.29;2=1.89;4=0.82;5=0.53;7=1.59;8=0.68;11=1.87;13=1.16;16=0.88;18=0.75;19=1.18;20=1.92;102=2.8;105=1.32;106=0.84;107=1.49;108=1.05;111=0.55;113=1.59;114=1.37;115=0.81",
             "0.9.23 (balance matrix with a no-element control before every element, packs at level 10): a per-element factor on the wound's damage " +
-            "(small hits, tick procs, bounces, pop), element=factor; unlisted = 1. Strong pairs trimmed toward ~1.2x a plain cog " +
-            "(FireLightning and AirLightning measured ~3x, DarkLightning 2.3x, AcidFire 2.5x ...), weak doubles lifted (EarthDouble 0.5x, FireDouble/IceDouble/DarkIce ~0.75x). " +
-            "Lightning (1.3x) left a bit strong on purpose.");
+            "(small hits, tick procs, bounces, pop), element=factor; unlisted = 1. Targets vs a plain cog: singles 1.1-1.35x, doubles and pairs (two infusions) 1.4-1.7x, " +
+            "Lightning pairs at the top; only pairs above ~1.8x trimmed (FireLightning and AirLightning measured ~3x, DarkLightning 2.3x, AcidFire 2.5x, EarthAir, " +
+            "EarthLightning, LightningDouble ~2x, DarkDouble 1.9x), the weak ones lifted (EarthDouble 0.5x, FireDouble/IceDouble/DarkIce ~0.75x).");
         ElementProcScale = cfg.Bind(W, "ElementProcScale", "",
             "Superseded by ElementDamageScale (kept empty): an extra factor on the tick procs' strength only, element=factor; unlisted = 1. " +
             "FireLightning (5) measured 3.7x, DarkDouble (16) 2.3x, DarkFire (17) 1.9x, DarkLightning (18) 1.7x, AcidFire (8) 1.6x, AirLightning (111) 1.5x, " +
