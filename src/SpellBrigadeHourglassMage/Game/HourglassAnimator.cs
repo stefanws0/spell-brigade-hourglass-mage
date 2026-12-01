@@ -75,6 +75,15 @@ public class HourglassAnimator : MonoBehaviour
         _mixer.PlayFlip();
     }
 
+    /// <summary>0.8.16 capture aid (the skin tour's "flip"): shows the Flip held at <paramref name="seconds"/>; a
+    /// negative value lets go.</summary>
+    public void HoldFlip(float seconds)
+    {
+        if (!Init() || _flip == null) return;
+        _shot = _flip;
+        _mixer.HoldFlip(seconds);
+    }
+
     /// <summary>
     /// Last Grain on a skin with moving parts: clock hands spin back and stand still for <paramref name="hold"/> s, a
     /// candle flame flares gold for as long, a cuckoo pops out of its house.

@@ -3,6 +3,8 @@
 #   python tools/stretch_check.py assets/HourglassMage_<Key>.hgm assets/HourglassMage_<Key>.hga [clip,clip] [--frames]
 # Per clip: the worst edge stretch (posed length / rest length) over all frames, the frame and the bone it sits on,
 # and how many edges pass 1.5x while growing more than GROW. --frames lists every frame's worst value.
+# --box x0,x1,z0,z1[,ymax] (repeatable) checks only the edges with an end inside one of these boxes (rest pose, Blender
+# axes; ymax keeps to the front), e.g. the Pocket Watch's chain: --box -0.6,-0.25,0.88,2.0,-0.12 --box -0.3,-0.05,1.6,2.0
 import sys, struct
 import numpy as np
 
@@ -60,11 +62,19 @@ def main():
     hgm, hga = sys.argv[1], sys.argv[2]
     want = sys.argv[3].split(',') if len(sys.argv) > 3 and not sys.argv[3].startswith('--') else None
     per_frame = '--frames' in sys.argv
+    boxes = [tuple(map(float, sys.argv[i + 1].split(','))) for i, a in enumerate(sys.argv) if a == '--box']
     names, V, I = read_hgm(hgm); bones, clips = read_hga(hga)
     bn = [b[0] for b in bones]; remap = np.array([bn.index(n) for n in names])
     E = np.unique(np.sort(np.r_[I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]], 1), axis=0)
     rest = np.linalg.norm(V['p'][E[:, 0]] - V['p'][E[:, 1]], axis=1)
     ok = rest > 0.004                               # welded seams and tiny edges say nothing
+    if boxes:
+        x, y, z = V['p'][:, 0], V['p'][:, 1], V['p'][:, 2]
+        inb = np.zeros(len(V), bool)
+        for bx in boxes:
+            x0, x1, z0, z1 = bx[:4]; ymax = bx[4] if len(bx) > 4 else 9.0
+            inb |= (x >= x0) & (x <= x1) & (z >= z0) & (z <= z1) & (y <= ymax)
+        ok &= inb[E[:, 0]] | inb[E[:, 1]]
     dom = V['b'][np.arange(len(V)), V['w'].argmax(1)]
     for cname, frames in clips.items():
         if want and cname not in want: continue

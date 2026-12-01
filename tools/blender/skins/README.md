@@ -14,7 +14,8 @@ Blender 5.3; `W` = `Documents/SpellBrigadeRefs/meshy/skins/<candle|cuckoo>/work`
    then export_hgm (`ClockHands` -> `CuckooHands`); `blender -b $W/s3_rigged.blend -P cuckoo_bird.py -- $A $W/s5_bird.blend`
    then export_hgm (`CuckooBird`).
 5. All three skins (0.8.3): `sh build_menu.sh <PocketWatch|Candle|Cuckoo> <rigged.blend> $W` runs `weight_cleanup.py`
-   (rigid gloves, narrow armpit tube, the Cuckoo's vest off the arms), then the select-screen clips (the Pocket Watch:
+   (rigid gloves, narrow armpit tube, the Cuckoo's vest off the arms; the Pocket Watch then `chain_follow.py`, 0.8.16:
+   its chain freed from the watch's side and blended head-to-chest so it follows the Flip), then the select-screen clips (the Pocket Watch:
    `menuidle_lower.py -25 -50 0.5` on Horatio's clips; Candle and Cuckoo: their own `menu_candle.py` / `menu_cuckoo.py`
    written with `anim_kit.py`), exports the .hgm and .hga and runs `tools/stretch_check.py` on every frame of every clip.
    The texture is not re-exported (the UVs do not change), so the Candle's drip-shifted map stays.

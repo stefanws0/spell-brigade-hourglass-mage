@@ -13,7 +13,8 @@ using UnityEngine;
 /// (the move input is set the way the game's own tests do), then standing again. It puts the save's selected character
 /// and skins back and quits the game. Gives up and quits after 8 minutes.
 /// Value: "menus,1002" = lobby and select tour, then a run as skin 1002; "menus=1001,1003" = the lobby and select tour
-/// for skin 1001 only, then a run as 1003; "1003" = only a run as skin 1003.
+/// for skin 1001 only, then a run as 1003; "1003" = only a run as skin 1003. "flip" (0.8.16) adds, at the start of the
+/// run, the Flip held at six moments of the head's turn, each shot from the gameplay camera and from close by.
 /// </summary>
 internal static class SkinCaptureTour
 {
@@ -22,7 +23,7 @@ internal static class SkinCaptureTour
     private static Phase _phase = Phase.Menu;
     private static bool _parsed, _menus;
     private static int _menusOnly;
-    private static bool _outfit;
+    private static bool _outfit, _flipShots;
     private static int _runSkin;
     private static float _start = -1f, _seen = -1f, _nextTry, _nextLook;
     private static readonly List<(float at, Action act)> Steps = new();
@@ -114,6 +115,7 @@ internal static class SkinCaptureTour
             var p = part.Trim();
             if (p.Equals("menus", StringComparison.OrdinalIgnoreCase)) _menus = true;
             else if (p.Equals("outfit", StringComparison.OrdinalIgnoreCase)) _outfit = true;
+            else if (p.Equals("flip", StringComparison.OrdinalIgnoreCase)) _flipShots = true;
             else if (p.StartsWith("menus=", StringComparison.OrdinalIgnoreCase) && int.TryParse(p.Substring(6), out var only)) { _menus = true; _menusOnly = only; }
             else if (int.TryParse(p, out var id) && Skins.IsOurs(id)) _runSkin = id;
         }
@@ -293,6 +295,7 @@ internal static class SkinCaptureTour
         ModLog.Info($"Skin tour: run as {key}; player motor {(_motor != null ? "found" : "missing")}.");
         Steps.Add((t, () => Shoot($"run_{key}_idle_a")));
         Steps.Add((t + 1.5f, () => Shoot($"run_{key}_idle_b")));
+        if (_flipShots) t = BuildFlipSteps(t + 2f, me, key) - 2f;
         Steps.Add((t + 2f, () => { _moveFrom = Time.realtimeSinceStartup; _moveUntil = _moveFrom + 7f; }));
         Steps.Add((t + 3.5f, () => Shoot($"run_{key}_move_a")));
         Steps.Add((t + 4.1f, () => Shoot($"run_{key}_move_b")));
@@ -300,6 +303,54 @@ internal static class SkinCaptureTour
         Steps.Add((t + 7.3f, () => Shoot($"run_{key}_move_d")));
         Steps.Add((t + 10.5f, () => Shoot($"run_{key}_stop")));
         Steps.Add((t + 12f, () => Finish("done")));
+    }
+
+    /// <summary>Flip frames 8-13 at 30 fps: the head's turn against the chest (90 deg at 9.5, 180 at 11).</summary>
+    private static readonly int[] FlipFrames = { 8, 9, 10, 11, 12, 13 };
+
+    private static float BuildFlipSteps(float t, GameplayPlayerIdentity me, string key)
+    {
+        foreach (var f in FlipFrames)
+        {
+            float at = f / 30f;
+            Steps.Add((t, () =>
+            {
+                var anim = PlayerAnimator(me);
+                anim?.HoldFlip(at);
+                ModLog.Info($"Skin tour: Flip held at frame {f} ({(anim != null ? "on " + anim.gameObject.name : "no animator found")}).");
+            }));
+            Steps.Add((t + 0.2f, () => Shoot($"run_{key}_flip_{f:00}")));
+            Steps.Add((t + 0.35f, () => CloseShot(me, $"run_{key}_flip_{f:00}_close")));
+            t += 0.5f;
+        }
+        Steps.Add((t, () => PlayerAnimator(me)?.HoldFlip(-1f)));
+        ModLog.Info($"Skin tour: {FlipFrames.Length} Flip frames held for shots.");
+        return t + 0.5f;
+    }
+
+    /// <summary>Our model's animator on the local player: the identity object is not the player's root, so search
+    /// from the player motor's root (found at the start of the run).</summary>
+    private static HourglassAnimator? PlayerAnimator(GameplayPlayerIdentity me) =>
+        OwnRig.FindAnimatorBelow(_motor != null ? _motor.transform.root : me.transform.root);
+
+    /// <summary>The gameplay camera moved for one render to about 2.5 m in front of the head, then put back.</summary>
+    private static void CloseShot(GameplayPlayerIdentity me, string tag)
+    {
+        var cam = Camera.main;
+        if (cam == null) { Shoot(tag); return; }
+        var tr = cam.transform;
+        Vector3 p0 = tr.position; Quaternion r0 = tr.rotation;
+        try
+        {
+            var body = PlayerAnimator(me)?.transform ?? me.transform;
+            var head = body.position + Vector3.up * 1.2f;
+            var back = p0 - head; back.y = 0f;
+            var dir = (back.sqrMagnitude > 1e-4f ? back.normalized : Vector3.back) * 2.2f + Vector3.up * 1.0f;
+            tr.position = head + dir;
+            tr.rotation = Quaternion.LookRotation(head - tr.position, Vector3.up);
+            Shoot(tag);
+        }
+        finally { tr.position = p0; tr.rotation = r0; }
     }
 
     /// <summary>Moves the player in a slow circle (about 7 s per turn), so the camera sees each side.</summary>
