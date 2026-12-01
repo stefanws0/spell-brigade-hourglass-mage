@@ -499,6 +499,7 @@ internal static partial class VisualSelfTest
                             $"Cooldown {SpellConfig.Cooldown.Value}, BoltDamageFactor {SpellConfig.BoltDamageFactor.Value}, DotFraction {SpellConfig.DotFraction.Value}).");
                 if (ModConfig.SelfTestMatrix.Value)
                 {
+                    KitHold(true); // 0.9.23: no end boss, no elite waves during the measurement (Test Kit 0.3.22+)
                     _el = 0;
                     SpellBrigadeHourglassMage.Game.LevelFreezePatch.Frozen = true; // the same level for every element
                     _step = 310; // 0.9.23 (Stefan: balance every element and pair)
@@ -533,6 +534,7 @@ internal static partial class VisualSelfTest
                     else
                     {
                         DebugElement = null;
+                        KitHold(false);
                         _step = 301;
                         break;
                     }
@@ -1080,6 +1082,24 @@ internal static partial class VisualSelfTest
         if (ModPairs.Halves(v) is { } mp) return N(mp.First) + "+" + N(mp.Second);
         if (ElementLook.Split(v) is { } sp) return N(sp.First) + "+" + N(sp.Second);
         return "None";
+    }
+
+    /// <summary>0.9.23: SpellBrigadeTestKit.SelfTestApi.HoldBoss/HoldElites(bool) by reflection (Test Kit 0.3.22+).</summary>
+    public static void KitHold(bool on)
+    {
+        try
+        {
+            var t = Type.GetType("SpellBrigadeTestKit.SelfTestApi, SpellBrigadeTestKit");
+            var b = t?.GetMethod("HoldBoss", new[] { typeof(bool) });
+            var e = t?.GetMethod("HoldElites", new[] { typeof(bool) });
+            b?.Invoke(null, new object[] { on });
+            e?.Invoke(null, new object[] { on });
+            ModLog.Info($"Visual self-test: matrix: Test Kit boss/elite hold {(on ? "on" : "off")} ({(b != null && e != null ? "done" : "not available: needs Test Kit 0.3.22")}).");
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("st-kithold", $"Visual self-test: matrix: Test Kit hold failed ({ex.InnerException?.Message ?? ex.Message}).");
+        }
     }
 
     private static System.Reflection.MethodInfo? _kitForce;

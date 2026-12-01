@@ -24,6 +24,7 @@ internal static class SelfTestAutoRun
     /// </summary>
     public static void RestoreAndQuit()
     {
+        if (ModConfig.SelfTestMatrix.Value) SpellBrigadeHourglassMage.Spell.VisualSelfTest.KitHold(false);
         RestoreCharacter();
         try
         {
