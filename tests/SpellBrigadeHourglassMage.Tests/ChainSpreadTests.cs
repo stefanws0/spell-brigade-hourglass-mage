@@ -75,7 +75,7 @@ public class ChainSpreadTests
         Assert.Equal(7, WoundVariants.CogsPerHit(2, WoundVariants.Generations(1, 3)));
         Assert.Equal(15, WoundVariants.CogsPerHit(2, WoundVariants.Generations(2, 3)));
         Assert.Equal(31, WoundVariants.CogsPerHit(2, WoundVariants.Generations(3, 3)));
-        Assert.Equal(3, WoundVariants.MaxStacks(WoundVariants.ExtraCog, 3));
+        Assert.Equal(1, WoundVariants.MaxStacks(WoundVariants.ExtraCog, 3));
         Assert.Equal(1, WoundVariants.MaxStacks(WoundVariants.Chain, 3));
     }
 

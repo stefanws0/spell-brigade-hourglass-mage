@@ -259,7 +259,7 @@ internal static class WoundSystem
             var cog = w.Payload.Cog;
             if (cog == null) continue;
             // the self-test parks the cogs (they stop following their enemy) for the flicker frames
-            cog.Update(VisualSelfTest.DebugFill ?? WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp), now, dt,
+            cog.Update(VisualSelfTest.DebugFill ?? Math.Max(WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp), CogSize.Fill(w.Size, MaxSize(w.Owner))), now, dt,
                 VisualSelfTest.ParkCogs ? null : Above(w.Payload, cog.HalfThickness));
         }
     }
@@ -302,7 +302,18 @@ internal static class WoundSystem
             if (splitGen > 0) w.Scale = WoundVariants.SplitScale(splitGen, SpellConfig.SplitScale.Value); // 0.5, 0.25, ...
         }
 
-        // 0.9.23 (Stefan): smaller cogs spring out of a fresh hit to the nearest enemies without a cog; +1 Split adds generations
+        // 0.9.23 (Stefan: the cogs are the attack): a Borrowed Time hit on a cog grows it one size step
+        if (!isNew)
+        {
+            int before = w.Size;
+            w.Size = CogSize.Grow(w.Size, MaxSize(owner));
+            if (w.Size > before) w.Payload.Cog?.Hit();
+        }
+
+        // 0.9.23: the thrown cog bounces on, enemy to enemy (each bounce a hit: a cog or a size step)
+        if (directHit && SpellConfig.BounceCount.Value > 0) Safe("bounce", () => BounceOn(w, SpellConfig.BounceCount.Value, now));
+
+        // 0.9.23 (Stefan): smaller cogs spring out of a fresh hit to the nearest enemies without a cog (off by default)
         int picks = WoundUpgrades.Stacks(owner, WoundVariants.ExtraCog);
         int splits = WoundVariants.Splits(isNew ? w.Payload.SplitGen : -1, isNew, SpellConfig.SplitOnHit.Value, picks, SpellConfig.SplitGenerationsMax.Value);
         if (splits > 0) Safe("split", () => SplitFrom(w, splits, now));
@@ -391,7 +402,10 @@ internal static class WoundSystem
         try
         {
             // 0.9.3 (balance): the small hits set off no element effect (Element None) and never roll a crit
-            Strike(hb, hc, WoundInfo(w.Owner, id.Stats, dmg, ElementType.None, rollCrit: false));
+            // 0.9.23: a bigger cog's small hits crit more (the player's crit chance + CritPerSize per step)
+            var dotInfo = WoundInfo(w.Owner, id.Stats, dmg, ElementType.None, rollCrit: true);
+            dotInfo.CriticalChance = CogSize.AddChance(dotInfo.CriticalChance, CogSize.CritBonus(w.Size, SpellConfig.CritPerSize.Value));
+            Strike(hb, hc, dotInfo);
             w.Payload.LastTick = dmg;
             // 0.9.6: and the tick's mini element effect, growing with the fill (TickProcs)
             if (SpellConfig.TickProcs.Value && Alive(hc)) TickProcs.Run(w, dmg, w.Owner, id.Stats, _s.MaxTicks, Time.time);
@@ -480,7 +494,13 @@ internal static class WoundSystem
         try
         {
             var info = WoundInfo(w.Owner, playerStats, amount, w.Payload.Element, rollCrit: true);
-            if (SpellConfig.PayoutAsCrit.Value)
+            // 0.9.23: the pop rolls its crit (the player's chance + CritPerSize per size step): the game's crit number and bonus
+            info.CriticalChance = CogSize.AddChance(info.CriticalChance, CogSize.CritBonus(w.Size, SpellConfig.CritPerSize.Value));
+            if (SpellConfig.PopRollsCrit)
+            {
+                // the game's Hit rolls it
+            }
+            else if (SpellConfig.PayoutAsCrit.Value)
             {
                 // a certain crit, its damage bonus cancelled: the game's crit number, the same amount
                 // the game's values are percentages (0.8.1 log: CriticalChance 26, CriticalDamage 182): a 100 % chance,
@@ -504,7 +524,9 @@ internal static class WoundSystem
             Paying = false;
         }
 
-        if (SpellConfig.PopBurstFactor.Value > 0f) Safe("pop burst", () => PopBurst(w, target, at, amount * SpellConfig.PopBurstFactor.Value, playerStats));
+        // 0.9.23 (Stefan): the explosion is the red upgrade (Explosion, 207): no area hit without it
+        if (SpellConfig.PopBurstFactor.Value > 0f && WoundUpgrades.Has(w.Owner, WoundVariants.ExtraCog))
+            Safe("pop burst", () => PopBurst(w, target, at, amount * SpellConfig.PopBurstFactor.Value, playerStats));
 
         LastPopAt = Time.time;
         if (ModPairs.HasEarth((int)w.Payload.Element)) EarthPops.Add((at, Time.time)); // 0.9.23: Earth pairs too
@@ -528,7 +550,7 @@ internal static class WoundSystem
     private static void PopBurst(Wound<Refs> w, HealthContainer target, Vector3 at, float damage, IPlayerStats stats)
     {
         if (damage <= 0f) return;
-        float r = SpellConfig.PopBurstRadius.Value;
+        float r = CogSize.Radius(w.Size, SpellConfig.PopBurstRadius.Value, SpellConfig.RadiusPerSize.Value); // 0.9.23: bigger cog, wider pop
         var hits = new List<(Hitbox? Hb, HealthContainer H)>();
         foreach (var (h, e, _) in Around(at, r))
         {
@@ -614,6 +636,52 @@ internal static class WoundSystem
         if (made == 0 && _loggedChain++ < 40) ModLog.Info($"Borrowed Time: Chain: cast {w.CastId} ends at depth {w.Depth} (no enemy left to bounce to).");
     }
 
+    /// <summary>0.9.23: the biggest size <paramref name="owner"/>'s cogs may grow to (SizeMax, +2 per "+2 Max Size" pick).</summary>
+    public static int MaxSize(ulong owner) =>
+        CogSize.Max(SpellConfig.SizeMax.Value, 0, 0, 0); // 0.9.23 (Stefan): sizes 1-5; the red is Explosion, not a bigger max
+
+    private static int _loggedBounces;
+    public static int BouncesMade;
+
+    /// <summary>0.9.23: the cog flies on from <paramref name="w"/>'s enemy to the nearest enemy this cast hasn't hit (enemies first).</summary>
+    private static void BounceOn(Wound<Refs> w, int left, float now)
+    {
+        if (left <= 0) return;
+        var (h, _) = Nearest(Pos(w.Payload), WoundVariants.ChainRange, except: w.Enemy, skipWounded: false, cast: w.CastId);
+        if (h == null) return;
+        Visited.Add((w.CastId, Key(h)));
+        var from = Pos(w.Payload) + Vector3.up * 0.8f;
+        WoundUpgrades.ExtraCogs.ThrowBounce(w.Owner, from, h, w.Payload.Element, w.CastId, left);
+        CogSync.HostFlight(from, h, 0);
+        BouncesMade++;
+        if (_loggedBounces++ < 4) ModLog.Info($"Borrowed Time: bounce from '{w.Payload.Health.gameObject.name}' to '{h.gameObject.name}' ({left} left, cast {w.CastId}).");
+    }
+
+    /// <summary>0.9.23: a bounce arrived: its hit (BounceDamageFactor x the cog's damage, the element's effect), then a cog or a size step, then on.</summary>
+    public static void OnBounceArrive(HealthContainer hc, ulong owner, ElementType element, long cast, int left, float now)
+    {
+        if (!Alive(hc)) return;
+        var id = Horatios.Get(owner);
+        if (id?.Stats != null && SpellConfig.BounceDamageFactor.Value > 0f)
+        {
+            float dmg = id.stats.GetSpellValue(Horatios.Host, StatType.Damage) * SpellConfig.BounceDamageFactor.Value;
+            Paying = true;
+            try
+            {
+                Strike(HitboxOf(hc, FindEnemy(hc)), hc, WoundInfo(owner, id.Stats, dmg, element, rollCrit: true));
+            }
+            finally
+            {
+                Paying = false;
+            }
+        }
+
+        if (!Alive(hc)) return;
+        OnCogHit(hc, owner, now, element, cast);
+        var w = Book.Get(Key(hc));
+        if (w != null && left - 1 > 0) Safe("bounce", () => BounceOn(w, left - 1, now));
+    }
+
     private static int _loggedSplits;
     public static int SplitsMade;
 
@@ -639,7 +707,8 @@ internal static class WoundSystem
     /// <summary>0.9.23 option B: a Lightning tick arc reached <paramref name="hc"/>: plant a small cog there (see <see cref="WoundVariants.ArcPlants"/>).</summary>
     public static void OnArcBounce(Wound<Refs> source, HealthContainer hc, float now)
     {
-        if (!WoundVariants.ArcPlants(SpellConfig.LightningArcCogs.Value, source.Payload.ArcCog, Book.Has(Key(hc))) || !Alive(hc)) return;
+        // 0.9.23: a tick arc plants a cog, or grows the one there (not from an arc-planted cog: no spreading loop)
+        if (!SpellConfig.LightningArcCogs.Value || source.Payload.ArcCog || !Alive(hc)) return;
         OnCogHit(hc, source.Owner, now, source.Payload.Element, source.CastId, 0, arcCog: true);
     }
 
@@ -704,7 +773,7 @@ internal static class WoundSystem
             if (e == null || cog == null) continue;
             var at = cog.Position;
             var off = at - e.transform.position;
-            float fill = VisualSelfTest.DebugFill ?? WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp);
+            float fill = VisualSelfTest.DebugFill ?? Math.Max(WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp), CogSize.Fill(w.Size, MaxSize(w.Owner)));
             into.Add(new CogEvent
             {
                 Kind = CogEventKind.State, Enemy = e.NetworkObjectId, Element = (ushort)(int)w.Payload.Element, Fill = CogEvent.FillByte(fill),
@@ -1074,7 +1143,7 @@ internal static class WoundSystem
     /// <summary>0.9.17 Soak: how many pops, their average counted ticks and payout so far.</summary>
     public static string DebugPopStats() => _pops == 0
         ? "no pops"
-        : FormattableString.Invariant($"{_pops} pops, {(float)_popTicks / _pops:0.0} ticks counted on average, {_popPaid / _pops:0} paid on average, {BurstHits} burst hits, {BurstTicks} burst ticks, {SplitsMade} split cogs, party level {PartyLevel()}");
+        : FormattableString.Invariant($"{_pops} pops, {(float)_popTicks / _pops:0.0} ticks counted on average, {_popPaid / _pops:0} paid on average, {BurstHits} burst hits, {BurstTicks} burst ticks, {SplitsMade} split cogs, {BouncesMade} bounces, party level {PartyLevel()}");
 
     /// <summary>0.9.17 self-test: the centre and radius of the live cog with the most ticks (null: none).</summary>
     public static (Vector3 Centre, float Radius)? DebugFullestCog()

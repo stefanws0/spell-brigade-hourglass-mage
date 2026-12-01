@@ -1,0 +1,29 @@
+namespace SpellBrigadeHourglassMage.Spell;
+
+using System;
+
+/// <summary>
+/// 0.9.23 (Stefan: the overhead cogs are THE attack): every Borrowed Time hit puts a cog on an enemy or grows its cog
+/// one size step (1 .. SizeMax; the red "+2 Max Size" adds 2 per pick). A bigger cog crits more on its ticks and pop
+/// and its pop bursts wider. Pure, tested.
+/// </summary>
+public static class CogSize
+{
+    /// <summary>The largest size: <paramref name="sizeMax"/> + <paramref name="perPick"/> per pick (picks capped at <paramref name="maxPicks"/>).</summary>
+    public static int Max(int sizeMax, int picks, int perPick, int maxPicks) =>
+        Math.Max(1, sizeMax) + Math.Max(0, perPick) * Math.Max(0, Math.Min(picks, Math.Max(0, maxPicks)));
+
+    public static int Grow(int size, int max) => Math.Min(Math.Max(1, max), Math.Max(1, size) + 1);
+
+    /// <summary>Extra crit chance (0..1) of a cog of <paramref name="size"/>: <paramref name="perStep"/> per step above 1.</summary>
+    public static float CritBonus(int size, float perStep) => Math.Max(0f, perStep) * Math.Max(0, size - 1);
+
+    /// <summary>The pop burst's radius: <paramref name="radiusBase"/> + <paramref name="perStep"/> per step above 1.</summary>
+    public static float Radius(int size, float radiusBase, float perStep) => Math.Max(0f, radiusBase) + Math.Max(0f, perStep) * Math.Max(0, size - 1);
+
+    /// <summary>How grown the cog looks, 0..1 over sizes 1 .. <paramref name="visualMax"/>.</summary>
+    public static float Fill(int size, int visualMax) => visualMax <= 1 ? 1f : Math.Max(0f, Math.Min(1f, (size - 1f) / (visualMax - 1f)));
+
+    /// <summary>A crit chance in the game's scale (percent when above 1.5) plus a bonus fraction.</summary>
+    public static float AddChance(float gameChance, float bonus) => gameChance > 1.5f ? gameChance + bonus * 100f : gameChance + bonus;
+}

@@ -17,6 +17,9 @@ public sealed class Wound<T>
     public int Ticks;
     public float TickDamage;
 
+    /// <summary>0.9.23: the cog's size step (1 .. max): every Borrowed Time hit on it grows it one step.</summary>
+    public int Size = 1;
+
     /// <summary>HitTicks, 0.9.22 co-op: part ticks from teammates' hits (Wound.OtherPlayerTickWeight), whole ones move to Ticks.</summary>
     public float TickCredit;
 
@@ -154,7 +157,7 @@ public static class WoundVariants
         Overkill => "Overkill",
         Chain => "Chain",
         Haste => "Haste",
-        ExtraCog => "+1 Split",
+        ExtraCog => "Explosion",
         _ => "?",
     };
 
@@ -163,12 +166,12 @@ public static class WoundVariants
         Overkill => "When a wounded enemy dies early, its cog jumps to the nearest enemy within 4 m, keeping what it recorded; its timer starts again.",
         Chain => "When a wound pops, its cog splits on to the 2 nearest enemies without a cog (60% as much each), up to 2 times; when a wounded enemy dies early, its cog moves on to the nearest one, keeping its ticks.",
         Haste => "Each cast also throws a cog at a teammate: +25% cast speed for 3 s. Solo: each pop hastes you for 1.5 s.",
-        ExtraCog => "The cogs that spring out of a hit split into 2 again: one more generation per pick (up to 3), each half as strong.",
+        ExtraCog => "A popping cog explodes, hitting the enemies around it; the bigger the cog, the wider the blast.",
         _ => "",
     };
 
     /// <summary>How often a red upgrade can be picked: +1 Split up to <paramref name="splitMax"/> (0.9.23), the rest once.</summary>
-    public static int MaxStacks(int v, int splitMax = 3) => v == ExtraCog ? System.Math.Max(1, splitMax) : 1;
+    public static int MaxStacks(int v, int splitMax = 3) => 1; // 0.9.23: Explosion (was +1 Split, +1 cog) is one pick too
 
     /// <summary>
     /// 0.9.23 (Stefan: "2 cogs springing out of the enemy hit"): how many smaller cogs spring out of a fresh direct

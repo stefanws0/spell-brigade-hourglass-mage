@@ -207,7 +207,7 @@ internal static class WoundUpgrades
             d.hideFlags = HideFlags.DontUnloadUnusedAsset;
             d.Configuration = hostCfg;
             d.SpellVariant = (SpellVariant)v;
-            d.RepeatAmount = WoundVariants.MaxStacks(v, SpellConfig.SplitGenerationsMax.Value);
+            d.RepeatAmount = WoundVariants.MaxStacks(v, SpellConfig.SplitGenerationsMax.Value); // +2 Max Size: 3 picks
             d.UsesDynamicRepeatLogic = false;
             d.HideForSinglePlayer = false;
             d.StatModifiers = new Il2CppSystem.Collections.Generic.List<StaticStatModifier>();
@@ -321,6 +321,7 @@ internal static class WoundUpgrades
             // 0.9.22 cog sync: a client's show-only flight follows a transform (its enemy), not a health container
             public bool Follows;
             public int SplitGen = -1; // 0.9.23: a split cog of this generation (-1: not a split cog)
+            public int BounceLeft; // 0.9.23: a bounce (bounces left including this one; 0: not a bounce)
             public Transform? Follow;
             public Vector3 LastTo;
         }
@@ -367,6 +368,21 @@ internal static class WoundUpgrades
             to.y = 0f;
             var side = Quaternion.Euler(0f, index % 2 == 0 ? 25f : -25f, 0f) * to - to; // springing out to either side
             Live.Add(new Flight { T = go.transform, Target = target, From = from, Side = side * 0.5f + Vector3.up * 0.6f, Start = Time.time, Owner = owner, Cast = cast, Element = element, SplitGen = gen });
+        }
+
+        /// <summary>0.9.23: the thrown cog bouncing on to <paramref name="target"/> (a short low arc; a hit on arrival).</summary>
+        public static void ThrowBounce(ulong owner, Vector3 from, HealthContainer target, ElementType element, long cast, int left)
+        {
+            var go = new GameObject("HourglassMage_BounceHit");
+            var cog = FrameMeshes.Get(FrameMeshes.CogName);
+            if (cog != null)
+            {
+                var body = MeshBuild.Part(go.transform, "Cog", cog, FrameMeshes.Material(FrameMeshes.CogName), Vector3.zero);
+                body.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                body.localScale = Vector3.one * (SpellConfig.BoltSize.Value / 2f);
+            }
+
+            Live.Add(new Flight { T = go.transform, Target = target, From = from, Side = Vector3.up * 0.5f, Start = Time.time, Owner = owner, Cast = cast, Element = element, BounceLeft = left });
         }
 
         /// <summary>A cog flying from <paramref name="from"/> to <paramref name="target"/> for show only (Chain bounces, Overkill jumps).</summary>
@@ -428,7 +444,8 @@ internal static class WoundUpgrades
                 bool gone = f.Target == null || f.Target.WasCollected || f.Target.CurrentHealth <= 0f || f.Cast < 0 && u >= 1f;
                 if (u >= 1f || gone)
                 {
-                    if (!gone) WoundSystem.OnCogHit(f.Target, f.Owner, now, f.Element, f.Cast, splitGen: f.SplitGen);
+                    if (!gone && f.BounceLeft > 0) WoundSystem.OnBounceArrive(f.Target, f.Owner, f.Element, f.Cast, f.BounceLeft, now);
+                    else if (!gone) WoundSystem.OnCogHit(f.Target, f.Owner, now, f.Element, f.Cast, splitGen: f.SplitGen);
                     if (f.T != null) UObject.Destroy(f.T.gameObject);
                     Live.RemoveAt(i);
                     continue;

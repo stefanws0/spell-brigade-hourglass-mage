@@ -57,11 +57,15 @@ internal static class SpellConfig
     public static ConfigEntry<int> ChainFanOut = null!;
     public static ConfigEntry<bool> ChainCarriesOnDeath = null!, LightningArcCogs = null!;
     public static ConfigEntry<float> ArcCogScale = null!;
-    public static ConfigEntry<int> SplitOnHit = null!, SplitGenerationsMax = null!;
+    public static ConfigEntry<int> SplitOnHit = null!, SplitGenerationsMax = null!, SizeMax = null!, BounceCount = null!;
+    public static ConfigEntry<float> CritPerSize = null!, RadiusPerSize = null!, BounceDamageFactor = null!;
     public static ConfigEntry<float> SplitScale = null!;
 
     public static ConfigEntry<float> BoltSize = null!, BoltVisualScale = null!;
     public static ConfigEntry<bool> SoftTrail = null!;
+
+    /// <summary>0.9.23: the pop rolls a real crit (the size bonus included) instead of the shown-only crit of PayoutAsCrit.</summary>
+    public static bool PopRollsCrit => true;
     public static ConfigEntry<float> LightningArcEvery = null!;
     public static ConfigEntry<float> BoltSpin = null!;
     public static ConfigEntry<float> StuckSizeMin = null!, StuckSizeMax = null!;
@@ -141,10 +145,10 @@ internal static class SpellConfig
             new ConfigDescription("0.9.22: the least time between two Lightning, Acid or Air tick procs of one wound, in seconds (0 = every tick; 0.9.6-0.9.21: 1).", new AcceptableValueRange<float>(0f, 5f)));
         TickPairFactor = cfg.Bind(W, "TickPairFactor", 1.0f,
             new ConfigDescription("0.9.22: a pair combo's tick procs: each of its two elements at this x the single's strength (0.9.6-0.9.21: 0.7).", new AcceptableValueRange<float>(0f, 2f)));
-        PopBurstFactor = cfg.Bind(W, "PopBurstFactor", 0f,
-            new ConfigDescription("0.9.22: the pop's area burst: every other enemy within PopBurstRadius takes this x the pop (one hit of the cast's element, tagged: " +
+        PopBurstFactor = cfg.Bind(W, "PopBurstFactor", 0.3f,
+            new ConfigDescription("0.9.23: with the red Explosion only (Stefan): the pop's area burst: every other enemy within PopBurstRadius (+RadiusPerSize per size step) takes this x the pop (one hit of the cast's element, tagged: " +
                                   "it sticks no cog and counts no tick by itself) and its own cog, if it has one, gains 1 tick. 0 = no burst.", new AcceptableValueRange<float>(0f, 2f)));
-        PopBurstRadius = cfg.Bind(W, "PopBurstRadius", 2f,
+        PopBurstRadius = cfg.Bind(W, "PopBurstRadius", 1f,
             new ConfigDescription("0.9.22: the pop's area burst radius, in metres.", new AcceptableValueRange<float>(0f, 10f)));
         PopFactor = cfg.Bind(W, "PopFactor", 2.0f,
             new ConfigDescription("0.9.22: the pop pays this x its ticks x the cog's damage (paying for the loosened tick procs).", new AcceptableValueRange<float>(0f, 3f)));
@@ -172,10 +176,21 @@ internal static class SpellConfig
                                   "With MaxBounces 2 a cast makes up to 1 + 2 + 4 = 7 cogs.", new AcceptableValueRange<int>(1, 4)));
         ChainCarriesOnDeath = cfg.Bind("BorrowedTime.Chain", "CarriesOnDeath", true,
             "0.9.23: with Chain, a wounded enemy that dies early hands its cog on to the nearest enemy without one (keeping its ticks, a fresh timer), as Overkill does, instead of popping at once.");
-        LightningArcCogs = cfg.Bind(W, "LightningArcCogs", false,
+        LightningArcCogs = cfg.Bind(W, "LightningArcCogs", true,
             "0.9.23 option B: a Lightning tick arc plants a small cog on each enemy it jumps to that has none (ArcCogScale as much, no pop floor). " +
             "Those cogs never plant more and never chain. With it, PopBurstFactor about 0.1.");
-        SplitOnHit = cfg.Bind(W, "SplitOnHit", 2,
+        SizeMax = cfg.Bind(W, "SizeMax", 5,
+            new ConfigDescription("0.9.23 (Stefan: the cogs are the attack): every Borrowed Time hit (the bolt, its bounces, Chain, the tick arcs) puts a cog on an enemy " +
+                                  "or grows its cog one size step, up to this.", new AcceptableValueRange<int>(1, 20)));
+        CritPerSize = cfg.Bind(W, "CritPerSize", 0.05f,
+            new ConfigDescription("0.9.23: extra crit chance on a cog's ticks and pop per size step above 1 (0.05 = +5 %).", new AcceptableValueRange<float>(0f, 1f)));
+        RadiusPerSize = cfg.Bind(W, "RadiusPerSize", 0.4f,
+            new ConfigDescription("0.9.23: the pop burst's radius grows this many metres per size step above 1 (from PopBurstRadius).", new AcceptableValueRange<float>(0f, 5f)));
+        BounceCount = cfg.Bind(W, "BounceCount", 2,
+            new ConfigDescription("0.9.23: the thrown cog bounces on from the enemy it hits to this many more, one after another (like a Lightning chain); each bounce is a hit.", new AcceptableValueRange<int>(0, 6)));
+        BounceDamageFactor = cfg.Bind(W, "BounceDamageFactor", 0.5f,
+            new ConfigDescription("0.9.23: a bounce's hit, x the cog's damage.", new AcceptableValueRange<float>(0f, 3f)));
+        SplitOnHit = cfg.Bind(W, "SplitOnHit", 0,
             new ConfigDescription("0.9.23 (Stefan): when a thrown cog (or the +1 cog) sticks in a fresh enemy, this many smaller cogs spring out of it to the " +
                                   "nearest enemies without a cog within 6 m and stick there. They never split again. 0 = off.", new AcceptableValueRange<int>(0, 4)));
         SplitScale = cfg.Bind(W, "SplitScale", 0.4f,

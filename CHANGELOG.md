@@ -15,11 +15,14 @@
 - Fix (Stefan): the end-of-run stats showed Borrowed Time as "Astral Orbs" with the Orb's picture (the run is over,
   so the in-run swaps were off). The end screen's spell rows now show Borrowed Time's name and icon on a Horatio's
   row; other players' Orbs stay Astral Orbs (EndScreenTests). Untested on a live end screen.
-- Split on hit (Stefan: "2 cogs springing out of the enemy hit ... instead" of the area burst): when a thrown cog sticks
-  in a fresh enemy, 2 smaller cogs spring out of it to the nearest enemies without a cog within 6 m (enemies first)
-  and stick there (Wound.SplitOnHit 2); each generation pays half (SplitScale 0.5). The pop's area burst is off
-  (PopBurstFactor 0). The red +1 Cog becomes +1 Split: each pick lets the split cogs split once more (3, 7, 15, 31
-  cogs a hit), up to 3 picks (Wound.SplitGenerationsMax). Chain bounces, Overkill jumps and arc cogs never split.
+- The cogs are the attack (Stefan): the thrown cog bounces on from the enemy it hits to 2 more, one after another, like
+  a Lightning chain (Wound.BounceCount 2; each bounce hits for 0.5x, BounceDamageFactor). Every Borrowed Time hit (the
+  bolt, its bounces, Chain, the Lightning tick arcs, which now plant or grow cogs by default) puts a cog on the enemy
+  or grows its cog one size step, 1 to 5 (Wound.SizeMax); the cog's look grows with it. A bigger cog crits more on its
+  small hits and its pop (+5 % per step, CritPerSize). The pop is a single-target hit with a real crit roll; there is
+  no area hit unless you pick the new red upgrade Explosion (replacing +1 cog): the pop then bursts for 0.3x around
+  it, 1 m + 0.4 m per size step (PopBurstFactor, PopBurstRadius, RadiusPerSize). Arc-planted cogs never arc-plant
+  (loop guard). The split-on-hit experiment is off (SplitOnHit 0).
 - Fix (Stefan: with Lightning + Air the cog's ticks fired no Lightning): the Elements mod's pairs (105-115, e.g.
   Lightning + Air = 111 "Lightning Rod") weren't in the tick procs' table, so a wound of such an element fired nothing.
   Each tick now fires both halves: the Lightning arc (or the game element's mini) and the Air hop or Earth crack, each
