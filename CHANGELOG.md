@@ -15,6 +15,11 @@
 - Fix (Stefan): the end-of-run stats showed Borrowed Time as "Astral Orbs" with the Orb's picture (the run is over,
   so the in-run swaps were off). The end screen's spell rows now show Borrowed Time's name and icon on a Horatio's
   row; other players' Orbs stay Astral Orbs (EndScreenTests). Untested on a live end screen.
+- Fix (Stefan: with Lightning + Air the cog's ticks fired no Lightning): the Elements mod's pairs (105-115, e.g.
+  Lightning + Air = 111 "Lightning Rod") weren't in the tick procs' table, so a wound of such an element fired nothing.
+  Each tick now fires both halves: the Lightning arc (or the game element's mini) and the Air hop or Earth crack, each
+  at TickPairFactor. Lightning pairs also set off the per-hit Lightning ricochet, Earth pairs count as Earth pops
+  (ModPairsTests). The loop guard and the proc tagging are unchanged.
 - Cogs on scroll boxes and other structures (Stefan; their dot too): breakable props have the plain HealthContainer,
   which the damage hook didn't watch, so the bolt hit them but no cog stuck. The hook now also watches that (not
   enemies' or players' health): the cog sticks and floats above the structure, its small hits and its pop damage it

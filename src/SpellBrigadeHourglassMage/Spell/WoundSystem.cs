@@ -494,7 +494,7 @@ internal static class WoundSystem
         if (SpellConfig.PopBurstFactor.Value > 0f) Safe("pop burst", () => PopBurst(w, target, at, amount * SpellConfig.PopBurstFactor.Value, playerStats));
 
         LastPopAt = Time.time;
-        if ((int)w.Payload.Element is 101 or 102) EarthPops.Add((at, Time.time));
+        if (ModPairs.HasEarth((int)w.Payload.Element)) EarthPops.Add((at, Time.time)); // 0.9.23: Earth pairs too
         if (SpellConfig.VerboseLog.Value || _loggedPops < 8)
         {
             _loggedPops++;
@@ -610,11 +610,7 @@ internal static class WoundSystem
 
     // ------------------------------------------------------------------ elements
 
-    private static bool HasLightning(ElementType e)
-    {
-        int v = (int)e;
-        return v is 3 or 4 or 5 or 9 or 14 or 18;
-    }
+    private static bool HasLightning(ElementType e) => ModPairs.HasLightning((int)e); // 0.9.23: Lightning + Earth/Air too
 
     /// <summary>The vanilla Lightning effect (its ricochet) run from the wounded enemy, as a Lightning hit would.</summary>
     private static void Ricochet(Wound<Refs> w, float damage)

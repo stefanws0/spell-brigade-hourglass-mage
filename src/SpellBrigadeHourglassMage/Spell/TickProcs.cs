@@ -51,23 +51,27 @@ internal static class TickProcs
         // Earth and Air (the Elements mod's values)
         if (v is 101 or 102)
         {
-            long key = w.Enemy;
-            if (EarthAt.TryGetValue(key, out var last) && now - last < SpellConfig.EarthTickCooldown.Value) return; // 0.9.14: 1.5 s (was 1.0)
-            EarthAt[key] = now;
-            if (EarthAt.Count > 512) EarthAt.Clear();
-            var exec = hc.ElementEffectExecutor;
-            if (exec == null) return;
-            float dmg = 0.3f * tick * s * (v == 102 ? 1.25f : 1f);
-            var info = WoundSystem.NewWoundInfo(owner, stats, dmg, w.Payload.Element);
-            WoundSystem.RememberWoundEarth(hc.transform.position);
-            WoundSystem.WithPaying(() => exec.Execute(dmg, info, hc));
-            Count(w, "Earth crack");
+            Earth(w, hc, tick * s * (v == 102 ? 1.25f : 1f), owner, stats, now, (ElementType)v);
             return;
         }
 
         if (v is 103 or 104)
         {
             Air(w, hc, tick, s, owner, stats, now, v == 104);
+            return;
+        }
+
+        // 0.9.23: the Elements mod's pairs (Lightning + Air = 111 ...): each half fires, the Lightning arc included
+        if (ModPairs.Halves(v) is { } mp)
+        {
+            float pf = SpellConfig.TickPairFactor.Value;
+            foreach (int half in new[] { mp.First, mp.Second })
+            {
+                if (half == ModPairs.Earth) Earth(w, hc, tick * s * pf, owner, stats, now, (ElementType)ModPairs.Earth);
+                else if (half == ModPairs.Air) Air(w, hc, tick * pf, s, owner, stats, now, false, (ElementType)ModPairs.Air);
+                else if (handlers != null) One(w, handlers, hc, half, tick * s * pf, owner, stats, now, st, false, 0);
+            }
+
             return;
         }
 
@@ -226,7 +230,23 @@ internal static class TickProcs
     /// once a second per wound, never on bosses; the hit through the enemy's executor with the scale set around it.
     /// Elements older than 0.5.1: no Air ticks (logged once).
     /// </summary>
-    private static void Air(Wound<WoundSystem.Refs> w, HealthContainer hc, float tick, float s, ulong owner, IPlayerStats stats, float now, bool isDouble)
+    /// <summary>An Earth crack (the Elements mod's own Execute, 0.3x), at most one per EarthTickCooldown per enemy.</summary>
+    private static void Earth(Wound<WoundSystem.Refs> w, HealthContainer hc, float amount, ulong owner, IPlayerStats stats, float now, ElementType element)
+    {
+        long key = w.Enemy;
+        if (EarthAt.TryGetValue(key, out var last) && now - last < SpellConfig.EarthTickCooldown.Value) return;
+        EarthAt[key] = now;
+        if (EarthAt.Count > 512) EarthAt.Clear();
+        var exec = hc.ElementEffectExecutor;
+        if (exec == null) return;
+        float dmg = 0.3f * amount;
+        var info = WoundSystem.NewWoundInfo(owner, stats, dmg, element);
+        WoundSystem.RememberWoundEarth(hc.transform.position);
+        WoundSystem.WithPaying(() => exec.Execute(dmg, info, hc));
+        Count(w, "Earth crack");
+    }
+
+    private static void Air(Wound<WoundSystem.Refs> w, HealthContainer hc, float tick, float s, ulong owner, IPlayerStats stats, float now, bool isDouble, ElementType? element = null)
     {
         if (!_scaleLooked)
         {
@@ -248,7 +268,7 @@ internal static class TickProcs
         if (exec == null) return;
         st.AirAt = now;
         float dmg = tick * s * (isDouble ? 1.25f : 1f);
-        var info = WoundSystem.NewWoundInfo(owner, stats, dmg, w.Payload.Element);
+        var info = WoundSystem.NewWoundInfo(owner, stats, dmg, element ?? w.Payload.Element);
         WoundSystem.WithPaying(() =>
         {
             try
