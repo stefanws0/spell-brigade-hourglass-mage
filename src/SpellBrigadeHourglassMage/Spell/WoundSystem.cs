@@ -655,7 +655,7 @@ internal static class WoundSystem
         if (lvl != _lateLevel)
         {
             _lateLevel = lvl;
-            _lateScale = CogSize.LevelScale(lvl, SpellConfig.LateScaleFrom.Value, SpellConfig.LateScalePerLevel.Value);
+            _lateScale = CogSize.LevelScale(lvl, SpellConfig.LateScaleFrom.Value, SpellConfig.LateScalePerLevel.Value, SpellConfig.LateScaleMax.Value);
         }
 
         return _lateScale;

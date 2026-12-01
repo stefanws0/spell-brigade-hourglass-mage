@@ -31,6 +31,7 @@ public class CogSizeTests
         Assert.Equal(1f, CogSize.LevelScale(8, 10, 0.1f), 4);
         Assert.Equal(1f, CogSize.LevelScale(10, 10, 0.1f), 4);
         Assert.Equal(1.6f, CogSize.LevelScale(16, 10, 0.1f), 4);
+        Assert.Equal(1.7f, CogSize.LevelScale(68, 10, 0.1f), 4); // capped
     }
 
     [Fact]

@@ -58,7 +58,7 @@ internal static class SpellConfig
     public static ConfigEntry<bool> ChainCarriesOnDeath = null!, LightningArcCogs = null!;
     public static ConfigEntry<float> ArcCogScale = null!;
     public static ConfigEntry<int> SplitOnHit = null!, SplitGenerationsMax = null!, SizeMax = null!, BounceCount = null!;
-    public static ConfigEntry<float> CritPerSize = null!, RadiusPerSize = null!, BounceDamageFactor = null!, TickDamagePerSize = null!, LateScalePerLevel = null!;
+    public static ConfigEntry<float> CritPerSize = null!, RadiusPerSize = null!, BounceDamageFactor = null!, TickDamagePerSize = null!, LateScalePerLevel = null!, LateScaleMax = null!;
     public static ConfigEntry<int> LateScaleFrom = null!;
     public static ConfigEntry<string> ElementProcScale = null!;
     public static ConfigEntry<float> SplitScale = null!;
@@ -194,6 +194,8 @@ internal static class SpellConfig
             "0.9.23 (balance matrix, packs at level 10, per enemy hit vs no element): the tick procs' strength per element, element=factor; unlisted = 1. " +
             "FireLightning (5) measured 3.7x, DarkDouble (16) 2.3x, DarkFire (17) 1.9x, DarkLightning (18) 1.7x, AcidFire (8) 1.6x, AirLightning (111) 1.5x, " +
             "AcidDark (19) and IceLightning (14) 1.45x.");
+        LateScaleMax = cfg.Bind(W, "LateScaleMax", 1.7f,
+            new ConfigDescription("0.9.23: the most the late-run scale may reach (1.7 = +70 %, from party level 17 with 0.1 per level).", new AcceptableValueRange<float>(1f, 5f)));
         LateScaleFrom = cfg.Bind(W, "LateScaleFrom", 10,
             new ConfigDescription("0.9.23: the party level from which LateScalePerLevel applies.", new AcceptableValueRange<int>(0, 100)));
         RadiusPerSize = cfg.Bind(W, "RadiusPerSize", 0.4f,

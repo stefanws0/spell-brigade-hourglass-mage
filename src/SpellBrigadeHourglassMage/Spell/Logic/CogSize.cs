@@ -20,7 +20,8 @@ public static class CogSize
     /// 0.9.23 (balance: Borrowed Time fell to 0.6x Hatty at party level 16 while level with him at 10): its wound damage
     /// (ticks, pop, bounces) x (1 + <paramref name="perLevel"/> per party level above <paramref name="from"/>).
     /// </summary>
-    public static float LevelScale(int level, int from, float perLevel) => 1f + Math.Max(0f, perLevel) * Math.Max(0, level - from);
+    public static float LevelScale(int level, int from, float perLevel, float max = 1.7f) =>
+        Math.Min(Math.Max(1f, max), 1f + Math.Max(0f, perLevel) * Math.Max(0, level - from)); // capped (long runs reach level 60+)
 
     /// <summary>0.9.23: a cog's small-hit damage multiplier: 1 + <paramref name="perStep"/> per step above 1.</summary>
     public static float TickMultiplier(int size, float perStep) => 1f + Math.Max(0f, perStep) * Math.Max(0, size - 1);
