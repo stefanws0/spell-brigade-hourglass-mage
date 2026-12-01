@@ -45,6 +45,7 @@ internal static class SelfTestAutoRun
 
     public static void Tick(float real)
     {
+        MaybeUndoAbstinence();
         if (_quitAt > 0f && real >= _quitAt)
         {
             _quitAt = -1f;
@@ -232,6 +233,52 @@ internal static class SelfTestAutoRun
     private static bool _origHoratio;
     private static System.Collections.Generic.List<(ModifierIdentifier, int)>? _origModifiers;
 
+    private static string AbstinenceMarker => System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "SpellBrigadeHourglassMage", "selftest-covenants.txt");
+    private static bool _undoChecked;
+
+    /// <summary>
+    /// 0.9.23: on a normal (unarmed) start, if a self-test run set Abstinence and was cut short before putting the
+    /// covenants back, the saved covenants go back now (from the marker; with no marker contents, Abstinence is just
+    /// taken off). Once per game start, when the local player is there.
+    /// </summary>
+    public static void MaybeUndoAbstinence()
+    {
+        if (_undoChecked || ModConfig.VisualSelfTest.Value) return;
+        var lp = SingletonPersistent<LocalPlayer>.Instance;
+        if (lp == null) return;
+        _undoChecked = true;
+        try
+        {
+            if (!System.IO.File.Exists(AbstinenceMarker)) return;
+            var text = System.IO.File.ReadAllText(AbstinenceMarker).Trim();
+            var back = new Il2CppSystem.Collections.Generic.List<ModifierSelection>();
+            if (text.Length > 0)
+                foreach (var part in text.Split(';'))
+                {
+                    var kv = part.Split('=');
+                    if (kv.Length == 2 && int.TryParse(kv[0], out var id) && int.TryParse(kv[1], out var n))
+                        back.Add(new ModifierSelection { ModifierIdentifier = (ModifierIdentifier)id, StackNumber = n });
+                }
+            else
+            {
+                var cur = lp.GetActiveModifiers();
+                if (cur != null)
+                    foreach (var m in cur)
+                        if (m != null && m.ModifierIdentifier != ModifierIdentifier.OneLessSpellMode)
+                            back.Add(new ModifierSelection { ModifierIdentifier = m.ModifierIdentifier, StackNumber = m.StackNumber });
+            }
+
+            lp.SetActiveModifiers(back);
+            MainMenuManager.Instance?.SetModifiersOnServer();
+            System.IO.File.Delete(AbstinenceMarker);
+            ModLog.Info($"Self-test auto-run: a cut-short balance run had set Abstinence; covenants put back ({back.Count}).");
+        }
+        catch (System.Exception ex)
+        {
+            ModLog.Info($"Self-test auto-run: couldn't put the covenants back ({ex.Message}).");
+        }
+    }
+
     /// <summary>
     /// 0.9.23 balance matrix (Stefan: the game's own covenant Abstinence, 3 stacks: one attack slot): the lobby's
     /// covenants with Abstinence at 3 for this run (the others as they were), put back with the character at the end.
@@ -263,6 +310,17 @@ internal static class SelfTestAutoRun
             }
 
         if (already) return;
+        // a marker on disk: if the run is cut short (the game closed before the restore), the next normal start takes
+        // Abstinence off again (MaybeUndoAbstinence)
+        try
+        {
+            System.IO.File.WriteAllText(AbstinenceMarker, string.Join(";", _origModifiers!.ConvertAll(m => $"{(int)m.Item1}={m.Item2}")));
+        }
+        catch (System.Exception)
+        {
+            // the in-run restore still runs
+        }
+
         list.Add(new ModifierSelection { ModifierIdentifier = ModifierIdentifier.OneLessSpellMode, StackNumber = 3 });
         lp.SetActiveModifiers(list);
         MainMenuManager.Instance?.SetModifiersOnServer();
@@ -382,6 +440,7 @@ internal static class SelfTestAutoRun
                     lp.SetActiveModifiers(back);
                     ModLog.Info($"Self-test auto-run: covenants put back ({_origModifiers.Count}).");
                     _origModifiers = null;
+                    try { System.IO.File.Delete(AbstinenceMarker); } catch (System.Exception) { }
                 }
                 lp.SetSelectedCharacter(c);
             }

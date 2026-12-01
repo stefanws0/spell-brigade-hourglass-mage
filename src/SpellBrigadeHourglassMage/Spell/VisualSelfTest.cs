@@ -1012,6 +1012,9 @@ internal static partial class VisualSelfTest
                     list.Add(e);
             foreach (var e in list)
             {
+                // 0.9.23: never an objective's enemy (a hunt target): despawning it broke HuntTargetObjective.EndObjective,
+                // which then threw "ArgumentNullException: obj" every frame
+                if (e.GetComponentInParent<HuntTarget>() != null || e.GetComponentInChildren<HuntTarget>() != null) continue;
                 var no = e.NetworkObject;
                 if (no != null && no.IsSpawned)
                 {
