@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.16
+
+- Pocket Watch: the watch chain follows the head through the Flip. The head turns 180 degrees against the chest there;
+  the chain's watch part was rigid on the head and its foot on the shoulder, so the 25 cm between them stretched into
+  a gold shard across the collar (26.8x). The strand from the crown to the shoulder (about 1.2 m) is now freed from
+  the watch's side (Meshy had fused them) and blends from the head at the crown to the chest at the shoulder, so the
+  turn is spread along all of it: it swings round with the watch and no chain edge passes 1.92x in any frame of any
+  clip (Idle, Run, MenuIdle and Select look as before: within 1.13x). The two sides of the cut are closed with lids
+  (navy on the watch, gold on the strand), hidden at rest, and the coat under the chain's foot no longer takes a share
+  of the head's turn (tools/blender/skins/chain_follow.py, run by build_menu.sh after the weight clean-up).
+  ChainStretchTests checks every frame; stretch_check.py has a --box option to check one area.
+- Debug.SkinCaptureTour takes "flip": at the start of the run the Flip is held at frames 8-13 and each is shot from
+  the gameplay camera and from close by (ClipMixer.HoldFlip, a capture aid only).
+
 ## 0.8.15
 
 - Each skin has its own portraits: the outfit buttons showed the Sandglass four times. The Pocket Watch, Candle Clock

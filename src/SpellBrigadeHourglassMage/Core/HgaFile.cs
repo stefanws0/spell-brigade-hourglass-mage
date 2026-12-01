@@ -250,7 +250,13 @@ public sealed class ClipMixer
     public float FlipTime { get; private set; } = -1f;
 
     /// <summary>Starts (or restarts) the one-shot layer; the caller picks the clip (Flip in game, Select in the menu).</summary>
-    public void PlayFlip() => FlipTime = 0f;
+    public void PlayFlip() { FlipTime = 0f; FlipHeld = false; }
+
+    /// <summary>0.8.16 capture aid: holds the one-shot at <paramref name="seconds"/> (it does not advance); a negative
+    /// value releases it and ends the one-shot.</summary>
+    public void HoldFlip(float seconds) { FlipHeld = seconds >= 0; FlipTime = seconds >= 0 ? seconds : -1f; }
+
+    public bool FlipHeld { get; private set; }
 
     /// <param name="dt">frame time already scaled by the animator speed (0 while frozen)</param>
     /// <param name="runRate">extra speed for the Run clip (the game's SpeedMultiplier parameter)</param>
@@ -260,7 +266,7 @@ public sealed class ClipMixer
         RunWeight = Math.Clamp(RunWeight + (moving ? step : -step), 0f, 1f);
         IdleTime += dt;
         RunTime += dt * Math.Max(0f, runRate);
-        if (FlipTime >= 0)
+        if (FlipTime >= 0 && !FlipHeld)
         {
             FlipTime += dt;
             if (FlipTime >= flipLength) FlipTime = -1f;

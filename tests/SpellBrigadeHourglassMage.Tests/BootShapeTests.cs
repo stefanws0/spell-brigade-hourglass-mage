@@ -66,13 +66,13 @@ public class BootShapeTests
         }
     }
 
-    private static V3 Apply(BonePose t, V3 v)
+    internal static V3 Apply(BonePose t, V3 v)
     {
         var r = t.Rot.Rotate(v);
         return new V3(r.X + t.Pos.X, r.Y + t.Pos.Y, r.Z + t.Pos.Z);
     }
 
-    private static (Q[] rot, V3[] pos) World(HgaFile hga, BonePose[] pose)
+    internal static (Q[] rot, V3[] pos) World(HgaFile hga, BonePose[] pose)
     {
         var rot = new Q[hga.BoneCount]; var pos = new V3[hga.BoneCount];
         for (int i = 0; i < hga.BoneCount; i++)
@@ -87,7 +87,7 @@ public class BootShapeTests
         return (rot, pos);
     }
 
-    private static V3 Skin(HgmMesh mesh, int[] remap, BonePose[] toBone, Q[] rot, V3[] pos, int v)
+    internal static V3 Skin(HgmMesh mesh, int[] remap, BonePose[] toBone, Q[] rot, V3[] pos, int v)
     {
         float x = 0, y = 0, z = 0;
         for (int k = 0; k < 4; k++)

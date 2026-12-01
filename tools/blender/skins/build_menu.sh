@@ -16,6 +16,8 @@ case "$K" in
   *) echo "unknown skin $K"; exit 1;;
 esac
 "$B" -b "$2" -P "$HERE/weight_cleanup.py" -- "$W/s3c_clean.blend" $OBJ 0.13 0.5 "$RULES" 2>&1 | grep -E "CLEANUP|rror|Trace"
+# 0.8.16: the Pocket Watch's chain is freed from the watch's side and follows the head through the Flip
+[ "$K" = PocketWatch ] && "$B" -b "$W/s3c_clean.blend" -P "$HERE/chain_follow.py" -- "$W/s3c_clean.blend" 2>&1 | grep -E "CHAIN|rror|Trace"
 "$B" -b "$W/s3c_clean.blend" -P "$CLIPS" -- "$W/s3m_menu.blend" $CARGS 2>&1 | grep -E "ELBOW|rror|Trace"
 for C2 in $CLIPS2; do "$B" -b "$W/s3m_menu.blend" -P "$C2" -- "$W/s3m_menu.blend" $C2ARGS 2>&1 | grep -E "ELBOW|HANDUP|TUNED|tuned|rror|Trace"; done
 TMP=$(mktemp -d)
