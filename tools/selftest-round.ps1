@@ -30,14 +30,14 @@ param(
     [string]$Scope = 'WoundOnly',
     [ValidateRange(0, 100)]
     [int]$PopMinTicks = -1,
-    [ValidateRange(60, 1800)]
+    [ValidateRange(60, 3600)]
     [int]$TimeoutSeconds = 600,
     # balance rounds: play as a vanilla wizard (-1 = Horatio), start at a party level, a longer in-mod watchdog
     [ValidateRange(-1, 99)]
     [int]$Character = -1,
     [ValidateRange(0, 40)]
     [int]$StartLevel = 0,
-    [ValidateRange(2, 10)]
+    [ValidateRange(2, 40)]
     [int]$WatchdogMinutes = 4,
     # balance: Soak against one enemy (the others despawned) instead of the Test Kit's horde
     [switch]$SingleTarget,
@@ -47,7 +47,9 @@ param(
     # balance: Borrowed Time red upgrades for the soak, e.g. '205' (Chain) or '205,207'
     [string]$Grants = '',
     # tuning that STAYS (not put back): Hourglass config values, e.g. 'PopFactor=2;SplitScale=0.4' (set under the lock, game closed)
-    [string]$Set = ''
+    [string]$Set = '',
+    # balance: every element and pair for 25 s each in one soak (Debug.SelfTestMatrix)
+    [switch]$Matrix
 )
 
 $ErrorActionPreference = 'Stop'
@@ -135,6 +137,7 @@ $text = Set-Key $text 'Debug' 'SelfTestCharacter' "$Character"
 $text = Set-Key $text 'Debug' 'SelfTestStartLevel' "$StartLevel" 
 $text = Set-Key $text 'Debug' 'SelfTestSkin' "$Skin"
 $text = Set-Key $text 'Debug' 'SelfTestGrants' "$Grants"
+$text = Set-Key $text 'Debug' 'SelfTestMatrix' ($(if ($Matrix) { 'true' } else { 'false' }))
 $text = Set-Key $text 'Debug' 'SelfTestSingleTarget' ($(if ($SingleTarget) { 'true' } else { 'false' }))
 foreach ($pair in ($Set -split ';')) {
     if ($pair -notmatch '^\s*([A-Za-z]+)\s*=\s*([^=]+?)\s*$') { continue }
@@ -206,7 +209,7 @@ finally {
             $t = [IO.File]::ReadAllText($Cfg)
             foreach ($k in @($armedKeys.Keys)) {
                 $before = $armedKeys[$k][1]
-                $defaults = @{ 'SelfTestGrants' = ''; 'SelfTestSkin' = '-1'; 'SelfTestSingleTarget' = 'false'; 'SelfTestCharacter' = '-1'; 'SelfTestStartLevel' = '0' }
+                $defaults = @{ 'SelfTestMatrix' = 'false'; 'SelfTestGrants' = ''; 'SelfTestSkin' = '-1'; 'SelfTestSingleTarget' = 'false'; 'SelfTestCharacter' = '-1'; 'SelfTestStartLevel' = '0' }
                 $v = if ($k -in 'VisualSelfTest', 'SelfTestAutoRun') { 'false' } elseif ($null -ne $before) { $before } elseif ($defaults.ContainsKey($k)) { $defaults[$k] } else { $null }
                 if ($null -ne $v) { $t = [regex]::Replace($t, "(?m)^$([regex]::Escape($k)) = .*$", "$k = $v") }
             }
