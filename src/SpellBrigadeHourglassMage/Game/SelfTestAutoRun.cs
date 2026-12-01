@@ -230,6 +230,57 @@ internal static class SelfTestAutoRun
 
     private static (CharacterId Char, SkinId Skin)? _origVanilla;
     private static bool _origHoratio;
+    private static System.Collections.Generic.List<(ModifierIdentifier, int)>? _origModifiers;
+
+    /// <summary>
+    /// 0.9.23 balance matrix (Stefan: the game's own covenant Abstinence, 3 stacks: one attack slot): the lobby's
+    /// covenants with Abstinence at 3 for this run (the others as they were), put back with the character at the end.
+    /// </summary>
+    private static void Abstinence(LocalPlayer lp)
+    {
+        var cur = lp.GetActiveModifiers();
+        bool already = false;
+        if (_origModifiers == null)
+        {
+            _origModifiers = new System.Collections.Generic.List<(ModifierIdentifier, int)>();
+            if (cur != null)
+                foreach (var m in cur)
+                    if (m != null) _origModifiers.Add((m.ModifierIdentifier, m.StackNumber));
+        }
+
+        var list = new Il2CppSystem.Collections.Generic.List<ModifierSelection>();
+        if (cur != null)
+            foreach (var m in cur)
+            {
+                if (m == null) continue;
+                if (m.ModifierIdentifier == ModifierIdentifier.OneLessSpellMode)
+                {
+                    already = m.StackNumber >= 3;
+                    continue;
+                }
+
+                list.Add(new ModifierSelection { ModifierIdentifier = m.ModifierIdentifier, StackNumber = m.StackNumber });
+            }
+
+        if (already) return;
+        list.Add(new ModifierSelection { ModifierIdentifier = ModifierIdentifier.OneLessSpellMode, StackNumber = 3 });
+        lp.SetActiveModifiers(list);
+        MainMenuManager.Instance?.SetModifiersOnServer();
+        ModLog.Info("Self-test auto-run: lobby: covenant Abstinence x3 (one attack slot) for this balance run; the covenants are put back at the end.");
+    }
+
+    private static void Safe(System.Action a)
+    {
+        try
+        {
+            a();
+        }
+        catch (System.Exception ex)
+        {
+            ModLog.Info($"Self-test auto-run: covenant setup failed ({ex.Message}).");
+        }
+    }
+
     private static CharacterId? _origChar;
     private static SkinId? _origSkin;
 
@@ -242,6 +293,7 @@ internal static class SelfTestAutoRun
     {
         var lp = SingletonPersistent<LocalPlayer>.Instance;
         if (lp == null) return;
+        if (ModConfig.SelfTestMatrix.Value) Safe(() => Abstinence(lp));
         var cur = lp.selectedCharacter;
         LobbyPatches.EnsureEntries(lp);
         SkinId skin;
@@ -323,6 +375,14 @@ internal static class SelfTestAutoRun
             {
                 if (_origSkin is { } sk) lp.selectedSkinPerCharacter[CharacterSetup.Id] = sk;
                 if (_origVanilla is { } ov) lp.selectedSkinPerCharacter[ov.Char] = ov.Skin;
+                if (_origModifiers != null)
+                {
+                    var back = new Il2CppSystem.Collections.Generic.List<ModifierSelection>();
+                    foreach (var (id, n) in _origModifiers) back.Add(new ModifierSelection { ModifierIdentifier = id, StackNumber = n });
+                    lp.SetActiveModifiers(back);
+                    ModLog.Info($"Self-test auto-run: covenants put back ({_origModifiers.Count}).");
+                    _origModifiers = null;
+                }
                 lp.SetSelectedCharacter(c);
             }
 
