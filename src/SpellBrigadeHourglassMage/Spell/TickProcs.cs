@@ -48,13 +48,7 @@ internal static class TickProcs
         float fill = maxTicks > 0 ? Mathf.Clamp01(w.Ticks / maxTicks) : 0f;
         float s = Mathf.Lerp(SpellConfig.TickProcMin.Value, SpellConfig.TickProcMax.Value, fill);
         int v = (int)w.Payload.Element;
-        if (SpellConfig.ElementProcScale.Value != _scaleText)
-        {
-            _scaleText = SpellConfig.ElementProcScale.Value;
-            _scaleMap = ElementScale.Parse(_scaleText);
-        }
-
-        s *= ElementScale.For(_scaleMap, v); // (the per-element balance is already in the tick damage)
+        // (the per-element balance is in the tick damage: Wound.ElementDamageScale; the old ElementProcScale is ignored)
         var st = w.Payload.Procs;
         st.Fill = fill;
 

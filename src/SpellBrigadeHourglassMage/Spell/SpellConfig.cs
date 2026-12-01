@@ -196,7 +196,7 @@ internal static class SpellConfig
             "Lightning pairs at the top; only pairs above ~1.8x trimmed (FireLightning and AirLightning measured ~3x, DarkLightning 2.3x, AcidFire 2.5x, EarthAir, " +
             "EarthLightning, LightningDouble ~2x, DarkDouble 1.9x), the weak ones lifted (EarthDouble 0.5x, FireDouble/IceDouble/DarkIce ~0.75x).");
         ElementProcScale = cfg.Bind(W, "ElementProcScale", "",
-            "Superseded by ElementDamageScale (kept empty): an extra factor on the tick procs' strength only, element=factor; unlisted = 1. " +
+            "Superseded by ElementDamageScale and ignored since 0.9.23 (was: the tick procs' strength per element). " +
             "FireLightning (5) measured 3.7x, DarkDouble (16) 2.3x, DarkFire (17) 1.9x, DarkLightning (18) 1.7x, AcidFire (8) 1.6x, AirLightning (111) 1.5x, " +
             "AcidDark (19) and IceLightning (14) 1.45x.");
         LateScaleMax = cfg.Bind(W, "LateScaleMax", 1.7f,
