@@ -68,13 +68,13 @@ internal static partial class VisualSelfTest
     private static float _lineSpin;
     // 0.9.23 (Stefan: check every element combo): every single, double and pair, the Elements mod's included
     private static readonly int[] WoundElements = { 0, 1, 10, 3, 6, 15, 101, 103, 2, 4, 5, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19, 20, 102, 104,
-        105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115 };
+        115, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114 }; // EarthAir not last (its close-up went missing twice)
     private static readonly string[] WoundNames =
     {
         "Default", "Fire", "Ice", "Lightning", "Acid", "Dark", "Earth", "Air", "FireDouble", "LightningDouble", "FireLightning",
         "AcidDouble", "AcidFire", "AcidLightning", "IceDouble", "FireIce", "AcidIce", "IceLightning", "DarkDouble", "DarkFire",
         "DarkLightning", "AcidDark", "DarkIce", "EarthDouble", "AirDouble",
-        "EarthFire", "EarthLightning", "EarthAcid", "EarthIce", "EarthDark", "AirFire", "AirLightning", "AirAcid", "AirIce", "AirDark", "EarthAir",
+        "EarthAir", "EarthFire", "EarthLightning", "EarthAcid", "EarthIce", "EarthDark", "AirFire", "AirLightning", "AirAcid", "AirIce", "AirDark",
     };
     private static bool _pauseLogged, _kitLogged;
     private static float _pausedSince = -1f, _nextPick;

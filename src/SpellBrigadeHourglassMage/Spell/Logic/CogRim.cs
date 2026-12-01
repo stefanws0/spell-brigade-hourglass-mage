@@ -159,13 +159,13 @@ public static class CogRim
         20 => new Rgb(0.4f, 0.45f, 1f), // 0.9.23 review 2: DarkIce read near-white lavender: a cold blue-violet
         16 => new Rgb(0.62f, 0.35f, 1f), // 0.9.23: the silver read white, weaker than Dark: a bright violet
         // 0.9.23 (matrix review: Earth read cream like Default, the Earth/Air pairs with Fire or Ice gold or white)
-        101 or 102 => new Rgb(0.72f, 0.36f, 0.1f), // amber-brown (review 2: (0.85, 0.5, 0.18) read as the body's gold)
+        101 or 102 => new Rgb(0.42f, 0.2f, 0.05f), // a dark earth brown (reviews 2-3: lighter ambers read as the body's gold)
         103 or 104 => new Rgb(0.62f, 0.92f, 0.72f), // sage
-        105 => new Rgb(0.95f, 0.42f, 0.12f), // EarthFire: magma orange
-        110 => new Rgb(1f, 0.5f, 0.22f), // AirFire: thermal orange
+        105 => new Rgb(0.9f, 0.22f, 0.04f), // EarthFire: magma red-orange (review 3: orange read as the body's gold)
+        110 => new Rgb(1f, 0.3f, 0.08f), // AirFire: thermal red-orange (review 3: weak against the gold)
         108 => new Rgb(0.3f, 0.62f, 1f), // EarthIce: ice blue (review 2: (0.5, 0.78, 1) read near-white)
-        113 => new Rgb(0.55f, 0.88f, 1f), // AirIce: ice blue
-        115 => new Rgb(0.78f, 0.5f, 0.22f), // EarthAir: sandy amber (review 2: read as the body's gold)
+        113 => new Rgb(0.35f, 0.72f, 1f), // AirIce: ice blue (review 3: near-white)
+        115 => new Rgb(0.5f, 0.3f, 0.1f), // EarthAir: a sandy brown (reviews 2-3: ambers read as the body's gold)
         _ => null,
     };
 
