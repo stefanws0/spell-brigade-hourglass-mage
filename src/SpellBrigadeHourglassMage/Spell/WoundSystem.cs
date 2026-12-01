@@ -394,7 +394,8 @@ internal static class WoundSystem
     private static void Dot(Wound<Refs> w)
     {
         float dmg = WoundMath.DotDamage(_s.DotMode, w.TickDamage * w.Scale, _s.DotFraction, w.Ticks)
-                    * CogSize.TickMultiplier(w.Size, SpellConfig.TickDamagePerSize.Value); // 0.9.23: bigger cogs tick harder
+                    * CogSize.TickMultiplier(w.Size, SpellConfig.TickDamagePerSize.Value) // 0.9.23: bigger cogs tick harder
+                    * LateScale(); // and everything grows late in the run
         var hc = w.Payload.Health;
         var hb = w.Payload.Hitbox ?? HitboxOf(hc, w.Payload.Enemy);
         var id = Horatios.Get(w.Owner);
@@ -482,7 +483,7 @@ internal static class WoundSystem
     {
         int floor = WoundMath.FloorAt(Math.Min(_s.MaxTicks, SpellConfig.PopMinTicks.Value), PartyLevel(),
             SpellConfig.PopFloorFullUntilLevel.Value, SpellConfig.PopFloorGoneAtLevel.Value);
-        float amount = WoundMath.PopAmount(w, _s.Mode, floor) * WoundMath.PopShare(_s.DotMode) * SpellConfig.PopFactor.Value;
+        float amount = WoundMath.PopAmount(w, _s.Mode, floor) * WoundMath.PopShare(_s.DotMode) * SpellConfig.PopFactor.Value * LateScale();
         if (amount <= 0f || !Alive(target)) return;
         _pops++;
         _popTicks += w.Ticks;
@@ -641,6 +642,25 @@ internal static class WoundSystem
     public static int MaxSize(ulong owner) =>
         CogSize.Max(SpellConfig.SizeMax.Value, 0, 0, 0); // 0.9.23 (Stefan): sizes 1-5; the red is Explosion, not a bigger max
 
+    private static int _lateLevel = -1;
+    private static float _lateScale = 1f, _lateAt = -10f;
+
+    /// <summary>0.9.23: the late-run damage scale at the current party level (looked up once a second).</summary>
+    public static float LateScale()
+    {
+        float t = Time.unscaledTime;
+        if (t - _lateAt < 1f) return _lateScale;
+        _lateAt = t;
+        int lvl = PartyLevel();
+        if (lvl != _lateLevel)
+        {
+            _lateLevel = lvl;
+            _lateScale = CogSize.LevelScale(lvl, SpellConfig.LateScaleFrom.Value, SpellConfig.LateScalePerLevel.Value);
+        }
+
+        return _lateScale;
+    }
+
     private static int _loggedBounces;
     public static int BouncesMade;
 
@@ -665,7 +685,7 @@ internal static class WoundSystem
         var id = Horatios.Get(owner);
         if (id?.Stats != null && SpellConfig.BounceDamageFactor.Value > 0f)
         {
-            float dmg = id.stats.GetSpellValue(Horatios.Host, StatType.Damage) * SpellConfig.BounceDamageFactor.Value;
+            float dmg = id.stats.GetSpellValue(Horatios.Host, StatType.Damage) * SpellConfig.BounceDamageFactor.Value * LateScale();
             Paying = true;
             try
             {

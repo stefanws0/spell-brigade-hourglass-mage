@@ -26,6 +26,14 @@ public class CogSizeTests
     }
 
     [Fact]
+    public void WoundsGrowLateInTheRun()
+    {
+        Assert.Equal(1f, CogSize.LevelScale(8, 10, 0.1f), 4);
+        Assert.Equal(1f, CogSize.LevelScale(10, 10, 0.1f), 4);
+        Assert.Equal(1.6f, CogSize.LevelScale(16, 10, 0.1f), 4);
+    }
+
+    [Fact]
     public void BiggerCogsTickHarder()
     {
         Assert.Equal(1f, CogSize.TickMultiplier(1, 0.15f), 4);
