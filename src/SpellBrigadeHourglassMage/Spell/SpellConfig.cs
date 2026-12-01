@@ -58,7 +58,7 @@ internal static class SpellConfig
     public static ConfigEntry<bool> ChainCarriesOnDeath = null!, LightningArcCogs = null!;
     public static ConfigEntry<float> ArcCogScale = null!;
     public static ConfigEntry<int> SplitOnHit = null!, SplitGenerationsMax = null!, SizeMax = null!, BounceCount = null!;
-    public static ConfigEntry<float> CritPerSize = null!, RadiusPerSize = null!, BounceDamageFactor = null!;
+    public static ConfigEntry<float> CritPerSize = null!, RadiusPerSize = null!, BounceDamageFactor = null!, TickDamagePerSize = null!;
     public static ConfigEntry<float> SplitScale = null!;
 
     public static ConfigEntry<float> BoltSize = null!, BoltVisualScale = null!;
@@ -184,6 +184,8 @@ internal static class SpellConfig
                                   "or grows its cog one size step, up to this.", new AcceptableValueRange<int>(1, 20)));
         CritPerSize = cfg.Bind(W, "CritPerSize", 0.05f,
             new ConfigDescription("0.9.23: extra crit chance on a cog's ticks and pop per size step above 1 (0.05 = +5 %).", new AcceptableValueRange<float>(0f, 1f)));
+        TickDamagePerSize = cfg.Bind(W, "TickDamagePerSize", 0.15f,
+            new ConfigDescription("0.9.23 (Stefan): a bigger cog's small hits do more: +this per size step above 1 (0.15 = +15 %; size 5 = +60 %).", new AcceptableValueRange<float>(0f, 2f)));
         RadiusPerSize = cfg.Bind(W, "RadiusPerSize", 0.4f,
             new ConfigDescription("0.9.23: the pop burst's radius grows this many metres per size step above 1 (from PopBurstRadius).", new AcceptableValueRange<float>(0f, 5f)));
         BounceCount = cfg.Bind(W, "BounceCount", 2,

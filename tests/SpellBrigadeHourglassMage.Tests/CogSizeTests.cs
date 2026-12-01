@@ -26,6 +26,13 @@ public class CogSizeTests
     }
 
     [Fact]
+    public void BiggerCogsTickHarder()
+    {
+        Assert.Equal(1f, CogSize.TickMultiplier(1, 0.15f), 4);
+        Assert.Equal(1.6f, CogSize.TickMultiplier(5, 0.15f), 4);
+    }
+
+    [Fact]
     public void TheBonusUsesTheGamesCritScale()
     {
         Assert.Equal(46f, CogSize.AddChance(26f, 0.2f), 3); // percent

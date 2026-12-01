@@ -16,6 +16,9 @@ public static class CogSize
     public static int Grow(int size, int max) => Math.Min(Math.Max(1, max), Math.Max(1, size) + 1);
 
     /// <summary>Extra crit chance (0..1) of a cog of <paramref name="size"/>: <paramref name="perStep"/> per step above 1.</summary>
+    /// <summary>0.9.23: a cog's small-hit damage multiplier: 1 + <paramref name="perStep"/> per step above 1.</summary>
+    public static float TickMultiplier(int size, float perStep) => 1f + Math.Max(0f, perStep) * Math.Max(0, size - 1);
+
     public static float CritBonus(int size, float perStep) => Math.Max(0f, perStep) * Math.Max(0, size - 1);
 
     /// <summary>The pop burst's radius: <paramref name="radiusBase"/> + <paramref name="perStep"/> per step above 1.</summary>

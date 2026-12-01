@@ -393,7 +393,8 @@ internal static class WoundSystem
 
     private static void Dot(Wound<Refs> w)
     {
-        float dmg = WoundMath.DotDamage(_s.DotMode, w.TickDamage * w.Scale, _s.DotFraction, w.Ticks);
+        float dmg = WoundMath.DotDamage(_s.DotMode, w.TickDamage * w.Scale, _s.DotFraction, w.Ticks)
+                    * CogSize.TickMultiplier(w.Size, SpellConfig.TickDamagePerSize.Value); // 0.9.23: bigger cogs tick harder
         var hc = w.Payload.Health;
         var hb = w.Payload.Hitbox ?? HitboxOf(hc, w.Payload.Enemy);
         var id = Horatios.Get(w.Owner);
