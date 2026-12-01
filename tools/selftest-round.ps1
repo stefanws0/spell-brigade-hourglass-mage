@@ -45,7 +45,9 @@ param(
     [ValidateRange(-1, 9999)]
     [int]$Skin = -1,
     # balance: Borrowed Time red upgrades for the soak, e.g. '205' (Chain) or '205,207'
-    [string]$Grants = ''
+    [string]$Grants = '',
+    # tuning that STAYS (not put back): Hourglass config values, e.g. 'PopFactor=2;SplitScale=0.4' (set under the lock, game closed)
+    [string]$Set = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -134,6 +136,12 @@ $text = Set-Key $text 'Debug' 'SelfTestStartLevel' "$StartLevel"
 $text = Set-Key $text 'Debug' 'SelfTestSkin' "$Skin"
 $text = Set-Key $text 'Debug' 'SelfTestGrants' "$Grants"
 $text = Set-Key $text 'Debug' 'SelfTestSingleTarget' ($(if ($SingleTarget) { 'true' } else { 'false' }))
+foreach ($pair in ($Set -split ';')) {
+    if ($pair -notmatch '^\s*([A-Za-z]+)\s*=\s*([^=]+?)\s*$') { continue }
+    $k = $Matches[1]; $v = $Matches[2]
+    $rxk = "(?m)^$([regex]::Escape($k)) = .*$"
+    if ($text -match $rxk) { $text = [regex]::Replace($text, $rxk, "$k = $v"); Write-Output "Set (stays): $k = $v" } else { Write-Output "Set: no key '$k' in the Hourglass config; skipped." }
+}
 if ($PopMinTicks -ge 0) { $text = Set-Key $text 'BorrowedTime.Wound' 'PopMinTicks' "$PopMinTicks" }
 [IO.File]::WriteAllText($Cfg, $text, (New-Object Text.UTF8Encoding($false)))
 Write-Output ("Armed: " + ((Select-String -Path $Cfg -Pattern '^(VisualSelfTest|SelfTestAutoRun|SelfTestScope|SelfTestWatchdogMinutes|SelfTestCharacter|SelfTestStartLevel|PopMinTicks) = ').Line -join ', '))

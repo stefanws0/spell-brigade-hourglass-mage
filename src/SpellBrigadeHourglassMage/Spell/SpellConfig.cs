@@ -146,7 +146,7 @@ internal static class SpellConfig
                                   "it sticks no cog and counts no tick by itself) and its own cog, if it has one, gains 1 tick. 0 = no burst.", new AcceptableValueRange<float>(0f, 2f)));
         PopBurstRadius = cfg.Bind(W, "PopBurstRadius", 2f,
             new ConfigDescription("0.9.22: the pop's area burst radius, in metres.", new AcceptableValueRange<float>(0f, 10f)));
-        PopFactor = cfg.Bind(W, "PopFactor", 1.4f,
+        PopFactor = cfg.Bind(W, "PopFactor", 2.0f,
             new ConfigDescription("0.9.22: the pop pays this x its ticks x the cog's damage (paying for the loosened tick procs).", new AcceptableValueRange<float>(0f, 3f)));
         OtherPlayerTickWeight = cfg.Bind(W, "OtherPlayerTickWeight", 0.5f,
             new ConfigDescription("0.9.22 co-op: how much of a tick a teammate's hit adds to a cog (1 = a whole tick, as the owner's own hits). Part ticks add up.", new AcceptableValueRange<float>(0f, 1f)));
@@ -178,7 +178,7 @@ internal static class SpellConfig
         SplitOnHit = cfg.Bind(W, "SplitOnHit", 2,
             new ConfigDescription("0.9.23 (Stefan): when a thrown cog (or the +1 cog) sticks in a fresh enemy, this many smaller cogs spring out of it to the " +
                                   "nearest enemies without a cog within 6 m and stick there. They never split again. 0 = off.", new AcceptableValueRange<int>(0, 4)));
-        SplitScale = cfg.Bind(W, "SplitScale", 0.5f,
+        SplitScale = cfg.Bind(W, "SplitScale", 0.4f,
             new ConfigDescription("0.9.23: what a split cog pays (its ticks, small hits and pop), x the cog it sprang from (0.5, 0.25, ... per generation).", new AcceptableValueRange<float>(0f, 2f)));
         SplitGenerationsMax = cfg.Bind(W, "SplitGenerationsMax", 3,
             new ConfigDescription("0.9.23: how often the +1 Split red upgrade can be picked; each pick lets split cogs split once more (2 splits: 7, 15, 31 cogs a hit).", new AcceptableValueRange<int>(0, 6)));
