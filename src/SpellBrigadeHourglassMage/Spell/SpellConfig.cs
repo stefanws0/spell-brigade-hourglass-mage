@@ -150,7 +150,7 @@ internal static class SpellConfig
                                   "it sticks no cog and counts no tick by itself) and its own cog, if it has one, gains 1 tick. 0 = no burst.", new AcceptableValueRange<float>(0f, 2f)));
         PopBurstRadius = cfg.Bind(W, "PopBurstRadius", 1f,
             new ConfigDescription("0.9.22: the pop's area burst radius, in metres.", new AcceptableValueRange<float>(0f, 10f)));
-        PopFactor = cfg.Bind(W, "PopFactor", 2.0f,
+        PopFactor = cfg.Bind(W, "PopFactor", 1.2f,
             new ConfigDescription("0.9.22: the pop pays this x its ticks x the cog's damage (paying for the loosened tick procs).", new AcceptableValueRange<float>(0f, 3f)));
         OtherPlayerTickWeight = cfg.Bind(W, "OtherPlayerTickWeight", 0.5f,
             new ConfigDescription("0.9.22 co-op: how much of a tick a teammate's hit adds to a cog (1 = a whole tick, as the owner's own hits). Part ticks add up.", new AcceptableValueRange<float>(0f, 1f)));
@@ -188,7 +188,7 @@ internal static class SpellConfig
             new ConfigDescription("0.9.23: the pop burst's radius grows this many metres per size step above 1 (from PopBurstRadius).", new AcceptableValueRange<float>(0f, 5f)));
         BounceCount = cfg.Bind(W, "BounceCount", 2,
             new ConfigDescription("0.9.23: the thrown cog bounces on from the enemy it hits to this many more, one after another (like a Lightning chain); each bounce is a hit.", new AcceptableValueRange<int>(0, 6)));
-        BounceDamageFactor = cfg.Bind(W, "BounceDamageFactor", 0.5f,
+        BounceDamageFactor = cfg.Bind(W, "BounceDamageFactor", 0.35f,
             new ConfigDescription("0.9.23: a bounce's hit, x the cog's damage.", new AcceptableValueRange<float>(0f, 3f)));
         SplitOnHit = cfg.Bind(W, "SplitOnHit", 0,
             new ConfigDescription("0.9.23 (Stefan): when a thrown cog (or the +1 cog) sticks in a fresh enemy, this many smaller cogs spring out of it to the " +
