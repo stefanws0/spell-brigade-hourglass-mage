@@ -523,6 +523,17 @@ internal static partial class VisualSelfTest
                 else if (_el > 0)
                     ModLog.Info($"Visual self-test: matrix element {Names[_el - 1]} ({Elements[_el - 1]}) done at run time {Time.timeSinceLevelLoad:0} s: {WoundSystem.DebugPopStats()}.");
 
+                // 0.9.23 (Stefan: never a second weapon in a measurement): one attack only, checked every window
+                if (!OneAttackOnly(out var spells))
+                {
+                    ModLog.Warn($"Visual self-test: matrix ABORTED: more than one attack equipped ({spells}); Abstinence x3 didn't hold.");
+                    KitHold(false);
+                    DebugElement = null;
+                    _step = 301;
+                    break;
+                }
+
+                if (_el == 0) ModLog.Info($"Visual self-test: matrix: attacks equipped: {spells} (one attack only: OK).");
                 if (_el >= Elements.Length - 1) // the last entry is the padding Default
                 {
                     // 0.9.23: the whole list again for the next pass (Debug.SelfTestMatrixPasses)
@@ -1003,6 +1014,32 @@ internal static partial class VisualSelfTest
     }
 
     /// <summary>0.9.23 matrix: every enemy despawned (host), wounds cleared; the horde refills it.</summary>
+    /// <summary>0.9.23: the local player's equipped spells; true when there is one at most.</summary>
+    private static bool OneAttackOnly(out string list)
+    {
+        list = "?";
+        try
+        {
+            var mgr = GameplayPlayerManager.Instance;
+            GameplayPlayerIdentity? me = null;
+            if (mgr?.Identities != null)
+                foreach (var i in mgr.Identities)
+                    if (i != null && i.IsOwner)
+                        me = i;
+            var spells = me?.stats?.GetEquippedSpells();
+            if (spells == null) return true;
+            var names = new List<string>();
+            foreach (var s in spells) names.Add(s.ToString());
+            list = names.Count == 0 ? "none" : string.Join(", ", names);
+            return names.Count <= 1;
+        }
+        catch (Exception ex)
+        {
+            list = $"unreadable ({ex.Message})";
+            return true;
+        }
+    }
+
     private static bool IsBossEnemy(Enemy e)
     {
         try
