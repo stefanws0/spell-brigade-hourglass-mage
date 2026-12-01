@@ -30,14 +30,14 @@ param(
     [string]$Scope = 'WoundOnly',
     [ValidateRange(0, 100)]
     [int]$PopMinTicks = -1,
-    [ValidateRange(60, 3600)]
+    [ValidateRange(60, 7200)]
     [int]$TimeoutSeconds = 600,
     # balance rounds: play as a vanilla wizard (-1 = Horatio), start at a party level, a longer in-mod watchdog
     [ValidateRange(-1, 99)]
     [int]$Character = -1,
     [ValidateRange(0, 40)]
     [int]$StartLevel = 0,
-    [ValidateRange(2, 40)]
+    [ValidateRange(2, 120)]
     [int]$WatchdogMinutes = 4,
     # balance: Soak against one enemy (the others despawned) instead of the Test Kit's horde
     [switch]$SingleTarget,
