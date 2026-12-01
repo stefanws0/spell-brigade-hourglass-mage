@@ -395,7 +395,8 @@ internal static class WoundSystem
     {
         float dmg = WoundMath.DotDamage(_s.DotMode, w.TickDamage * w.Scale, _s.DotFraction, w.Ticks)
                     * CogSize.TickMultiplier(w.Size, SpellConfig.TickDamagePerSize.Value) // 0.9.23: bigger cogs tick harder
-                    * LateScale(); // and everything grows late in the run
+                    * LateScale() // and everything grows late in the run
+                    * ElementFactor(w.Payload.Element); // per-element balance
         var hc = w.Payload.Health;
         var hb = w.Payload.Hitbox ?? HitboxOf(hc, w.Payload.Enemy);
         var id = Horatios.Get(w.Owner);
@@ -483,7 +484,7 @@ internal static class WoundSystem
     {
         int floor = WoundMath.FloorAt(Math.Min(_s.MaxTicks, SpellConfig.PopMinTicks.Value), PartyLevel(),
             SpellConfig.PopFloorFullUntilLevel.Value, SpellConfig.PopFloorGoneAtLevel.Value);
-        float amount = WoundMath.PopAmount(w, _s.Mode, floor) * WoundMath.PopShare(_s.DotMode) * SpellConfig.PopFactor.Value * LateScale();
+        float amount = WoundMath.PopAmount(w, _s.Mode, floor) * WoundMath.PopShare(_s.DotMode) * SpellConfig.PopFactor.Value * LateScale() * ElementFactor(w.Payload.Element);
         if (amount <= 0f || !Alive(target)) return;
         _pops++;
         _popTicks += w.Ticks;
@@ -642,6 +643,21 @@ internal static class WoundSystem
     public static int MaxSize(ulong owner) =>
         CogSize.Max(SpellConfig.SizeMax.Value, 0, 0, 0); // 0.9.23 (Stefan): sizes 1-5; the red is Explosion, not a bigger max
 
+    private static string? _elText;
+    private static Dictionary<int, float> _elMap = new();
+
+    /// <summary>0.9.23: the per-element balance factor (Wound.ElementDamageScale).</summary>
+    public static float ElementFactor(ElementType e)
+    {
+        if (SpellConfig.ElementDamageScale.Value != _elText)
+        {
+            _elText = SpellConfig.ElementDamageScale.Value;
+            _elMap = ElementScale.Parse(_elText);
+        }
+
+        return ElementScale.For(_elMap, (int)e);
+    }
+
     private static int _lateLevel = -1;
     private static float _lateScale = 1f, _lateAt = -10f;
 
@@ -685,7 +701,7 @@ internal static class WoundSystem
         var id = Horatios.Get(owner);
         if (id?.Stats != null && SpellConfig.BounceDamageFactor.Value > 0f)
         {
-            float dmg = id.stats.GetSpellValue(Horatios.Host, StatType.Damage) * SpellConfig.BounceDamageFactor.Value * LateScale();
+            float dmg = id.stats.GetSpellValue(Horatios.Host, StatType.Damage) * SpellConfig.BounceDamageFactor.Value * LateScale() * ElementFactor(element);
             Paying = true;
             try
             {

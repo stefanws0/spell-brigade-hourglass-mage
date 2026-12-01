@@ -54,7 +54,7 @@ internal static class TickProcs
             _scaleMap = ElementScale.Parse(_scaleText);
         }
 
-        s *= ElementScale.For(_scaleMap, v); // 0.9.23: per-element trim (balance matrix)
+        s *= ElementScale.For(_scaleMap, v); // (the per-element balance is already in the tick damage)
         var st = w.Payload.Procs;
         st.Fill = fill;
 

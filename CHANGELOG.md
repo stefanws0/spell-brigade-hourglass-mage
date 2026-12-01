@@ -23,6 +23,12 @@
   no area hit unless you pick the new red upgrade Explosion (replacing +1 cog): the pop then bursts for 0.3x around
   it, 1 m + 0.4 m per size step (PopBurstFactor, PopBurstRadius, RadiusPerSize). Arc-planted cogs never arc-plant
   (loop guard). The split-on-hit experiment is off (SplitOnHit 0).
+- Balance (Stefan: check every element and pair): measured per element with a no-element control window before each
+  (packs, level 10, levels frozen). Per-element damage factors (Wound.ElementDamageScale) trim the strong pairs toward
+  ~1.2x a plain cog (FireLightning and AirLightning ~3x, DarkLightning 2.3x, AcidFire 2.5x, EarthAir/EarthLightning/
+  LightningDouble ~2x, DarkDouble 1.9x ...) and lift weak doubles (EarthDouble 0.5x, FireDouble, IceDouble, DarkIce);
+  Lightning stays a little strong on purpose. The wound's damage grows 10 % per party level above 10, capped at +70 %
+  (it fell to 0.6x Hatty late). Bigger cogs tick 15 % harder per size step.
 - Fix (Stefan: with Lightning + Air the cog's ticks fired no Lightning): the Elements mod's pairs (105-115, e.g.
   Lightning + Air = 111 "Lightning Rod") weren't in the tick procs' table, so a wound of such an element fired nothing.
   Each tick now fires both halves: the Lightning arc (or the game element's mini) and the Air hop or Earth crack, each
