@@ -509,8 +509,16 @@ internal static partial class VisualSelfTest
                 _waitUntil = real + 75f;
                 break;
             case 310:
-                if (_el > 0)
+                // 0.9.23: a plain (no element) control window before every element, so the run-time drift (enemies get
+                // tougher, less overkill) cancels out: each element is read against the control just before it
+                if (_matrixControl)
+                {
+                    ModLog.Info($"Visual self-test: matrix element Control (0) done at run time {Time.timeSinceLevelLoad:0} s: {WoundSystem.DebugPopStats()}.");
+                    _matrixControl = false;
+                }
+                else if (_el > 0)
                     ModLog.Info($"Visual self-test: matrix element {Names[_el - 1]} ({Elements[_el - 1]}) done at run time {Time.timeSinceLevelLoad:0} s: {WoundSystem.DebugPopStats()}.");
+
                 if (_el >= Elements.Length - 1) // the last entry is the padding Default
                 {
                     DebugElement = null;
@@ -518,14 +526,24 @@ internal static partial class VisualSelfTest
                     break;
                 }
 
-                DebugElement = Elements[_el] == 0 ? null : Elements[_el];
                 WoundSystem.DebugResetPopStats();
-                // 0.9.23: the same pack for every element: the 10x-health horde piled up from 24 to 97 enemies over the
-                // run (and every later element measured stronger), so it starts again from what the horde spawns now
-                ModLog.Info($"Visual self-test: matrix: {ClearEnemies()} enemies cleared for the next element.");
+                ModLog.Info($"Visual self-test: matrix: {ClearEnemies()} enemies cleared for the next window.");
+                if (!_matrixControlDone)
+                {
+                    // the control first
+                    DebugElement = null;
+                    _matrixControl = true;
+                    _matrixControlDone = true;
+                    ModLog.Info($"Visual self-test: matrix element Control (0) from run time {Time.timeSinceLevelLoad:0} s.");
+                    _waitUntil = real + 25f;
+                    break;
+                }
+
+                _matrixControlDone = false;
+                DebugElement = Elements[_el] == 0 ? null : Elements[_el];
                 ModLog.Info($"Visual self-test: matrix element {Names[_el]} ({Elements[_el]}) from run time {Time.timeSinceLevelLoad:0} s.");
                 _el++;
-                _waitUntil = real + 30f;
+                _waitUntil = real + 25f;
                 break;
             case 301:
                 ModLog.Info($"Visual self-test: Soak done: {WoundSystem.DebugPopStats()} (grants '{ModConfig.SelfTestGrants.Value}').");
@@ -990,6 +1008,7 @@ internal static partial class VisualSelfTest
         return n;
     }
 
+    private static bool _matrixControl, _matrixControlDone;
     private static float _bounceSeen = -10f, _structureBefore;
     private static HealthContainer? _structure;
     private static string _structureName = "";
