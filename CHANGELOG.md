@@ -6,6 +6,9 @@
   markers copy Spud's Frenzy marker. The copy now loses every game script while it is still inactive (only Unity's
   own UI and animator stay), so the copied FrenzyMarker can never wake; if one can't be removed, the marker is left
   out instead.
+- Fix (the same log: ~370 pairs of "Particle Velocity curves must all be in the same mode" and the Orbital one per
+  session): Last Grain's orbiting sand set only Y of its velocity and orbital velocity as a random range; X and Z are
+  now the same mode (0..0), so the look is unchanged. Needs the VFX bundle rebuilt from the Unity project.
 
 ## 0.9.31
 

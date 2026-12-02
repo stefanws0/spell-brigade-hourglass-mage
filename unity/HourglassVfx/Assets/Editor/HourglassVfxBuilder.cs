@@ -198,9 +198,16 @@ public static class HourglassVfxBuilder
         var vel = orbit.velocityOverLifetime;
         vel.enabled = true;
         vel.space = ParticleSystemSimulationSpace.Local;
+        // 0.9.32 (a friend's log: ~370 pairs of "Particle (Orbital) Velocity curves must all be in the same mode" per
+        // session): the three axes of a velocity and of an orbital velocity must share one curve mode. Y is random
+        // between two constants, so X and Z are too (0..0: unchanged look).
+        vel.orbitalX = new ParticleSystem.MinMaxCurve(0f, 0f);
         vel.orbitalY = new ParticleSystem.MinMaxCurve(-1.4f, -0.8f);   // counter-clockwise from above: backwards
+        vel.orbitalZ = new ParticleSystem.MinMaxCurve(0f, 0f);
         vel.radial = new ParticleSystem.MinMaxCurve(-0.3f);
+        vel.x = new ParticleSystem.MinMaxCurve(0f, 0f);
         vel.y = new ParticleSystem.MinMaxCurve(0.1f, 0.5f);
+        vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);
         SizeOverLife(orbit, Curve((0f, 0f), (0.2f, 1f), (0.8f, 1f), (1f, 0f)));
         ColorOverLife(orbit, Grad((Color.white, 0f), (Color.white, 1f)), Alphas((0f, 0f), (0.15f, 0.9f), (0.85f, 0.9f), (1f, 0f)));
         Flipbook(orbit, 4, 4, animated: false);
