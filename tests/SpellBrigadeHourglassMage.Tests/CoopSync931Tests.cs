@@ -272,6 +272,32 @@ public class CoopSync931Tests
         Assert.Equal(3, back.Flags & 3);
     }
 
+    [Theory]
+    [InlineData(ProcKind.IceChill, 2, 1.5f, 0.3f)]
+    [InlineData(ProcKind.IceFreeze, 2, 2f, 1f)]
+    [InlineData(ProcKind.FireBurn, 1, 3f, 0f)]       // FireDouble, 3 s of burn
+    [InlineData(ProcKind.DarkFactor, 1, 0.65f, 0f)]  // AttackOtherEnemies
+    [InlineData(ProcKind.DarkHit, 5, 1f, 0f)]
+    [InlineData(ProcKind.LightningHit, 3, 1f, 0f)]
+    public void EveryElementsProcRoundTrips(ProcKind kind, int element, float x, float amount)
+    {
+        var p = new CogEvent { Kind = CogEventKind.Proc, Enemy = 4242, Element = (ushort)element, Flags = (byte)kind, X = x, Radius = amount };
+        var back = CogSyncCodec.Decode(CogSyncCodec.Encode(new[] { p }, false))!.Value.Events[0];
+        Assert.Equal(p, back);
+        Assert.Equal(kind, (ProcKind)back.Flags);
+    }
+
+    [Fact]
+    public void ACorruptionLookIsSentOnChangeAndFollowedToZero()
+    {
+        Assert.True(DarkRules.Send(false, 0f, 0, 0.2f, 0));    // a mod hit starts it
+        Assert.False(DarkRules.Send(false, 0f, 0, 0f, 0));     // nothing to show
+        Assert.False(DarkRules.Send(true, 0.2f, 0, 0.23f, 0)); // a small step: quiet
+        Assert.True(DarkRules.Send(true, 0.2f, 0, 0.26f, 0));
+        Assert.True(DarkRules.Send(true, 0.9f, 0, 0.9f, 1));   // the state turned
+        Assert.True(DarkRules.Send(true, 0.03f, 0, 0f, 0));    // decayed away: the last one goes
+    }
+
     [Fact]
     public void OnlyTheModsOwnAcidGoesToClients()
     {

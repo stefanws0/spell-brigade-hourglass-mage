@@ -89,7 +89,7 @@ internal sealed class ShrineVisual : IGrainVisual
 
         // 2. the plates: the game's lit MagicCircle material, its own in-memory albedo (MagicCircle_b) by window
         var stones = GameVfx.FindMaterial("Shader Graphs/MagicCircle", "MagicCircle_");
-        Texture? albedo = stones != null && stones.HasProperty("_BaseMap") ? stones.GetTexture("_BaseMap") : null;
+        Texture? albedo = stones != null && stones.HasProperty(Props.Id("_BaseMap")) ? stones.GetTexture(Props.Id("_BaseMap")) : null;
         string plateSource;
         if (stones != null && albedo != null)
         {
@@ -246,7 +246,7 @@ internal sealed class ShrineVisual : IGrainVisual
             var wr = _wall != null ? _wall.GetComponent<MeshRenderer>() : null;
             ModLog.Info(wr != null
                 ? $"Last Grain shrine wall: renderer enabled {wr.enabled}, active {wr.gameObject.activeInHierarchy}, bounds {wr.bounds.center} size {wr.bounds.size}, " +
-                  $"queue {(_wallMat != null ? _wallMat.renderQueue : -1)}, _alpha {(_wallMat != null && _wallMat.HasProperty("_alpha") ? _wallMat.GetFloat("_alpha") : -1f):0.##}."
+                  $"queue {(_wallMat != null ? _wallMat.renderQueue : -1)}, _alpha {(_wallMat != null && _wallMat.HasProperty(Props.Id("_alpha")) ? _wallMat.GetFloat(Props.Id("_alpha")) : -1f):0.##}."
                 : "Last Grain shrine wall: not built (the game's MagicCircleVfxWall mesh or MagicCone material wasn't in memory).");
         }
     }
@@ -480,12 +480,12 @@ internal sealed class ShrineVisual : IGrainVisual
 
     private static void SetFloat(Material? m, string p, float v)
     {
-        if (m != null && m.HasProperty(p)) m.SetFloat(p, v);
+        if (m != null && m.HasProperty(Props.Id(p))) m.SetFloat(Props.Id(p), v);
     }
 
     private static void SetColor(Material? m, string p, Color c)
     {
-        if (m != null && m.HasProperty(p)) m.SetColor(p, c);
+        if (m != null && m.HasProperty(Props.Id(p))) m.SetColor(Props.Id(p), c);
     }
 
     /// <summary>A flat ring (radius 1 = R) from <paramref name="r0"/> to <paramref name="r1"/>, UV v across it, facing up.</summary>

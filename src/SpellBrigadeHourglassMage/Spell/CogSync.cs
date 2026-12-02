@@ -54,7 +54,7 @@ internal static class CogSync
 
     // client side
     private static readonly CogRegistry<StuckCog> Cogs = new() { PopGuard = 1f };
-    private static readonly NetIdIndex<Transform> ById = new();
+    private static readonly NetIdIndex<NetworkBehaviour> ById = new();
     private static readonly Dictionary<ulong, float> MissingSince = new();
     private static readonly Dictionary<ulong, float> Shown = new();
     private static int _indexFrame = -1;
@@ -150,10 +150,10 @@ internal static class CogSync
     }
 
     /// <summary>0.9.32: an element effect of the cogs' own hits (<see cref="ProcSync"/>), for the clients' copies.</summary>
-    public static void HostProc(ulong id, byte kind, float duration, float amount)
+    public static void HostProc(ulong id, byte kind, ushort element, float x, float amount)
     {
         if (ModClients.Count == 0 || PendingTicks.Count > 512) return;
-        PendingTicks.Add(new CogEvent { Kind = CogEventKind.Proc, Enemy = id, Element = 6, Flags = kind, X = duration, Radius = amount });
+        PendingTicks.Add(new CogEvent { Kind = CogEventKind.Proc, Enemy = id, Element = element, Flags = kind, X = x, Radius = amount });
     }
 
     // ------------------------------------------------------------------ ally cogs (0.9.31): owner <-> host
@@ -538,27 +538,58 @@ internal static class CogSync
             }
     }
 
+    /// <summary>
+    /// 0.9.32 (perf): the enemies and players by network id, rebuilt at most every <see cref="IndexEvery"/> s, or at
+    /// once (once a frame) when an id isn't found. Each hit is checked live (still spawned, still that id, active), so a
+    /// pooled enemy that came back under a new id is never followed by an old cog. Was: every enemy walked every frame.
+    /// </summary>
     private static Transform? EnemyTransform(ulong id)
     {
-        if (_indexFrame != Time.frameCount)
+        float real = Time.realtimeSinceStartup;
+        if (real - _indexAt > IndexEvery) Reindex(real);
+        var b = Live(ById.Get(id), id);
+        if (b == null && _indexFrame != Time.frameCount)
         {
-            _indexFrame = Time.frameCount;
-            ById.Clear();
-            var all = Enemy.AllEnemies;
-            if (all != null)
-                foreach (var en in all)
-                    if (en != null && !en.WasCollected)
-                        ById.Add(NetId(en), en.transform, en.IsSpawned, en.isActiveAndEnabled && en.gameObject.activeInHierarchy);
-            // 0.9.31: ally cogs float above teammates (their player's id in the event)
-            var mgr = GameplayPlayerManager.Instance;
-            if (mgr != null && mgr.AlivePlayers != null)
-                foreach (var p in mgr.AlivePlayers)
-                    if (p != null && !p.WasCollected)
-                        ById.Add(NetId(p), p.transform, p.IsSpawned, p.gameObject.activeInHierarchy);
+            Reindex(real);
+            b = Live(ById.Get(id), id);
         }
 
-        var t = ById.Get(id);
-        return t != null && !t.WasCollected ? t : null;
+        return b != null ? b.transform : null;
+    }
+
+    private const float IndexEvery = 0.25f;
+    private static float _indexAt = -10f;
+
+    private static NetworkBehaviour? Live(NetworkBehaviour? b, ulong id)
+    {
+        if (b == null || b.WasCollected || !b.IsSpawned || NetId(b) != id) return null;
+        return b.gameObject.activeInHierarchy ? b : null;
+    }
+
+    private static void Reindex(float real)
+    {
+        _indexFrame = Time.frameCount;
+        _indexAt = real;
+        ById.Clear();
+        var all = Enemy.AllEnemies;
+        if (all != null)
+            for (int i = 0, n = all.Count; i < n; i++)
+            {
+                var en = all[i];
+                if (en != null && !en.WasCollected)
+                    ById.Add(NetId(en), en, en.IsSpawned, en.isActiveAndEnabled && en.gameObject.activeInHierarchy);
+            }
+
+        // 0.9.31: ally cogs float above teammates (their player's id in the event)
+        var mgr = GameplayPlayerManager.Instance;
+        var alive = mgr != null ? mgr.AlivePlayers : null;
+        if (alive != null)
+            for (int i = 0, n = alive.Count; i < n; i++)
+            {
+                var p = alive[i];
+                if (p != null && !p.WasCollected)
+                    ById.Add(NetId(p), p, p.IsSpawned, p.gameObject.activeInHierarchy);
+            }
     }
 
     // ------------------------------------------------------------------ wire

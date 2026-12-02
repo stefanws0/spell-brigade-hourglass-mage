@@ -179,10 +179,19 @@ internal sealed class StuckCog
     /// 0.8.5 (Stefan): lies FLAT like a halo, its face up (the quad's front, local -Z, points to the sky) and spinning
     /// about the vertical; only its yaw follows the camera, so the pop's sideways arc stays screen-right.
     /// </summary>
-    private void Face()
+    private void Face() => _face.rotation = Quaternion.Euler(90f, CameraYaw(), 0f);
+
+    private static int _yawFrame = -1;
+    private static float _yaw;
+
+    /// <summary>0.9.32 (perf): the camera's yaw, read once a frame (not once per cog).</summary>
+    public static float CameraYaw()
     {
+        int f = Time.frameCount;
+        if (f == _yawFrame) return _yaw;
+        _yawFrame = f;
         var cam = Camera.main;
-        float yaw = cam != null ? cam.transform.eulerAngles.y : 0f;
-        _face.rotation = Quaternion.Euler(90f, yaw, 0f);
+        _yaw = cam != null ? cam.transform.eulerAngles.y : 0f;
+        return _yaw;
     }
 }

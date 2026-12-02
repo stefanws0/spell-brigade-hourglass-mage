@@ -1145,6 +1145,7 @@ internal static class WoundSystem
             float now = Time.unscaledTime;
             if (now < _next) return Found;
             _next = now + 1f;
+            if (StructureRegistry.Hooked) return FromRegistry();
             try
             {
                 if (_first || !_propsTurn)
@@ -1182,6 +1183,45 @@ internal static class WoundSystem
             catch (Exception ex)
             {
                 ModLog.WarnOnce("bt-statues", $"Borrowed Time: couldn't look for objective statues ({ex.Message}); Chain/Overkill/the burst skip them.");
+            }
+
+            if (Found.Count > 0 && _logged++ < 2) ModLog.Info($"Borrowed Time: {Found.Count} objective statue(s) and structure(s) standing: Chain, Overkill and the pop burst can reach them (enemies first).");
+            return Found;
+        }
+
+        /// <summary>0.9.32: the same list from the ones tracked as they switched on (no search by type).</summary>
+        private static List<HealthContainer> FromRegistry()
+        {
+            try
+            {
+                Found.Clear();
+                bool dead = false;
+                // statues first, then structures (as the search found them)
+                for (int pass = 0; pass < 2; pass++)
+                    foreach (var e in StructureRegistry.All)
+                    {
+                        if (e.Petrified != (pass == 0)) continue;
+                        var o = e.Owner;
+                        if (o == null)
+                        {
+                            dead = true;
+                            continue;
+                        }
+
+                        if (!o.isActiveAndEnabled) continue;
+                        if (e.Health == null)
+                            e.Health = e.Petrified
+                                ? o.GetComponent<HealthContainer>() ?? o.GetComponentInChildren<HealthContainer>()
+                                : o.GetComponent<HealthContainer>() ?? o.GetComponentInParent<HealthContainer>() ?? o.GetComponentInChildren<HealthContainer>();
+                        var h = e.Health;
+                        if (h != null && h.CurrentHealth > 0f && !Found.Contains(h)) Found.Add(h);
+                    }
+
+                if (dead) StructureRegistry.Prune();
+            }
+            catch (Exception ex)
+            {
+                ModLog.WarnOnce("bt-statues", $"Borrowed Time: couldn't list the objective statues ({ex.Message}); Chain/Overkill/the burst skip them.");
             }
 
             if (Found.Count > 0 && _logged++ < 2) ModLog.Info($"Borrowed Time: {Found.Count} objective statue(s) and structure(s) standing: Chain, Overkill and the pop burst can reach them (enemies first).");

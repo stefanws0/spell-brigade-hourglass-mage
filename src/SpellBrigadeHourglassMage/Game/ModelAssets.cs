@@ -111,8 +111,8 @@ internal static class ModelAssets
         if (tex != null)
         {
             // the wizard shader (Shader Graphs/Base) reads its colour map from _Color and _DarkColor
-            if (mat.HasProperty("_Color")) mat.SetTexture("_Color", tex);
-            if (mat.HasProperty("_DarkColor")) mat.SetTexture("_DarkColor", tex);
+            if (mat.HasProperty(Props.Id("_Color"))) mat.SetTexture(Props.Id("_Color"), tex);
+            if (mat.HasProperty(Props.Id("_DarkColor"))) mat.SetTexture(Props.Id("_DarkColor"), tex);
         }
 
         Materials[key] = mat;

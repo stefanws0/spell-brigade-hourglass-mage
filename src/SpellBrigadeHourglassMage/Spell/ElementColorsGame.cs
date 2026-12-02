@@ -1,5 +1,6 @@
 namespace SpellBrigadeHourglassMage.Spell;
 
+using SpellBrigadeHourglassMage.Game;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -100,7 +101,7 @@ internal static class ElementColorsGame
             {
                 var m = r != null ? r.sharedMaterial : null;
                 if (m == null) continue;
-                var c = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.HasProperty("_Color") ? m.GetColor("_Color") : Color.white;
+                var c = m.HasProperty(Props.Id("_BaseColor")) ? m.GetColor(Props.Id("_BaseColor")) : m.HasProperty(Props.Id("_Color")) ? m.GetColor(Props.Id("_Color")) : Color.white;
                 if (glow == null && r.gameObject.name == "Glow")
                 {
                     glow = new Rgb(c.r, c.g, c.b);

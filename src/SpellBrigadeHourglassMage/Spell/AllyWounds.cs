@@ -255,9 +255,13 @@ internal static class AllyWounds
     {
         var mgr = GameplayPlayerManager.Instance;
         if (mgr == null || mgr.AlivePlayers == null) return null;
-        foreach (var p in mgr.AlivePlayers)
-            if (p != null && !p.WasCollected && p.OwnerClientId == client)
-                return p;
+        var alive = mgr.AlivePlayers;
+        for (int i = 0, n = alive.Count; i < n; i++)
+        {
+            var p = alive[i];
+            if (p != null && !p.WasCollected && p.OwnerClientId == client) return p;
+        }
+
         return null;
     }
 

@@ -141,7 +141,7 @@ internal sealed class CogVisual
         if (_core2R != null) _core2R.sharedMaterial = _core;
         _swirl = Swap(_swirlR, _swirl, "Edge", SpellMaterials.RimSwirlName, element, vanilla, 3002, out var swirlFrom);
         // 0.9.17 round 1: the swirl's material culls back faces (_Cull 2) and ours never showed: both sides
-        if (_swirl != null && _swirl.HasProperty("_Cull")) _swirl.SetFloat("_Cull", 0f);
+        if (_swirl != null && _swirl.HasProperty(Props.Id("_Cull"))) _swirl.SetFloat(Props.Id("_Cull"), 0f);
         if (!vanilla)
         {
             // no vanilla Sawblade for this element: the Default's, in the look's colours at the vanilla HDR levels
@@ -167,9 +167,9 @@ internal sealed class CogVisual
         if (vanilla)
         {
             var blade = VanillaMaterial(element, "Blades");
-            if (blade != null && blade.HasProperty("_EdgeColor"))
+            if (blade != null && blade.HasProperty(Props.Id("_EdgeColor")))
             {
-                var ec = blade.GetColor("_EdgeColor");
+                var ec = blade.GetColor(Props.Id("_EdgeColor"));
                 var er = new Rgb(ec.r, ec.g, ec.b);
                 if (Math.Max(er.R, Math.Max(er.G, er.B)) > 0.05f)
                 {
@@ -215,9 +215,10 @@ internal sealed class CogVisual
         float a = Mathf.Min(_warm ? CogRim.MaxAlpha : 1f, CogRim.Strength(fill, 0.5f) / CogRim.Dim(0.5f) * (_warm ? CogRim.WarmAlpha : CogRim.CoolAlpha)) * dim * intensity;
         float gk = (_warm ? CogRim.WarmGlow : CogRim.CoolGlow) * dim;
         GameVfx.SetGlow(_edge, new Color(rc.R, rc.G, rc.B, 1f), new Color(rc.R * gk, rc.G * gk, rc.B * gk, 1f), a);
-        if (!_edge.HasProperty("_EmmisionColor")) Fx.SetColor(_edge, new Color(rc.R, rc.G, rc.B, a));
-        foreach (var tp in new[] { "_MainTex", "_diffuse", "_Emmision" })
-            if (_edge.HasProperty(tp)) _edge.SetTextureOffset(tp, new Vector2(now * 0.35f % 1f, 0f));
+        if (!_edge.HasProperty(Props.Id("_EmmisionColor"))) Fx.SetColor(_edge, new Color(rc.R, rc.G, rc.B, a));
+        var scroll = new Vector2(now * 0.35f % 1f, 0f);
+        foreach (var tp in ScrollIds)
+            if (_edge.HasProperty(tp)) _edge.SetTextureOffset(tp, scroll);
     }
 
     /// <summary>
@@ -227,12 +228,17 @@ internal sealed class CogVisual
     /// </summary>
     public void Mirror(bool mirrored)
     {
-        foreach (var r in new[] { _coreR, _core2R })
-        {
-            if (r == null) continue;
-            var s = r.transform.localScale;
-            r.transform.localScale = new Vector3(Mathf.Abs(s.x) * (mirrored ? -1f : 1f), s.y, s.z);
-        }
+        MirrorOne(_coreR, mirrored);
+        MirrorOne(_core2R, mirrored);
+    }
+
+    private static readonly int[] ScrollIds = { Props.Id("_MainTex"), Props.Id("_diffuse"), Props.Id("_Emmision") };
+
+    private static void MirrorOne(Renderer? r, bool mirrored)
+    {
+        if (r == null) return;
+        var s = r.transform.localScale;
+        r.transform.localScale = new Vector3(Mathf.Abs(s.x) * (mirrored ? -1f : 1f), s.y, s.z);
     }
 
     private readonly List<Renderer> _bodyR = new(), _cueR = new();
@@ -385,13 +391,13 @@ internal sealed class CogVisual
         return found;
     }
 
-    private static Color Get(Material? m, string p) => m != null && m.HasProperty(p) ? m.GetColor(p) : Color.white;
+    private static Color Get(Material? m, string p) => m != null && m.HasProperty(Props.Id(p)) ? m.GetColor(Props.Id(p)) : Color.white;
 
     private static void SetColours(Material? m, Color c1, Color c2)
     {
         if (m == null) return;
-        if (m.HasProperty("_Color1")) m.SetColor("_Color1", c1);
-        if (m.HasProperty("_Color2")) m.SetColor("_Color2", c2);
+        if (m.HasProperty(Props.Id("_Color1"))) m.SetColor(Props.Id("_Color1"), c1);
+        if (m.HasProperty(Props.Id("_Color2"))) m.SetColor(Props.Id("_Color2"), c2);
     }
 
     // The code gear (no Meshy cog in the assets): the Sawblade's painted material on a procedural gear.

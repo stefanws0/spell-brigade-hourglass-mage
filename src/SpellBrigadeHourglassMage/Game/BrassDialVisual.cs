@@ -182,7 +182,7 @@ internal sealed class BrassDialVisual : IGrainVisual
                     if (pr == null || pr.sharedMaterial == null) continue;
                     var pm = new Material(pr.sharedMaterial) { name = "HourglassMage_Brass_" + ps!.gameObject.name };
                     pm.hideFlags = HideFlags.HideAndDontSave;
-                    if (pm.HasProperty("_BaseColor")) pm.SetColor("_BaseColor", sand);
+                    if (pm.HasProperty(Props.Id("_BaseColor"))) pm.SetColor(Props.Id("_BaseColor"), sand);
                     pr.sharedMaterial = pm;
                 }
 
@@ -306,7 +306,7 @@ internal sealed class BrassDialVisual : IGrainVisual
         // edge: alpha 0.12 (+ the tick pulse), turning slowly
         float edgeA = (0.12f + BrassTiming.EdgePulse(t, duration)) * fade;
         GameVfx.SetGlow(_edge, EdgeTint, EdgeTint, edgeA);
-        if (_edge != null && !_edge.HasProperty("_EmmisionColor")) SetCol(_edge, new Color(EdgeTint.r, EdgeTint.g, EdgeTint.b, edgeA));
+        if (_edge != null && !_edge.HasProperty(Props.Id("_EmmisionColor"))) SetCol(_edge, new Color(EdgeTint.r, EdgeTint.g, EdgeTint.b, edgeA));
         _edgeT.localRotation = Quaternion.Euler(0f, 0f, now * 10f);
 
         // the hand: clockwise angle from 12 (negative = backwards); local Z on the flat dial turns the other way
@@ -454,7 +454,7 @@ internal sealed class BrassDialVisual : IGrainVisual
     /// <summary>A <see cref="SoftDiscMesh"/> lying on the ground (radius 0.5, scaled like the old unit quads).</summary>
     private Transform FlatDisc(string name, SoftDiscMesh disc, Material? m, float y)
     {
-        if (m != null && m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f); // either side up draws
+        if (m != null && m.HasProperty(Props.Id("_Cull"))) m.SetFloat(Props.Id("_Cull"), 0f); // either side up draws
         var t = MeshBuild.Part(_root.transform, name, disc.Mesh, m, new Vector3(0f, y, 0f));
         t.localRotation = Quaternion.Euler(90f, 0f, 0f);
         t.localScale = new Vector3(2f, 2f, 1f);
@@ -602,8 +602,8 @@ internal sealed class BrassDialVisual : IGrainVisual
     private static void SetCol(Material? m, Color c)
     {
         if (m == null) return;
-        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
-        if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+        if (m.HasProperty(Props.Id("_BaseColor"))) m.SetColor(Props.Id("_BaseColor"), c);
+        if (m.HasProperty(Props.Id("_Color"))) m.SetColor(Props.Id("_Color"), c);
     }
 
     private static void Radius(ParticleSystem? ps, float r)
@@ -658,31 +658,31 @@ internal sealed class BrassDialVisual : IGrainVisual
 
         var mat = new Material(_particleTemplate) { name = "HourglassMage_" + name };
         mat.hideFlags = HideFlags.HideAndDontSave;
-        mat.SetTexture("_BaseMap", tex != null ? tex : Texture2D.whiteTexture);
-        mat.SetFloat("_Surface", 1f);
-        mat.SetFloat("_ZWrite", 0f);
+        mat.SetTexture(Props.Id("_BaseMap"), tex != null ? tex : Texture2D.whiteTexture);
+        mat.SetFloat(Props.Id("_Surface"), 1f);
+        mat.SetFloat(Props.Id("_ZWrite"), 0f);
         mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         if (alphaBlend)
         {
-            mat.SetFloat("_Blend", 0f);                                   // URP particles: Alpha
-            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat(Props.Id("_Blend"), 0f);                                   // URP particles: Alpha
+            mat.SetFloat(Props.Id("_SrcBlend"), (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat(Props.Id("_DstBlend"), (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             mat.DisableKeyword("_ALPHAMODULATE_ON");
             mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
         }
         else if (multiply)
         {
-            mat.SetFloat("_Blend", 3f);                                   // URP particles: Multiply
-            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.DstColor);
-            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.Zero);
+            mat.SetFloat(Props.Id("_Blend"), 3f);                                   // URP particles: Multiply
+            mat.SetFloat(Props.Id("_SrcBlend"), (float)UnityEngine.Rendering.BlendMode.DstColor);
+            mat.SetFloat(Props.Id("_DstBlend"), (float)UnityEngine.Rendering.BlendMode.Zero);
             mat.EnableKeyword("_ALPHAMODULATE_ON");                       // lerp the colour to white by alpha
             mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
         }
         else
         {
-            mat.SetFloat("_Blend", 2f);                                   // Additive
-            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            mat.SetFloat(Props.Id("_Blend"), 2f);                                   // Additive
+            mat.SetFloat(Props.Id("_SrcBlend"), (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat(Props.Id("_DstBlend"), (float)UnityEngine.Rendering.BlendMode.One);
             mat.DisableKeyword("_ALPHAMODULATE_ON");
             mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
         }

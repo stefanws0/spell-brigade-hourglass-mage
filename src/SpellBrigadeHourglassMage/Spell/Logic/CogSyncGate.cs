@@ -119,6 +119,33 @@ public sealed class NetIdIndex<T> where T : class
     public T? Get(ulong id) => _map.TryGetValue(id, out var t) ? t : null;
 }
 
+/// <summary>0.9.32: the element effects the host forwards (a Proc event's Flags; see ProcSync).</summary>
+public enum ProcKind : byte
+{
+    AcidPoison = 0,
+    AcidWeaken = 1,
+    IceChill = 2,
+    IceFreeze = 3,
+    FireBurn = 4,
+    DarkFactor = 5,
+    DarkHit = 6,
+    LightningHit = 7,
+}
+
+/// <summary>0.9.32: when the host sends a corruption look's new factor (it changes every frame while it decays). Pure, tested.</summary>
+public static class DarkRules
+{
+    public const float Step = 0.05f;
+
+    /// <param name="tracked">This enemy's look was sent before (so its decay follows, hit or not).</param>
+    public static bool Send(bool tracked, float lastFactor, int lastState, float factor, int state)
+    {
+        if (!tracked) return factor > 0f;
+        if (state != lastState || factor <= 0f) return true;
+        return System.Math.Abs(factor - lastFactor) >= Step;
+    }
+}
+
 /// <summary>0.9.32: when the host forwards an element effect to clients. Pure, tested.</summary>
 public static class ProcRules
 {

@@ -1,5 +1,6 @@
 namespace SpellBrigadeHourglassMage.Spell;
 
+using SpellBrigadeHourglassMage.Game;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -339,7 +340,7 @@ internal static class BoltTrail
     {
         var src = tr.sharedMaterial;
         Texture2D? tex = null;
-        if (src != null && src.HasProperty("_MainTex")) tex = src.GetTexture("_MainTex")?.TryCast<Texture2D>();
+        if (src != null && src.HasProperty(Props.Id("_MainTex"))) tex = src.GetTexture(Props.Id("_MainTex"))?.TryCast<Texture2D>();
         var n = colours.Trail.Normalized();
         var m = SpellBrigadeHourglassMage.Game.Fx.TexturedMaterial("HourglassMage_SoftTrail", tex, new Color(n.R, n.G, n.B, 0.5f));
         if (m == null) return;
@@ -347,29 +348,42 @@ internal static class BoltTrail
         tr.startWidth = 0.8f * SpellConfig.BoltSize.Value;
     }
 
+    // 0.9.32 (perf): one tinted copy per (game material, colour), not a new material per cog's sparks
+    private static readonly Dictionary<(int, float, float, float), Material> Tinted = new();
+
     private static void Tint(Renderer r, Rgb c)
     {
         var src = r.sharedMaterial;
         if (src == null) return;
+        var key = (src.GetInstanceID(), c.R, c.G, c.B);
+        if (Tinted.TryGetValue(key, out var made) && made != null)
+        {
+            r.sharedMaterial = made;
+            return;
+        }
+
         var m = new Material(src) { name = src.name + "_HourglassMage" };
         m.hideFlags = HideFlags.HideAndDontSave;
         var n = c.Normalized();
-        foreach (var p in new[] { "_Color", "_color", "_BaseColor" })
-            if (m.HasProperty(p))
+        foreach (var p in TintColours)
+            if (m.HasProperty(Props.Id(p)))
             {
-                var o = m.GetColor(p);
+                var o = m.GetColor(Props.Id(p));
                 float k = Mathf.Max(o.r, Mathf.Max(o.g, o.b));
-                m.SetColor(p, new Color(n.R * k, n.G * k, n.B * k, o.a));
+                m.SetColor(Props.Id(p), new Color(n.R * k, n.G * k, n.B * k, o.a));
             }
 
-        foreach (var p in new[] { "_EmissionColor", "_EmmisionColor" })
-            if (m.HasProperty(p))
+        foreach (var p in TintEmission)
+            if (m.HasProperty(Props.Id(p)))
             {
-                var o = m.GetColor(p);
+                var o = m.GetColor(Props.Id(p));
                 float k = Mathf.Max(o.r, Mathf.Max(o.g, o.b));
-                m.SetColor(p, new Color(n.R * k, n.G * k, n.B * k, o.a));
+                m.SetColor(Props.Id(p), new Color(n.R * k, n.G * k, n.B * k, o.a));
             }
 
+        Tinted[key] = m;
         r.sharedMaterial = m;
     }
+
+    private static readonly string[] TintColours = { "_Color", "_color", "_BaseColor" }, TintEmission = { "_EmissionColor", "_EmmisionColor" };
 }

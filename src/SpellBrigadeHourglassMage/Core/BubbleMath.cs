@@ -36,23 +36,27 @@ public sealed class Membership<T> where T : notnull
 {
     private HashSet<T> _inside = new();
     private HashSet<T> _next = new();
+    private readonly List<T> _entered = new(), _left = new();
 
     public IReadOnlyCollection<T> Inside => _inside;
 
     /// <summary>
-    /// Give the full set of things inside now; returns what entered and what left since the last call.
+    /// Give the full set of things inside now; returns what entered and what left since the last call. 0.9.32 (perf):
+    /// the two lists are reused by the next call, so use them at once.
     /// </summary>
     public (List<T> Entered, List<T> Left) Update(IEnumerable<T> insideNow)
     {
         _next.Clear();
-        var entered = new List<T>();
+        var entered = _entered;
+        entered.Clear();
         foreach (var x in insideNow)
         {
             if (!_next.Add(x)) continue;
             if (!_inside.Contains(x)) entered.Add(x);
         }
 
-        var left = new List<T>();
+        var left = _left;
+        left.Clear();
         foreach (var x in _inside)
             if (!_next.Contains(x))
                 left.Add(x);

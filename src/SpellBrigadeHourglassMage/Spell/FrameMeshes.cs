@@ -114,17 +114,17 @@ internal static class FrameMeshes
         {
             var col = TextureFiles.Texture(name + ".png");
             var em = TextureFiles.Texture(name + "_em.png");
-            if (col != null && m.HasProperty("_Texture2D")) m.SetTexture("_Texture2D", col);
-            if (em != null && m.HasProperty("_EmmisionTexture")) m.SetTexture("_EmmisionTexture", em);
+            if (col != null && m.HasProperty(Props.Id("_Texture2D"))) m.SetTexture(Props.Id("_Texture2D"), col);
+            if (em != null && m.HasProperty(Props.Id("_EmmisionTexture"))) m.SetTexture(Props.Id("_EmmisionTexture"), em);
             // the vanilla trick: the emission map (the bright painted highlights) times an HDR gold, like the Sawblade's (4, 2.84, 0)
             // the cog is painted only (0.7.19 review: its glowing body read as a white-gold blob with no teeth or spokes)
             var gold = name == CogName ? Color.black : new Color(3.5f, 2.5f, 0f, 1f);
-            if (m.HasProperty("_EmmisionColor")) m.SetColor("_EmmisionColor", gold);
-            if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", gold);
-            if (m.HasProperty("_Normal")) m.SetTexture("_Normal", FlatNormal());
+            if (m.HasProperty(Props.Id("_EmmisionColor"))) m.SetColor(Props.Id("_EmmisionColor"), gold);
+            if (m.HasProperty(Props.Id("_EmissionColor"))) m.SetColor(Props.Id("_EmissionColor"), gold);
+            if (m.HasProperty(Props.Id("_Normal"))) m.SetTexture(Props.Id("_Normal"), FlatNormal());
             // 0.9.17 round 1 review: the Sawblade material's yellow fresnel edge (_EdgeColor HDR 2, 1.39, 0) outlined every
             // silhouette of the cog, its gaps included, in every element: off on the cog (its element edge is on the tips only)
-            if (name == CogName && m.HasProperty("_EdgeColor")) m.SetColor("_EdgeColor", Color.black);
+            if (name == CogName && m.HasProperty(Props.Id("_EdgeColor"))) m.SetColor(Props.Id("_EdgeColor"), Color.black);
         }
 
         if (game) Mats[name] = m; // until the game's material is in memory, try again next time

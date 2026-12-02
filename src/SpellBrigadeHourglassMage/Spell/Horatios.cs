@@ -51,21 +51,23 @@ internal static class Horatios
         if (!Active) return;
         var mgr = GameplayPlayerManager.Instance;
         if (mgr == null || mgr.Identities == null) return;
-        foreach (var identity in mgr.Identities)
+        // 0.9.32 (perf): index loops (a foreach over the game's list makes a game-side enumerator every frame)
+        var ids = mgr.Identities;
+        bool localKnown = false;
+        for (int i = 0, n = ids.Count; i < n; i++)
         {
-            if (identity == null || !CharacterSetup.IsOurs(identity.Character)) continue;
+            var identity = ids[i];
+            if (identity == null) continue;
+            if (identity.IsOwner) localKnown = true;
+            if (!CharacterSetup.IsOurs(identity.Character)) continue;
             ByClient[identity.OwnerClientId] = identity;
             if (identity.IsOwner) LocalHoratio = identity;
             Tune(identity);
         }
 
         // the local player is known: remember whether it is Horatio (only a run as someone else clears it)
-        foreach (var identity in mgr.Identities)
-            if (identity != null && identity.IsOwner)
-            {
-                LastRunHoratio = LocalHoratio != null;
-                break;
-            }
+        if (localKnown) LastRunHoratio = LocalHoratio != null;
+        if (ByClient.Count > 0) Warmup.Once(); // 0.9.32: the first bolt's hitch, paid while the mission loads in
     }
 
     /// <summary>

@@ -108,7 +108,7 @@ internal sealed class DialVisual : IGrainVisual
             // the burst and the outro use alpha-blended sand, which needs a brighter tint than the additive glints
             bool sand = ps == _burst || ps == _suck;
             var tint = sand ? new Color(Mathf.Min(1f, _p.Particles.R * 1.6f), Mathf.Min(1f, _p.Particles.G * 1.6f), Mathf.Min(1f, _p.Particles.B * 1.6f), 1f) : Col(_p.Particles);
-            if (pm.HasProperty("_BaseColor")) pm.SetColor("_BaseColor", tint);
+            if (pm.HasProperty(Props.Id("_BaseColor"))) pm.SetColor(Props.Id("_BaseColor"), tint);
             pr.sharedMaterial = pm;
         }
         if (_p.Orbit > 1f) { var om = _orbit.main; om.maxParticles = 1200; }

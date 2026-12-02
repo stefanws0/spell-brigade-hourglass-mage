@@ -180,7 +180,7 @@ internal static class GoldRim
     {
         _mpb ??= new MaterialPropertyBlock();
         r.GetPropertyBlock(_mpb);
-        bool on = _mpb.HasFloat("_DarkCorruption") && _mpb.GetFloat("_DarkCorruption") > 0.01f;
+        bool on = _mpb.HasFloat(Props.Id("_DarkCorruption")) && _mpb.GetFloat(Props.Id("_DarkCorruption")) > 0.01f;
         if (on) ReadVanilla(r);
         return on;
     }
@@ -192,13 +192,13 @@ internal static class GoldRim
         _readVanilla = true;
         try
         {
-            float f = _mpb!.GetFloat("_DarkCorruption");
+            float f = _mpb!.GetFloat(Props.Id("_DarkCorruption"));
             var m = r.sharedMaterial;
             string P(string n) => _mpb.HasFloat(n) ? FormattableString.Invariant($"{_mpb.GetFloat(n):0.###} (block)")
                 : m != null && m.HasProperty(n) ? FormattableString.Invariant($"{m.GetFloat(n):0.###} (material)") : "none";
             // (the block's colours can't be read in this build: MaterialPropertyBlock.GetVector is stripped)
-            string glow = m != null && m.HasProperty("_DarkGlow") ? m.GetColor("_DarkGlow").ToString() + " (material)" : "none";
-            string step = m != null && m.HasProperty("_DarkSmoothstep") ? m.GetVector("_DarkSmoothstep") + " (material)" : "none";
+            string glow = m != null && m.HasProperty(Props.Id("_DarkGlow")) ? m.GetColor(Props.Id("_DarkGlow")).ToString() + " (material)" : "none";
+            string step = m != null && m.HasProperty(Props.Id("_DarkSmoothstep")) ? m.GetVector(Props.Id("_DarkSmoothstep")) + " (material)" : "none";
             // the factor the game runs a corrupted enemy at (capped at 1.5)
             if (f > _vanillaFactor) _vanillaFactor = Mathf.Min(1.5f, f);
             ModLog.Info($"Gold rim: the game's corruption on '{r.gameObject.name}': _DarkCorruption {f:0.###} (block), _DarkGlow {glow}, " +
@@ -227,32 +227,32 @@ internal static class GoldRim
             {
                 var m = mats[i];
                 if (m == null) continue;
-                if (!m.HasProperty("_DarkCorruption") || !m.HasProperty("_DarkGlow"))
+                if (!m.HasProperty(Props.Id("_DarkCorruption")) || !m.HasProperty(Props.Id("_DarkGlow")))
                 {
                     if (m.shader != null && Skipped.Add(m.shader.name)) ModLog.Info($"Gold rim: shader '{m.shader.name}' (on '{e.gameObject.name}') has no rim; left as it is.");
                     continue;
                 }
 
-                if (m.GetFloat("_DarkCorruption") > 0.01f) continue; // already corrupted: the game's own look wins
+                if (m.GetFloat(Props.Id("_DarkCorruption")) > 0.01f) continue; // already corrupted: the game's own look wins
                 var c = new Material(m) { name = m.name + "_HourglassGoldRim" };
                 c.hideFlags = HideFlags.HideAndDontSave;
                 // the corruption's dark albedo and emission are the enemy's normal ones: only the rim changes
                 // 0.9.23 (Stefan: a TeethyWorm "almost blinding"): an enemy without an emission map got an unset
                 // _DarkEmmision, which the shader samples as white, so its whole body lit up gold. A missing map is now
                 // black (no emission), a missing base map the material's own dark colour stays
-                if (c.HasProperty("_BaseMap") && c.HasProperty("_DarkColor"))
+                if (c.HasProperty(Props.Id("_BaseMap")) && c.HasProperty(Props.Id("_DarkColor")))
                 {
-                    var baseMap = c.GetTexture("_BaseMap");
-                    if (baseMap != null) c.SetTexture("_DarkColor", baseMap);
+                    var baseMap = c.GetTexture(Props.Id("_BaseMap"));
+                    if (baseMap != null) c.SetTexture(Props.Id("_DarkColor"), baseMap);
                 }
 
-                if (c.HasProperty("_DarkEmmision"))
+                if (c.HasProperty(Props.Id("_DarkEmmision")))
                 {
-                    var em = c.HasProperty("_EmissionMap") ? c.GetTexture("_EmissionMap") : null;
-                    c.SetTexture("_DarkEmmision", em != null ? em : Texture2D.blackTexture);
+                    var em = c.HasProperty(Props.Id("_EmissionMap")) ? c.GetTexture(Props.Id("_EmissionMap")) : null;
+                    c.SetTexture(Props.Id("_DarkEmmision"), em != null ? em : Texture2D.blackTexture);
                     if (em == null && NoEmission.Add(e.gameObject.name)) ModLog.Info($"Gold rim: '{e.gameObject.name}' has no emission map; its rim adds no emission.");
                 }
-                c.SetFloat("_DarkCorruption", 0f);
+                c.SetFloat(Props.Id("_DarkCorruption"), 0f);
                 rim[i] = c;
                 any = true;
             }
@@ -282,13 +282,13 @@ internal static class GoldRim
             if (s.R == null) continue;
             // the game's hit flash wins: while the renderer's block has it on, the rim steps back
             s.R.GetPropertyBlock(_mpb);
-            bool flashing = _mpb.HasFloat("_HitFlash") && _mpb.GetFloat("_HitFlash") > 0.01f;
+            bool flashing = _mpb.HasFloat(Props.Id("_HitFlash")) && _mpb.GetFloat(Props.Id("_HitFlash")) > 0.01f;
             float kk = flashing ? 0f : k;
             foreach (var m in s.Rim)
             {
                 if (m == null) continue;
-                m.SetFloat("_DarkCorruption", kk);
-                m.SetColor("_DarkGlow", Gold * pulse);
+                m.SetFloat(Props.Id("_DarkCorruption"), kk);
+                m.SetColor(Props.Id("_DarkGlow"), Gold * pulse);
             }
         }
     }

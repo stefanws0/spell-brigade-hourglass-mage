@@ -118,9 +118,9 @@ internal static class VfxBundle
     public static Material Instance(Material source, string name, Texture? maskOverride = null)
     {
         Texture? mask = maskOverride;
-        if (mask == null && source.HasProperty("_diffuse")) mask = source.GetTexture("_diffuse");
-        Color tint = source.HasProperty("_Color") ? source.GetColor("_Color") : Color.white;
-        Color glow = source.HasProperty("_EmmisionColor") ? source.GetColor("_EmmisionColor") : Color.white;
+        if (mask == null && source.HasProperty(Props.Id("_diffuse"))) mask = source.GetTexture(Props.Id("_diffuse"));
+        Color tint = source.HasProperty(Props.Id("_Color")) ? source.GetColor(Props.Id("_Color")) : Color.white;
+        Color glow = source.HasProperty(Props.Id("_EmmisionColor")) ? source.GetColor(Props.Id("_EmmisionColor")) : Color.white;
         if (source.shader != null && source.shader.name == GameVfx.GlowShader && GameVfx.Available)
         {
             var g = GameVfx.Glow(name, mask, tint, glow, source.renderQueue);
@@ -129,10 +129,10 @@ internal static class VfxBundle
 
         var m = new Material(source) { name = "HourglassMage_" + name };
         m.hideFlags = HideFlags.HideAndDontSave;
-        if (maskOverride != null && m.HasProperty("_diffuse"))
+        if (maskOverride != null && m.HasProperty(Props.Id("_diffuse")))
         {
-            m.SetTexture("_diffuse", maskOverride);
-            m.SetTexture("_Emmision", maskOverride);
+            m.SetTexture(Props.Id("_diffuse"), maskOverride);
+            m.SetTexture(Props.Id("_Emmision"), maskOverride);
         }
 
         return m;

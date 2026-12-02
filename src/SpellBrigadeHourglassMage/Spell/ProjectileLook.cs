@@ -452,13 +452,25 @@ internal static class ProjectileLook
             // the sparks turn with the cog (their object follows the spinning body; they simulate in its space)
             foreach (var tkv in look.Trails)
                 if (tkv.Value != null && tkv.Value.activeSelf)
-                    BoltTrail.FollowSpin(tkv.Value.transform.Find("Sparks")?.gameObject, look.Cog.Spin);
+                    BoltTrail.FollowSpin(SparksOf(tkv.Value), look.Cog.Spin);
             Rescale(look);
         }
 
         if (dead != null)
             foreach (var k in dead)
                 Looks.Remove(k);
+    }
+
+    private static readonly Dictionary<IntPtr, GameObject?> Sparks = new();
+
+    /// <summary>0.9.32 (perf): a trail holder's "Sparks" child, looked up once (not by name every frame).</summary>
+    private static GameObject? SparksOf(GameObject holder)
+    {
+        if (Sparks.TryGetValue(holder.Pointer, out var s) && (ReferenceEquals(s, null) || s != null)) return s; // none, or still alive
+        if (Sparks.Count > 2000) Sparks.Clear();
+        s = holder.transform.Find("Sparks")?.gameObject;
+        Sparks[holder.Pointer] = s;
+        return s;
     }
 
     /// <summary>

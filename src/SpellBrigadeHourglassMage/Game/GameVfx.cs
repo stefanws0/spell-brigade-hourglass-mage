@@ -87,8 +87,8 @@ internal static class GameVfx
         m.hideFlags = HideFlags.HideAndDontSave;
         if (mask != null)
         {
-            if (m.HasProperty("_diffuse")) m.SetTexture("_diffuse", mask);
-            if (m.HasProperty("_Emmision")) m.SetTexture("_Emmision", mask);
+            if (m.HasProperty(Props.Id("_diffuse"))) m.SetTexture(Props.Id("_diffuse"), mask);
+            if (m.HasProperty(Props.Id("_Emmision"))) m.SetTexture(Props.Id("_Emmision"), mask);
         }
 
         SetGlow(m, tint, glow, 1f);
@@ -195,9 +195,9 @@ internal static class GameVfx
     {
         if (m == null) return;
         alpha = Mathf.Clamp01(alpha);
-        if (m.HasProperty("_Color")) m.SetColor("_Color", new Color(tint.r, tint.g, tint.b, tint.a * alpha));
-        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(tint.r, tint.g, tint.b, tint.a * alpha));
-        if (m.HasProperty("_EmmisionColor")) m.SetColor("_EmmisionColor", new Color(glow.r * alpha, glow.g * alpha, glow.b * alpha, alpha));
-        if (m.HasProperty("_alpha")) m.SetFloat("_alpha", alpha);
+        if (m.HasProperty(Props.Id("_Color"))) m.SetColor(Props.Id("_Color"), new Color(tint.r, tint.g, tint.b, tint.a * alpha));
+        if (m.HasProperty(Props.Id("_BaseColor"))) m.SetColor(Props.Id("_BaseColor"), new Color(tint.r, tint.g, tint.b, tint.a * alpha));
+        if (m.HasProperty(Props.Id("_EmmisionColor"))) m.SetColor(Props.Id("_EmmisionColor"), new Color(glow.r * alpha, glow.g * alpha, glow.b * alpha, alpha));
+        if (m.HasProperty(Props.Id("_alpha"))) m.SetFloat(Props.Id("_alpha"), alpha);
     }
 }

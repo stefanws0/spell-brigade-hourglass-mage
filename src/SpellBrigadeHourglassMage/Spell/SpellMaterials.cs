@@ -48,8 +48,8 @@ internal static class SpellMaterials
         {
             m = new Material(src) { name = "HourglassMage_" + name };
             m.hideFlags = HideFlags.HideAndDontSave;
-            if (m.HasProperty("_diffuse")) m.SetTexture("_diffuse", Texture2D.whiteTexture);
-            if (m.HasProperty("_Emmision")) m.SetTexture("_Emmision", Texture2D.whiteTexture);
+            if (m.HasProperty(Props.Id("_diffuse"))) m.SetTexture(Props.Id("_diffuse"), Texture2D.whiteTexture);
+            if (m.HasProperty(Props.Id("_Emmision"))) m.SetTexture(Props.Id("_Emmision"), Texture2D.whiteTexture);
             m.renderQueue = queue;
         }
         else if (GameVfx.Available)
@@ -119,13 +119,13 @@ internal static class SpellMaterials
     {
         if (m == null) return;
         fade = Mathf.Clamp01(fade);
-        if (m.HasProperty("_Color1")) m.SetColor("_Color1", new Color(c1.r * bright, c1.g * bright, c1.b * bright, 0f));
-        if (m.HasProperty("_Color2")) m.SetColor("_Color2", new Color(c2.r * bright, c2.g * bright, c2.b * bright, 0f));
-        if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", new Color(c1.r * 2.4f * bright, c1.g * 2.4f * bright, c1.b * 2.4f * bright, 1f));
-        if (m.HasProperty("_alpha")) m.SetFloat("_alpha", fade);
-        var baseCol = new Color(c2.r, c2.g, c2.b, (m.HasProperty("_Color1") ? 1f : 0.55f) * fade);
-        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", baseCol);
-        if (m.HasProperty("_Color")) m.SetColor("_Color", baseCol);
+        if (m.HasProperty(Props.Id("_Color1"))) m.SetColor(Props.Id("_Color1"), new Color(c1.r * bright, c1.g * bright, c1.b * bright, 0f));
+        if (m.HasProperty(Props.Id("_Color2"))) m.SetColor(Props.Id("_Color2"), new Color(c2.r * bright, c2.g * bright, c2.b * bright, 0f));
+        if (m.HasProperty(Props.Id("_EmissionColor"))) m.SetColor(Props.Id("_EmissionColor"), new Color(c1.r * 2.4f * bright, c1.g * 2.4f * bright, c1.b * 2.4f * bright, 1f));
+        if (m.HasProperty(Props.Id("_alpha"))) m.SetFloat(Props.Id("_alpha"), fade);
+        var baseCol = new Color(c2.r, c2.g, c2.b, (m.HasProperty(Props.Id("_Color1")) ? 1f : 0.55f) * fade);
+        if (m.HasProperty(Props.Id("_BaseColor"))) m.SetColor(Props.Id("_BaseColor"), baseCol);
+        if (m.HasProperty(Props.Id("_Color"))) m.SetColor(Props.Id("_Color"), baseCol);
     }
 
     private static readonly Dictionary<string, Texture2D?> Textures = new();
@@ -160,16 +160,16 @@ internal static class SpellMaterials
         var c = new Color(tint.r, tint.g, tint.b, tint.a * fade);
         SetColor(m, c);
         var e = new Color(emission.r * fade, emission.g * fade, emission.b * fade, fade);
-        if (m.HasProperty("_EmmisionColor")) m.SetColor("_EmmisionColor", e);
-        if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", e);
-        if (m.HasProperty("_alpha")) m.SetFloat("_alpha", fade);
+        if (m.HasProperty(Props.Id("_EmmisionColor"))) m.SetColor(Props.Id("_EmmisionColor"), e);
+        if (m.HasProperty(Props.Id("_EmissionColor"))) m.SetColor(Props.Id("_EmissionColor"), e);
+        if (m.HasProperty(Props.Id("_alpha"))) m.SetFloat(Props.Id("_alpha"), fade);
     }
 
     public static void SetColor(Material? m, Color c)
     {
         if (m == null) return;
-        if (m.HasProperty("_Color")) m.SetColor("_Color", c);
-        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        if (m.HasProperty(Props.Id("_Color"))) m.SetColor(Props.Id("_Color"), c);
+        if (m.HasProperty(Props.Id("_BaseColor"))) m.SetColor(Props.Id("_BaseColor"), c);
     }
 
     /// <summary>A game material by name (null while it isn't in memory).</summary>

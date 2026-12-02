@@ -91,8 +91,10 @@ internal static class LastGrainSystem
         }
 
         foreach (var t in Players.Values) t.Seen = false;
-        foreach (var identity in mgr.Identities)
+        var identities = mgr.Identities;
+        for (int ii = 0, n = identities.Count; ii < n; ii++)
         {
+            var identity = identities[ii];
             if (identity == null || !CharacterSetup.IsOurs(identity.Character)) continue;
             ulong id = identity.OwnerClientId;
             if (!Players.TryGetValue(id, out var t))
@@ -143,9 +145,12 @@ internal static class LastGrainSystem
     {
         var alive = mgr.AlivePlayers;
         if (alive == null) return null;
-        foreach (var p in alive)
-            if (p != null && p.OwnerClientId == clientId)
-                return p;
+        for (int i = 0, n = alive.Count; i < n; i++)
+        {
+            var p = alive[i];
+            if (p != null && p.OwnerClientId == clientId) return p;
+        }
+
         return null;
     }
 
@@ -213,11 +218,13 @@ internal static class LastGrainSystem
     private static void SlowEnemies(Tracked t, Vector3 center)
     {
         var enemies = Enemy.AllEnemies;
-        var inside = new List<IntPtr>();
+        var inside = SlowBuf;
+        inside.Clear();
         if (enemies != null)
         {
-            foreach (var e in enemies)
+            for (int i = 0, n = enemies.Count; i < n; i++)
             {
+                var e = enemies[i];
                 if (e == null) continue;
                 var p = e.transform.position;
                 if (!BubbleMath.IsInside(center.x, center.z, p.x, p.z, _settings.Radius)) continue;
@@ -314,14 +321,24 @@ internal static class LastGrainSystem
 
     // ---------- sand on slowed enemies (every peer, from local positions) ----------
 
+    // 0.9.32 (perf): reused every frame, not made anew
+    private static readonly List<IntPtr> SlowBuf = new(), MarkBuf = new();
+    private static readonly Dictionary<IntPtr, Enemy> MarkByPtr = new();
+    private static readonly List<Enemy> LitBuf = new();
+    private static readonly Dictionary<IntPtr, Transform?> FeetOf = new();
+
     private static void MarkSlowedEnemies()
     {
-        var inside = new List<IntPtr>();
-        var byPtr = new Dictionary<IntPtr, Enemy>();
-        if (ActiveCenters.Count > 0 && ModConfig.SlowedEnemyEffect.Value && Enemy.AllEnemies != null)
+        var inside = MarkBuf;
+        inside.Clear();
+        var byPtr = MarkByPtr;
+        byPtr.Clear();
+        var all = Enemy.AllEnemies;
+        if (ActiveCenters.Count > 0 && ModConfig.SlowedEnemyEffect.Value && all != null)
         {
-            foreach (var e in Enemy.AllEnemies)
+            for (int i = 0, n = all.Count; i < n; i++)
             {
+                var e = all[i];
                 if (e == null || !e.gameObject.activeInHierarchy || !IsInAnyBubble(e.transform.position)) continue;
                 inside.Add(e.Pointer);
                 byPtr[e.Pointer] = e;
@@ -331,7 +348,9 @@ internal static class LastGrainSystem
         // Visual.TimeGhosts (0.9.1 experiment, off by default): afterimages behind the slowed enemies instead of the sand
         if (ModConfig.TimeGhosts.Value)
         {
-            var ghosts = new List<Enemy>(byPtr.Values);
+            var ghosts = LitBuf;
+            ghosts.Clear();
+            ghosts.AddRange(byPtr.Values);
             if (ghosts.Count > TimeGhosts.MaxEnemies && ActiveCenters.Count > 0)
             {
                 var c = ActiveCenters[0];
@@ -346,7 +365,9 @@ internal static class LastGrainSystem
         // 0.9.3 (Stefan's pick): a gold rim light on the slowed enemies instead of the sand (Visual.SlowedLook)
         if (ModConfig.SlowedLook.Value == SlowedLookMode.GoldRim)
         {
-            var lit = new List<Enemy>(byPtr.Values);
+            var lit = LitBuf;
+            lit.Clear();
+            lit.AddRange(byPtr.Values);
             if (lit.Count > GoldRim.MaxEnemies && ActiveCenters.Count > 0)
             {
                 var c0 = ActiveCenters[0];
@@ -372,7 +393,14 @@ internal static class LastGrainSystem
         foreach (var p in left) Unmark(p);
         foreach (var fx in MarkFx.Values)
         {
-            var feet = fx != null ? fx.transform.Find("FeetMotes") : null;
+            if (fx == null) continue;
+            // 0.9.32 (perf): the ring looked up once per effect (a pooled effect keeps its ring), not by name every frame
+            if (!FeetOf.TryGetValue(fx.Pointer, out var feet))
+            {
+                feet = fx.transform.Find("FeetMotes");
+                FeetOf[fx.Pointer] = feet;
+            }
+
             if (feet != null) feet.localRotation = Quaternion.Euler(90f, Time.time * 140f, 0f);
         }
 
@@ -535,7 +563,7 @@ internal static class LastGrainSystem
                 if (pr.sharedMaterial == null) continue;
                 var m = new Material(pr.sharedMaterial) { name = "HourglassMage_SlowedSand" };
                 m.hideFlags = HideFlags.HideAndDontSave;
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", SepiaSand);
+                if (m.HasProperty(Props.Id("_BaseColor"))) m.SetColor(Props.Id("_BaseColor"), SepiaSand);
                 pr.sharedMaterial = m;
             }
 
@@ -556,7 +584,7 @@ internal static class LastGrainSystem
             if (pr.sharedMaterial == null) continue;
             var m = new Material(pr.sharedMaterial) { name = "HourglassMage_SlowedSand" };
             m.hideFlags = HideFlags.HideAndDontSave;
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", Col(p.Particles, 1.6f));   // alpha-blended sand needs it brighter than the additive glints
+            if (m.HasProperty(Props.Id("_BaseColor"))) m.SetColor(Props.Id("_BaseColor"), Col(p.Particles, 1.6f));   // alpha-blended sand needs it brighter than the additive glints
             pr.sharedMaterial = m;
         }
     }

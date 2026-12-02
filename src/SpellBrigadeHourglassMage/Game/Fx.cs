@@ -39,9 +39,9 @@ internal static class Fx
         if (sh == null) return null;
         var m = new Material(sh) { name = name };
         m.hideFlags = HideFlags.HideAndDontSave;
-        if (tex != null) m.SetTexture("_MainTex", tex); // Material.mainTexture is stripped from the game build
-        if (m.HasProperty("_Color")) m.SetColor("_Color", color);
-        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+        if (tex != null) m.SetTexture(Props.Id("_MainTex"), tex); // Material.mainTexture is stripped from the game build
+        if (m.HasProperty(Props.Id("_Color"))) m.SetColor(Props.Id("_Color"), color);
+        if (m.HasProperty(Props.Id("_BaseColor"))) m.SetColor(Props.Id("_BaseColor"), color);
         m.renderQueue = queue;
         return m;
     }
@@ -69,21 +69,21 @@ internal static class Fx
         m.hideFlags = HideFlags.HideAndDontSave;
         if (tex != null)
         {
-            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
-            if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
+            if (m.HasProperty(Props.Id("_BaseMap"))) m.SetTexture(Props.Id("_BaseMap"), tex);
+            if (m.HasProperty(Props.Id("_MainTex"))) m.SetTexture(Props.Id("_MainTex"), tex);
         }
 
         // transparent, alpha blended, no depth write, both faces
-        if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f);
-        if (m.HasProperty("_Blend")) m.SetFloat("_Blend", 0f);
-        if (m.HasProperty("_SrcBlend")) m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-        if (m.HasProperty("_DstBlend")) m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-        if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 0f);
-        if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+        if (m.HasProperty(Props.Id("_Surface"))) m.SetFloat(Props.Id("_Surface"), 1f);
+        if (m.HasProperty(Props.Id("_Blend"))) m.SetFloat(Props.Id("_Blend"), 0f);
+        if (m.HasProperty(Props.Id("_SrcBlend"))) m.SetFloat(Props.Id("_SrcBlend"), (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        if (m.HasProperty(Props.Id("_DstBlend"))) m.SetFloat(Props.Id("_DstBlend"), (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        if (m.HasProperty(Props.Id("_ZWrite"))) m.SetFloat(Props.Id("_ZWrite"), 0f);
+        if (m.HasProperty(Props.Id("_Cull"))) m.SetFloat(Props.Id("_Cull"), 0f);
         m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         // 0.8.13: the texture's near-transparent border showed as a faint box round the flame in game: clip it
-        if (m.HasProperty("_AlphaClip")) m.SetFloat("_AlphaClip", 1f);
-        if (m.HasProperty("_Cutoff")) m.SetFloat("_Cutoff", 0.05f);
+        if (m.HasProperty(Props.Id("_AlphaClip"))) m.SetFloat(Props.Id("_AlphaClip"), 1f);
+        if (m.HasProperty(Props.Id("_Cutoff"))) m.SetFloat(Props.Id("_Cutoff"), 0.05f);
         m.EnableKeyword("_ALPHATEST_ON");
         m.renderQueue = queue;
         SetColor(m, Clamp(color));
@@ -96,8 +96,8 @@ internal static class Fx
     public static void SetColor(Material? m, Color c)
     {
         if (m == null) return;
-        if (m.HasProperty("_Color")) m.SetColor("_Color", c);
-        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        if (m.HasProperty(Props.Id("_Color"))) m.SetColor(Props.Id("_Color"), c);
+        if (m.HasProperty(Props.Id("_BaseColor"))) m.SetColor(Props.Id("_BaseColor"), c);
     }
 
     /// <summary>

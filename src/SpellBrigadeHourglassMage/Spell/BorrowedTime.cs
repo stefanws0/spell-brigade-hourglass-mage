@@ -1,5 +1,6 @@
 namespace SpellBrigadeHourglassMage.Spell;
 
+using SpellBrigadeHourglassMage.Game;
 using System;
 using BepInEx.Configuration;
 using HarmonyLib;
@@ -22,6 +23,7 @@ internal static class BorrowedTime
         AllyHitHook.Install(harmony);
         DamagePopupSync.Install(harmony);
         ProcSync.Install(harmony);
+        StructureRegistry.Install(harmony);
         DotGuard.Install(harmony);
         CogHitGuard.Install(harmony);
         VariantDetailsGuard.Install(harmony);
@@ -47,27 +49,30 @@ public class BorrowedTimeRunner : MonoBehaviour
     {
         var real = Time.realtimeSinceStartup;
         var now = Time.time;
-        Run("bt-horatios", Horatios.Tick, real);
-        Run("bt-ui", () => SpellUi.Tick(real), real);
-        Run("bt-icons", SpellIconHook.EndFrame, real);
-        Run("bt-wounds", () => WoundSystem.Tick(now), real);
-        Run("bt-allywounds", () => AllyWounds.Tick(now), real);
-        Run("bt-bursts", () => BurstFx.Tick(now), real);
-        Run("bt-popping", () => StuckCog.TickPopping(now), real);
-        Run("bt-gears", () => ProjectileLook.Tick(Time.deltaTime), real);
-        Run("bt-selftest", () => VisualSelfTest.Tick(real), real);
-        Run("bt-upgrades", () => WoundUpgrades.Tick(now), real);
-        Run("bt-cogsync", () => CogSync.Tick(now), real);
+        RunnerSteps.Real = real;
+        RunnerSteps.Now = now;
+        Run("bt-horatios", RunnerSteps.BtHoratios, real);
+        Run("bt-ui", RunnerSteps.BtUi, real);
+        Run("bt-icons", RunnerSteps.BtIcons, real);
+        Run("bt-wounds", RunnerSteps.BtWounds, real);
+        Run("bt-allywounds", RunnerSteps.BtAllyWounds, real);
+        Run("bt-bursts", RunnerSteps.BtBursts, real);
+        Run("bt-popping", RunnerSteps.BtPopping, real);
+        Run("bt-gears", RunnerSteps.BtGears, real);
+        Run("bt-selftest", RunnerSteps.BtSelfTest, real);
+        Run("bt-upgrades", RunnerSteps.BtUpgrades, real);
+        Run("bt-cogsync", RunnerSteps.BtCogSync, real);
         BannerSwitch.Sync();
     }
 
     public void LateUpdate()
     {
         var real = Time.realtimeSinceStartup;
-        Run("bt-cogs", () => WoundSystem.LateTick(Time.time), real);
-        Run("bt-allywounds-late", () => AllyWounds.LateTick(Time.time), real);
-        Run("bt-cogsync-late", () => CogSync.LateTick(Time.time), real);
-        Run("bt-hitsound", SpellSound.FlushHits, real);
+        Run("bt-cogs", RunnerSteps.BtCogs, real);
+        Run("bt-allywounds-late", RunnerSteps.BtAllyLate, real);
+        Run("bt-cogsync-late", RunnerSteps.BtCogSyncLate, real);
+        Run("bt-hitsound", RunnerSteps.BtHitSound, real);
+        Run("bt-procs", RunnerSteps.BtProcs, real);
     }
 
     private static void Run(string key, Action a, float real)

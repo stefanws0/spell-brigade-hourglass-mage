@@ -43,6 +43,23 @@ internal static class SpellSound
         _hitsOffered++;
     }
 
+    /// <summary>0.9.32: the sounds' events looked up now (listing every FMOD event is slow), not on the first cog.</summary>
+    public static void Prewarm()
+    {
+        if (!SpellConfig.Sounds.Value || _broken) return;
+        try
+        {
+            if (!FMODUnity.RuntimeManager.IsInitialized) return;
+            Resolve(SpellConfig.SoundStick.Value, "stick", "final");
+            Resolve(SpellConfig.SoundPop.Value, "pop", null);
+            Resolve(SpellConfig.SoundHit.Value, "cog hit", null);
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn($"Borrowed Time: FMOD warm-up failed ({ex.Message}).");
+        }
+    }
+
     /// <summary>Once a frame, late: the waiting hit sound, if its turn has come.</summary>
     public static void FlushHits()
     {
