@@ -52,4 +52,38 @@ public class SelectionFixTests
     {
         Assert.Equal(2, SelectionFix.Skin(Reginald, 2, 1003, _ => true));
     }
+
+    /// <summary>0.8.18: opening the Wizards panel resolved Horatio to Reginald through the availability checker.</summary>
+    [Fact]
+    public void HoratioIsAvailableOnceHeExists()
+    {
+        Assert.True(SelectionFix.CharacterAvailable(Ids.CharacterId, false, characterReady: true));
+        Assert.False(SelectionFix.CharacterAvailable(Ids.CharacterId, false, characterReady: false));
+    }
+
+    [Fact]
+    public void OtherWizardsAvailabilityStands()
+    {
+        Assert.True(SelectionFix.CharacterAvailable(Eugenie, true, true));
+        Assert.False(SelectionFix.CharacterAvailable(Eugenie, false, true));   // e.g. locked behind a DLC
+    }
+
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1001)]
+    [InlineData(1002)]
+    [InlineData(1003)]
+    public void HisSkinsAreAvailableWhenSwitchedOn(int skin)
+    {
+        Assert.True(SelectionFix.SkinAvailable(skin, false, true, _ => true));
+        Assert.False(SelectionFix.SkinAvailable(skin, false, true, _ => false));
+        Assert.False(SelectionFix.SkinAvailable(skin, false, false, _ => true));
+    }
+
+    [Fact]
+    public void OtherSkinsAvailabilityStands()
+    {
+        Assert.True(SelectionFix.SkinAvailable(1, true, true, _ => false));
+        Assert.False(SelectionFix.SkinAvailable(1, false, true, _ => true));
+    }
 }

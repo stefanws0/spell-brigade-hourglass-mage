@@ -1,12 +1,15 @@
 # Extra moving parts for skin_pocket_watch/pw_review.py (exec'd into its namespace when REVIEW_EXTRA points here):
-#   REVIEW_FLAME=<CandleFlame.json>:<FlameMask.png>  the Candle Clock's flame cards (Python copy of Core/FlameMotion)
+#   REVIEW_FLAME=<CandleFlame.json>|<FlameSheet.png>  the Candle Clock's flame cards (Python copy of Core/FlameMotion);
+#     0.8.18: the sheet's 4x2 frames stepped at FlameMotion.Fps like the game, the texture's own colours times the
+#     tints (the halo particle and the light are not drawn here); an older FlameMask.png is drawn as before
 #   REVIEW_BIRD=<CuckooBird.hgm>:<CuckooBird.json>:<CuckooBird.png>  the Cuckoo's bird (copy of Core/CuckooMotion)
 # In GIF mode both react to the Last Grain moment like the game: the flame flares for the hold, the bird pops out.
 import os, json, math
 import numpy as np
 
 T_NOW, LG_AT, LG_HOLD, LG_CALL = 0.0, None, 6.0, 1.2   # LG_CALL: the bird's call time (Core/CuckooMotion)
-FLARE_SCALE = 1.4   # Core/FlameMotion.FlareScale
+FLARE_SCALE = 1.2   # Core/FlameMotion.FlareScale
+SHEET_COLS, SHEET_ROWS, SHEET_FPS, INNER_OFFSET = 4, 2, 12.0, 3   # Core/FlameMotion.Columns/Rows/Fps/InnerOffset
 
 
 def _rot_y(deg):
@@ -34,6 +37,7 @@ _parts = []
 if os.environ.get('REVIEW_FLAME'):
     fj, ftex = os.environ['REVIEW_FLAME'].split('|')
     FL = json.load(open(fj)); FP = np.array(FL['pivot']); FH = FL['height']
+    SHEET = os.path.basename(ftex).startswith('FlameSheet')
     def _flame_mat(name, rgb_):
         # emission at strength 1 under the Standard view transform: the colour reads as gold / orange instead of
         # clipping to white like an HDR glow without bloom would
@@ -43,12 +47,20 @@ if os.environ.get('REVIEW_FLAME'):
         tx = nt.nodes.new('ShaderNodeTexImage'); tx.image = bpy.data.images.load(ftex)
         em = nt.nodes.new('ShaderNodeEmission'); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mix = nt.nodes.new('ShaderNodeMixShader')
         rgb = nt.nodes.new('ShaderNodeRGB'); out = nt.nodes.new('ShaderNodeOutputMaterial'); rgb.outputs[0].default_value = (*rgb_, 1)
-        nt.links.new(rgb.outputs[0], em.inputs['Color']); em.inputs['Strength'].default_value = 1.0
+        if SHEET:      # the sheet carries the colour; the tint multiplies it (Particles/Unlit: _BaseMap * _BaseColor)
+            mul = nt.nodes.new('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'; mul.inputs[0].default_value = 1.0
+            nt.links.new(tx.outputs['Color'], mul.inputs[6]); nt.links.new(rgb.outputs[0], mul.inputs[7])
+            nt.links.new(mul.outputs[2], em.inputs['Color'])
+        else:
+            nt.links.new(rgb.outputs[0], em.inputs['Color'])
+        em.inputs['Strength'].default_value = 1.0
         nt.links.new(tx.outputs['Alpha'], mix.inputs[0]); nt.links.new(tr.outputs[0], mix.inputs[1]); nt.links.new(em.outputs[0], mix.inputs[2])
         nt.links.new(mix.outputs[0], out.inputs[0])
         return m_, rgb
     # the game's colours (Game/HourglassAnimator: FlameGold outer, FlameOrange inner; both towards FlareGold on a flare)
     GOLD, ORANGE, FLARE = np.array([1.0, 0.62, 0.14]), np.array([1.0, 0.34, 0.05]), np.array([1.0, 0.80, 0.22])
+    if SHEET:   # 0.8.18 (HourglassAnimator: FlameOuterTint, FlameInnerTint, towards FlareGold on a flare)
+        GOLD, ORANGE, FLARE = np.array([1.0, 1.0, 1.0]), np.array([1.0, 0.92, 0.72]), np.array([1.0, 0.70, 0.17])
     fmat_out, RGB_OUT = _flame_mat('FlameOuter', GOLD)
     fmat_in, RGB_IN = _flame_mat('FlameInner', ORANGE)
     cards = []
@@ -90,9 +102,16 @@ if os.environ.get('REVIEW_FLAME'):
         if os.environ.get('REVIEW_FLAME_FLARE'):      # a still of the full Last Grain flare
             amt = 1.0; sx, sy = sx * FLARE_SCALE, sy * FLARE_SCALE
         RGB_OUT.outputs[0].default_value = (*(GOLD + (FLARE - GOLD) * amt), 1)
-        RGB_IN.outputs[0].default_value = (*(ORANGE + (GOLD - ORANGE) * amt), 1)
+        RGB_IN.outputs[0].default_value = (*(ORANGE + ((FLARE if SHEET else GOLD) - ORANGE) * amt), 1)
+        fr = int(_fm.t * SHEET_FPS)
         R = _rot_x(ax) @ _rot_z(az)
-        for me_, w, h, yaw in cards:
+        for k_, (me_, w, h, yaw) in enumerate(cards):
+            if SHEET:
+                i_ = (fr + (INNER_OFFSET if k_ >= 3 else 0)) % (SHEET_COLS * SHEET_ROWS); c_, r_ = i_ % SHEET_COLS, i_ // SHEET_COLS
+                u0_, v0_ = c_ / SHEET_COLS, 1 - (r_ + 1) / SHEET_ROWS
+                uvs_ = [(u0_, v0_), (u0_ + 1 / SHEET_COLS, v0_), (u0_ + 1 / SHEET_COLS, v0_ + 1 / SHEET_ROWS), (u0_, v0_ + 1 / SHEET_ROWS)]
+                for poly in me_.polygons:
+                    for li in poly.loop_indices: me_.uv_layers[0].data[li].uv = uvs_[me_.loops[li].vertex_index]
             loc = np.array([[-0.5, 0, 0], [0.5, 0, 0], [0.5, 1, 0], [-0.5, 1, 0]]) * np.array([FH * w, FH * h, 1])
             loc = loc @ _rot_y(yaw).T
             loc = loc * np.array([sx, sy, sx])

@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.9.33
+
+- Self-test (for the Test Kit's all-mods rounds, which press no keys): two checks under Debug.VisualSelfTest.
+  Projectile slow: while the Last Grain dial is open, the speed factor real enemy projectiles get inside the dial
+  against outside it, normal and homing, logged as PASS / FAIL / SKIP (SKIP when none flew inside). Ctrl+1 banner:
+  the hotkey's own call (Grant Overkill) must switch BannerGui on, and off about 3 s after the last message
+  (SelfTestChecksTests).
+- Merged the skins' 0.8.17 and 0.8.18 (3483c44, skins branch); their notes follow.
+
+### 0.8.18 (skins branch)
+
+- Choosing Horatio, then opening the Wizards panel, switched the pick back to Reginald (Stefan, in a co-op lobby). The
+  panel's Open resolves the stored pick through the game's CharacterSelectionResolver, which keeps a wizard only when
+  CharacterAvailabilityChecker passes it (Enum.IsDefined: never for a modded id) and else answers Reginald; the panel
+  then selected Reginald and synced him to the lobby. The 0.8.14 fix only covered the selection getters. The checker
+  now passes Horatio once he exists, and his skins when switched on (IsSkinAvailable, so ResolveSkin keeps his
+  outfit). That also covers the character buttons' confirm and the panel's OnSelected, which resolve the same way.
+- Candle Clock: a better candle flame. The cards now step through an 8-frame flicker sheet (FlameSheet.png, our own
+  art made by tools/make_flame_texture.py in the spirit of the game's brazier flame: a teardrop that sways and
+  breathes, a white-yellow core low in the middle, yellow body, orange rim, a red-orange tip and a hint of blue at the
+  base) at 12 fps, the inner cards three frames ahead, instead of one white teardrop tinted gold and orange. A soft
+  warm halo (one camera-facing particle, LDR alpha blend, from the wick up, not over the face) and a small warm point
+  light on the wax top and shoulders flicker with it; all three deepen towards gold on a Last Grain flare. Colours
+  stay at or under 1, so the select screen draws them and bloom leaves them alone. Each frame is its own card mesh
+  with that frame's UVs, swapped in as the flame burns: URP's Particles/Unlit shader ignores a material's tiling and
+  offset, so a first in-game test drew all eight frames at once. The halo's material skips the alpha clip, which
+  drew a hard ring round its mostly transparent tint.
+- Pocket Watch: the Select clip no longer passes through the chain. The presenting right forearm rose through the
+  chain hanging in front of the shoulder (in 63 of 75 frames) and the bow put that hand on the chest under it. The
+  elbow now stays down at the side, the forearm comes forward low and outside the chain, and the bow sweeps the hand
+  out low like the other one: no chain edge crosses a forearm or glove in any frame (tools/clip_check.py --arms
+  --chain --cross, and the new PocketWatchSelectTests), and the arm edges through the coat are no more than at rest.
+- Pocket Watch: drawn at 0.9 in every scene (select screen, lobby, run). With its wide coat and big watch it covered
+  about a third more screen than Horatio at the same height (front silhouette 1.78 against 1.35 m^2; Candle 1.22,
+  Cuckoo 1.37); at 0.9 it is 1.44 (SkinInfo.ModelScale).
+- Skin capture tour: "wizards" (opens the Wizards panel with Horatio picked and logs the pick) and "close" (close-ups
+  in the run); the select tour also shoots the Select clip's bow.
+
+### 0.8.17 (skins branch)
+
+- New outfit thumbnails for the Pocket Watch, Candle Clock and Cuckoo Clock, painted in the vanilla wizards' thumbnail
+  style (Stefan: "badges ... generated in chat"): a tight head-and-shoulders crop on a painted diagonal gradient with
+  chunky shapes and dark painted outlines, each skin its own background (teal-blue, plum, forest green), as the
+  vanilla skins have. The old ones were small 3D renders on the Sandglass's purple. Painted in ChatGPT from the
+  skins' renders with vanilla thumbnails as the style reference (art/thumbnails/*_painting.jpg), with 8 % less
+  saturation; the locked thumbnails are flat black silhouettes (from ChatGPT mattes, art/thumbnails/*_matte.jpg) on
+  the vanilla locked backdrop's charcoal, and the in-run portraits the face's square
+  (tools/make_skin_thumbnails.py). Sizes as the game's sprites: 416x386, 416x386, 256x256.
+- The Sandglass's thumbnails (outfit/select and in-run) have 12 % less saturation (mean 0.69 to 0.60; the vanilla
+  skins' median is 0.63), tools/thumb_saturation.py.
+
 ## 0.9.32
 
 - Fix (Stefan: "check all elements that have a status"): none of the game's element effects on an enemy are

@@ -13,6 +13,14 @@ public sealed class FlameMotion
     public const float FlareScale = 1.2f;
     public const float FlareIn = 0.2f, FlareOut = 0.5f;
 
+    /// <summary>
+    /// 0.8.18: the flame cards show one frame of FlameSheet.png (tools/make_flame_texture.py: Columns x Rows frames, one
+    /// flicker loop) at a time, stepped at Fps; the smaller inner cards run InnerOffset frames ahead, so the two
+    /// layers never show the same shape.
+    /// </summary>
+    public const int Columns = 4, Rows = 2, InnerOffset = 3;
+    public const float Fps = 12f;
+
     private float _t, _flareLeft, _flareAge = -1f;
 
     /// <summary>0 = the normal flame, 1 = the full Last Grain flare (eased in and out).</summary>
@@ -23,6 +31,17 @@ public sealed class FlameMotion
     /// <summary>Sideways lean of the tip in degrees, about two axes.</summary>
     public float SwayX { get; private set; }
     public float SwayZ { get; private set; }
+
+    /// <summary>The sheet frame to show now (0 .. Columns*Rows-1), <paramref name="ahead"/> frames on.</summary>
+    public int Frame(int ahead = 0)
+    {
+        int n = Columns * Rows;
+        return (((int)(_t * Fps) + ahead) % n + n) % n;
+    }
+
+    /// <summary>Bottom-left UV of a sheet frame (Unity UVs: v up; frame 0 is the top-left one); a frame is 1/Columns x 1/Rows.</summary>
+    public static (float U, float V) FrameOffset(int frame) =>
+        (frame % Columns / (float)Columns, 1f - (frame / Columns + 1) / (float)Rows);
 
     /// <summary>The flame burns for <paramref name="seconds"/> as a flare, then settles.</summary>
     public void Flare(float seconds)

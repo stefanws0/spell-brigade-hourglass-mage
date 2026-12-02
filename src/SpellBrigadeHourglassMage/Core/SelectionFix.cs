@@ -19,4 +19,21 @@ public static class SelectionFix
     /// </summary>
     public static int Skin(int field, int answered, int storedSkin, System.Func<int, bool> usable) =>
         field != Ids.CharacterId ? answered : (Skins.IsOurs(storedSkin) && usable(storedSkin) ? storedSkin : Ids.SkinId);
+
+    /// <summary>
+    /// 0.8.18: what CharacterAvailabilityChecker.IsCharacterAvailable must answer. The game's CharacterSelectionResolver
+    /// keeps a selection only when the checker passes it (Enum.IsDefined, which a modded id never passes) and else falls
+    /// back to Reginald (0). The Wizards panel's Open resolves the stored selection itself (not through the patched
+    /// GetSelectedCharacter) and then selected the resolved Reginald: opening Wizards with Horatio picked switched to
+    /// Reginald. The Hourglass Mage is available once he exists; any other answer stands.
+    /// </summary>
+    public static bool CharacterAvailable(int character, bool answered, bool characterReady) =>
+        character == Ids.CharacterId ? characterReady : answered;
+
+    /// <summary>
+    /// 0.8.18: the same for IsSkinAvailable (ResolveSkin falls back to the character's default skin): his skins are
+    /// available when he exists and the skin is switched on; any other skin's answer stands.
+    /// </summary>
+    public static bool SkinAvailable(int skin, bool answered, bool characterReady, System.Func<int, bool> usable) =>
+        Skins.IsOurs(skin) ? characterReady && usable(skin) : answered;
 }

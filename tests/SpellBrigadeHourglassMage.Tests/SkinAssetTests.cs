@@ -30,7 +30,7 @@ public class SkinAssetTests
         var packaged = Packaged();
         foreach (var s in Skins.All)
             foreach (var f in new[] { s.MeshFile, s.AnimFile, s.TextureFile, s.HandsMesh, s.HandsTexture, s.HandsLayout,
-                                      s.FlameLayout, s.FlameTexture, s.BirdMesh, s.BirdTexture, s.BirdLayout,
+                                      s.FlameLayout, s.FlameTexture, s.FlameGlowTexture, s.BirdMesh, s.BirdTexture, s.BirdLayout,
                                       s.PortraitFile, s.PortraitLockedFile, s.PortraitGameplayFile })
             {
                 if (string.IsNullOrEmpty(f)) continue;
