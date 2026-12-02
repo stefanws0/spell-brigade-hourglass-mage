@@ -15,9 +15,9 @@ OUT = os.path.join(ROOT, 'assets')
 
 STICKERS = {'TraitIcon.png': 'sticker_neutral.png', 'EmoteHappy.png': 'sticker_happy.png',
             'EmoteExcited.png': 'sticker_happy_sparkle.png'}
-SPELLS = {'BorrowedTimeIcon.png': 'spell_yellow_b.png', 'BorrowedTimeIcon_Fire.png': 'spell_orange.png',
-          'BorrowedTimeIcon_Ice.png': 'spell_cyan_a.png', 'BorrowedTimeIcon_Lightning.png': 'spell_blue.png',
-          'BorrowedTimeIcon_Acid.png': 'spell_green.png', 'BorrowedTimeIcon_Dark.png': 'spell_purple.png'}
+# The spell icons are no longer made here: tools/make_borrowed_time_icons.py builds all 21 from one master drawing,
+# so the elements line up (the separately generated drawings below differed in art, position and ring width).
+SPELLS = {}
 
 
 def bbox(im, cut):
