@@ -181,3 +181,64 @@ public class LastGrainTests
     public void GameSpeedAfterResistance(float resistance, float speed) =>
         Assert.Equal(speed, LastGrainSettings.EnemySpeed(0.7f, resistance), 3);
 }
+
+public class CheatDeathTests
+{
+    private static SpellBrigadeHourglassMage.Core.CheatDeath New() => new() { Cooldown = 180f, Immunity = 0.5f };
+
+    [Xunit.Fact]
+    public void ALethalHitLeavesOneHealthThenTheNextKills()
+    {
+        var s = New();
+        float hit = 1200f;
+        Xunit.Assert.Equal(SpellBrigadeHourglassMage.Core.SaveResult.Saved, s.OnDamage(ref hit, 600f, 10f, false));
+        Xunit.Assert.Equal(599f, hit);
+        // within the immunity: nothing lands
+        float again = 500f;
+        Xunit.Assert.Equal(SpellBrigadeHourglassMage.Core.SaveResult.Block, s.OnDamage(ref again, 1f, 10.4f, false));
+        Xunit.Assert.Equal(0f, again);
+        // after it, within the cooldown: the hit kills
+        float late = 2f;
+        Xunit.Assert.Equal(SpellBrigadeHourglassMage.Core.SaveResult.Pass, s.OnDamage(ref late, 1f, 11f, false));
+        Xunit.Assert.Equal(2f, late);
+        Xunit.Assert.Equal(0f, s.CooldownFill(10f));
+        Xunit.Assert.Equal(0.5f, s.CooldownFill(100f), 3);
+        // ready again after 180 s
+        float later = 50f;
+        Xunit.Assert.Equal(SpellBrigadeHourglassMage.Core.SaveResult.Saved, s.OnDamage(ref later, 20f, 190f, false));
+        Xunit.Assert.Equal(19f, later);
+        Xunit.Assert.Equal(2, s.Saves);
+    }
+
+    [Xunit.Fact]
+    public void NonLethalCurseAndOffPassThrough()
+    {
+        var s = New();
+        float small = 100f;
+        Xunit.Assert.Equal(SpellBrigadeHourglassMage.Core.SaveResult.Pass, s.OnDamage(ref small, 600f, 1f, false));
+        Xunit.Assert.Equal(100f, small);
+        Xunit.Assert.Equal(1f, s.CooldownFill(1f)); // unused: ready
+        float curse = 600f;
+        Xunit.Assert.Equal(SpellBrigadeHourglassMage.Core.SaveResult.Pass, s.OnDamage(ref curse, 600f, 1f, oneHitCurse: true));
+        Xunit.Assert.Equal(600f, curse);
+        float dead = 10f;
+        Xunit.Assert.Equal(SpellBrigadeHourglassMage.Core.SaveResult.Pass, s.OnDamage(ref dead, 0f, 1f, false));
+        s.Enabled = false;
+        float off = 900f;
+        Xunit.Assert.Equal(SpellBrigadeHourglassMage.Core.SaveResult.Pass, s.OnDamage(ref off, 600f, 1f, false));
+        Xunit.Assert.Equal(900f, off);
+    }
+
+    [Xunit.Fact]
+    public void ExactlyLethalAndResetCount()
+    {
+        var s = New();
+        float exact = 600f;
+        Xunit.Assert.Equal(SpellBrigadeHourglassMage.Core.SaveResult.Saved, s.OnDamage(ref exact, 600f, 5f, false));
+        Xunit.Assert.Equal(599f, exact);
+        Xunit.Assert.False(s.Ready(6f));
+        s.Reset();
+        Xunit.Assert.True(s.Ready(6f));
+        Xunit.Assert.False(s.Immune(5.1f));
+    }
+}

@@ -31,6 +31,33 @@ public class HourglassAnimator : MonoBehaviour
     /// <summary>The base's rim lifts by radius·sin(tilt): past ~4 degrees it would show a gap on one side.</summary>
     private const float MaxSeatedTilt = 4f;
     private Transform? _model;
+    private Transform? _hourHand, _minuteHand;
+    private Vector3 _faceNormal = Vector3.forward;
+    private readonly ClockHandsMotion _hands = new();
+
+    // Candle Clock: the flame (its cards get this player's own materials) and the embers
+    private Transform? _flame;
+    private readonly System.Collections.Generic.List<(MeshRenderer R, bool Outer)> _cards = new();
+    private readonly System.Collections.Generic.List<Material> _cardMats = new();
+    private bool _cardsGlow;
+    private string _skinKey = "?";
+    private float _nextGlowTry;
+    private readonly FlameMotion _flameMotion = new();
+
+    // Cuckoo Clock: the bird, and the level-up banner it calls on
+    private Transform? _bird, _levelUp;
+    private MeshRenderer? _birdRenderer;
+    private Vector3 _birdHidden, _birdOut, _birdScale = Vector3.one;
+
+    /// <summary>0.8.13: from the front, sliding out of the door reads as nothing; the bird also grows this much.</summary>
+    public const float BirdOutGrow = 0.3f;
+    private readonly CuckooMotion _cuckoo = new();
+    private bool _levelUpShown, _levelUpSearched;
+    private float _lastIdlePhase = -1f, _birdPopIn = -1f;
+
+    // 0.8.3: deeper gold and orange, so the flame stands out against the cream wax at in-game size
+    private static readonly Color FlameGold = new(1f, 0.62f, 0.14f, 1f), FlameOrange = new(1f, 0.34f, 0.05f, 1f);
+    private static readonly Color FlareGold = new(1f, 0.70f, 0.17f, 1f);   // 0.8.13: was .80/.22, read pale in game
     private readonly MotionTracker _motion = new();
     private bool _broken, _hasMoving, _hasSpeed, _menu;
 
@@ -48,13 +75,52 @@ public class HourglassAnimator : MonoBehaviour
         _mixer.PlayFlip();
     }
 
+    /// <summary>0.8.16 capture aid (the skin tour's "flip"): shows the Flip held at <paramref name="seconds"/>; a
+    /// negative value lets go.</summary>
+    public void HoldFlip(float seconds)
+    {
+        if (!Init() || _flip == null) return;
+        _shot = _flip;
+        _mixer.HoldFlip(seconds);
+    }
+
+    /// <summary>
+    /// Last Grain on a skin with moving parts: clock hands spin back and stand still for <paramref name="hold"/> s, a
+    /// candle flame flares gold for as long, a cuckoo pops out of its house.
+    /// </summary>
+    public void PlayRewind(float hold)
+    {
+        if (!Init()) return;
+        if (_minuteHand != null) _hands.Rewind(hold);
+        if (_flame != null) _flameMotion.Flare(hold);
+        if (_bird != null) _cuckoo.Pop();
+    }
+
     /// <summary>The "selected / ready" hop with the glass spin (menu models only).</summary>
     public void PlaySelect()
     {
         if (!Init() || _select == null) return;
         _shot = _select;
+        DebugCapture.SkinShown(_skinKey, _menu, "select");
         _mixer.PlayFlip();
+        // 0.8.3: the skins' own select clips have their moving parts join in: the candle's bow flares the flame, the
+        // cuckoo's bird dance brings the bird out for the whole dance
+        if (_flame != null) _flameMotion.Flare(_select.Length * 0.6f);
+        // the Cuckoo's bird comes out to call during his bob (0.8.7); the Pocket Watch's hands put on
+        // their show (spin, snap onto 12) while he presents the watch
+        if (_bird != null) _birdPopIn = CuckooSelectPopAt;
+        if (_minuteHand != null && _bird == null) _hands.Show(_select.Length);
     }
+
+    /// <summary>Where in the Cuckoo's MenuIdle loop the bird peeks out (its small wing-flap), in seconds.</summary>
+    public const float MenuPeekAt = 2.8f, MenuPeekCall = 0.8f;
+
+    /// <summary>Seconds the Select clip takes to blend in from the idle and back out (select screen only).</summary>
+    public const float SelectBlend = 0.3f;
+
+    /// <summary>The Cuckoo's Select (0.8.7, Cuckoo bob): the bird pops out this many seconds in and calls for as long
+    /// (two bobs); the clip tips the house forward on each.</summary>
+    public const float CuckooSelectPopAt = 0.1f, CuckooSelectCall = 1.2f;
 
     private bool Init()
     {
@@ -62,13 +128,6 @@ public class HourglassAnimator : MonoBehaviour
         if (_broken) return false;
         try
         {
-            _anim = OwnRig.Anim;
-            if (_anim == null)
-            {
-                _broken = true;
-                return false;
-            }
-
             _animator = GetComponent<Animator>();
             var model = FindDeep(transform, OwnRig.ModelName);
             if (_animator == null || model == null)
@@ -76,6 +135,43 @@ public class HourglassAnimator : MonoBehaviour
                 _broken = true;
                 ModLog.WarnOnce("anim-init", $"HourglassAnimator on '{name}': no Animator or no {OwnRig.ModelName}; not animating.");
                 return false;
+            }
+
+            // each skin has its own skeleton proportions (same bones, same clips)
+            var skin = OwnRig.Load(OwnRig.SkinOf(model));
+            _skinKey = skin?.Info.Key ?? "?";
+            _anim = skin?.Hga;
+            if (_anim == null)
+            {
+                _broken = true;
+                return false;
+            }
+
+            _hourHand = FindDeep(model, OwnRig.HourHandName);
+            _minuteHand = FindDeep(model, OwnRig.MinuteHandName);
+            if (skin!.Layout is { } l) _faceNormal = new Vector3(l.Normal[0], l.Normal[1], l.Normal[2]);
+            _flame = FindDeep(model, OwnRig.FlameName);
+            if (_flame != null)
+            {
+                // by hand: the generic GetComponentsInChildren<T> of this game's interop can throw (see OwnRig)
+                for (int i = 0; i < _flame.childCount; i++)
+                {
+                    var c = _flame.GetChild(i);
+                    var r = c.GetComponent<MeshRenderer>();
+                    if (r != null) _cards.Add((r, c.name == OwnRig.FlameOuterName));
+                }
+                MakeFlameMaterials();
+                var embers = FindDeep(_flame, OwnRig.EmbersName)?.GetComponent<ParticleSystem>();
+                if (embers != null) embers.Play();
+            }
+
+            _bird = FindDeep(model, OwnRig.BirdName);
+            if (_bird != null && skin.BirdAt is { } b)
+            {
+                _birdRenderer = _bird.GetComponent<MeshRenderer>();
+                _birdHidden = new Vector3(b.Hidden[0], b.Hidden[1], b.Hidden[2]);
+                _birdOut = new Vector3(b.Out[0], b.Out[1], b.Out[2]);
+                _birdScale = _bird.localScale;
             }
 
             var bones = new Transform[_anim.BoneCount];
@@ -94,6 +190,9 @@ public class HourglassAnimator : MonoBehaviour
             _anim.Clips.TryGetValue("Run", out _run);
             _anim.Clips.TryGetValue("Flip", out _flip);
             _menu = IsMenuModel(transform);
+            // 0.8.12: on the select screen the Select clip eases in from wherever the idle is and back out over
+            // 0.3 s (in game 0.08 s: a Flip must hit fast); a quick cut from raised arms read as a jerk
+            if (_menu) _mixer.FlipBlend = SelectBlend;
             if (_menu && _anim.Clips.TryGetValue("MenuIdle", out var menuIdle)) _idle = menuIdle;
             if (_menu) _anim.Clips.TryGetValue("Select", out _select);
             _a = new BonePose[bones.Length];
@@ -118,6 +217,7 @@ public class HourglassAnimator : MonoBehaviour
                 _collarFraction = 0f;
             }
 
+            DebugCapture.SkinShown(skin.Info.Key, _menu, "shown");
             ModLog.InfoOnce(_menu ? "anim-ok-menu" : "anim-ok",
                 $"HourglassAnimator running ({bones.Length} bones, IsMoving {_hasMoving}, SpeedMultiplier {_hasSpeed}, idle clip {_idle?.Name}{(_menu ? ", menu model" : "")}).");
             return true;
@@ -192,6 +292,81 @@ public class HourglassAnimator : MonoBehaviour
         return null;
     }
 
+    /// <summary>
+    /// This player's own flame materials: the game's MagicGlow shader (like the Last Grain dial) once it is in memory,
+    /// else the plain alpha-blended fallback; retried every few seconds until the glow is found.
+    /// </summary>
+    /// <summary>
+    /// This player's own flame materials. 0.8.12: soft LDR cards (<see cref="Fx.GlowCardMaterial"/>) in every scene;
+    /// up to 0.8.11 the game's HDR MagicGlow shader, which the select screen drew black and the lobby's bloom blew up
+    /// into a disc over the whole character.
+    /// </summary>
+    private void MakeFlameMaterials()
+    {
+        _nextGlowTry = Time.realtimeSinceStartup + 3f;
+        var mask = TextureFiles.Texture(Skins.CandleClock.FlameTexture!, true);
+        foreach (var m in _cardMats) if (m != null) Destroy(m);
+        _cardMats.Clear();
+        var outer = Fx.GlowCardMaterial("HourglassMage_FlameOuter", mask, FlameGold, 3100);
+        var inner = Fx.GlowCardMaterial("HourglassMage_FlameInner", mask, FlameOrange, 3101);
+        if (outer == null || inner == null) return;
+        _cardMats.Add(outer);
+        _cardMats.Add(inner);
+        foreach (var (r, isOuter) in _cards) r.sharedMaterial = isOuter ? outer : inner;
+        _cardsGlow = true;                      // made: no retry
+    }
+
+    private void UpdateFlame(float dt)
+    {
+        if (!_cardsGlow && Time.realtimeSinceStartup > _nextGlowTry) MakeFlameMaterials();
+        _flameMotion.Update(dt);
+        _flame!.localScale = new Vector3(_flameMotion.ScaleX, _flameMotion.ScaleY, _flameMotion.ScaleX);
+        _flame.localRotation = Quaternion.Euler(_flameMotion.SwayX, 0f, _flameMotion.SwayZ);
+        if (_cardMats.Count < 2) return;
+        float f = _flameMotion.FlareAmount;
+        var outer = Color.Lerp(FlameGold, FlareGold, f);
+        var inner = Color.Lerp(FlameOrange, FlameGold, f);
+        Fx.SetColor(_cardMats[0], Fx.Clamp(outer));
+        Fx.SetColor(_cardMats[1], Fx.Clamp(inner));
+    }
+
+    private void UpdateBird(float dt)
+    {
+        if (!_menu)
+        {
+            // the level-up banner over the player (Canvas/Levelup in the gameplay prefab) turning on = a level-up
+            if (!_levelUpSearched)
+            {
+                _levelUpSearched = true; // once: a full tree walk every frame would cost
+                _levelUp = FindDeep(transform.root, "Levelup");
+                if (_levelUp == null) ModLog.WarnOnce("cuckoo-levelup", "Cuckoo: no Levelup banner under the player; the bird only calls on Last Grain.");
+            }
+
+            bool shown = _levelUp != null && _levelUp.gameObject.activeInHierarchy;
+            if (shown && !_levelUpShown) _cuckoo.Pop();
+            _levelUpShown = shown;
+        }
+        else if (_idle != null && _idle.Length > MenuPeekAt + 1f)
+        {
+            // the select screen: the bird peeks out once per MenuIdle loop
+            float ph = _mixer.IdleTime % _idle.Length;
+            if (_lastIdlePhase >= 0f && _lastIdlePhase < MenuPeekAt && ph >= MenuPeekAt && !_cuckoo.Visible) _cuckoo.Pop(MenuPeekCall);
+            _lastIdlePhase = ph;
+        }
+
+        if (_birdPopIn >= 0f)
+        {
+            _birdPopIn -= dt;
+            if (_birdPopIn < 0f) _cuckoo.Pop(CuckooSelectCall);
+        }
+
+        _cuckoo.Update(dt);
+        if (_birdRenderer != null) _birdRenderer.enabled = _cuckoo.Visible;
+        _bird!.localPosition = _birdHidden + _birdOut * _cuckoo.Out;
+        _bird.localScale = _birdScale * (1f + BirdOutGrow * _cuckoo.Out);
+        _bird.localRotation = Quaternion.Euler(_cuckoo.Bob, 0f, 0f);
+    }
+
     public void LateUpdate()
     {
         if (!Init() || _idle == null || _animator == null) return;
@@ -232,6 +407,14 @@ public class HourglassAnimator : MonoBehaviour
             }
 
             if (!_menu) ApplyHeadSpring(Time.deltaTime);
+            if (_flame != null) UpdateFlame(Time.deltaTime);
+            if (_bird != null) UpdateBird(Time.deltaTime);
+            if (_minuteHand != null)
+            {
+                _hands.Update(Time.deltaTime);
+                _minuteHand.localRotation = Quaternion.AngleAxis(_hands.Minute, _faceNormal);
+                if (_hourHand != null) _hourHand.localRotation = Quaternion.AngleAxis(_hands.Hour, _faceNormal);
+            }
         }
         catch (Exception ex)
         {

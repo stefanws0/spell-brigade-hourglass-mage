@@ -16,7 +16,7 @@ using UnityEngine.Localization.Tables;
 ///    Time's name, description and icon (a postfix on <c>CharacterInfoDisplay.Display</c>);
 ///  * in a run, while you play Horatio: the host spell's name and description in the string table read "Borrowed
 ///    Time" (HUD, store upgrade cards), and go back to the game's text when you don't.
-/// The spell's in-run icon is still the host spell's (placeholder for step 1).
+/// The spell's in-run icons (HUD, store) are swapped per player by <see cref="SpellIconHook"/>.
 /// </summary>
 internal static class SpellUi
 {
@@ -78,14 +78,15 @@ internal static class SpellUi
         d.hideFlags = HideFlags.DontUnloadUnusedAsset;
         d.TitleEntry = SpellTexts.TitleKey;
         d.DescriptionEntry = SpellTexts.DescriptionKey;
-        var icon = TextureFiles.Sprite(IconFile);
-        if (icon != null && host.Configuration != null)
+        // Borrowed Time's own icons (one per element, Game/SpellIcons) on the COPY's configuration only; the host
+        // spell's own configuration keeps its icons
+        var icons = host.Configuration != null ? SpellIcons.Container(host.Configuration.IconContainer) : null;
+        if (icons != null)
         {
             var cfg = UnityEngine.Object.Instantiate(host.Configuration);
             cfg.name = "HourglassMage_BorrowedTimeConfig";
             cfg.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            var icons = new SpellIconContainer { DefaultIcon = icon };
-            cfg.IconContainer = icons;
+            cfg.IconContainer = SpellIcons.Container(cfg.IconContainer);
             d.Configuration = cfg;
         }
 
@@ -144,6 +145,22 @@ internal static class SpellUi
         catch (Exception ex)
         {
             ModLog.ErrorThrottled("bt-loc", ex, real, 30f);
+        }
+    }
+
+    /// <summary>0.9.23: the host spell's own title as the game shows it now (its original, while ours is swapped in).</summary>
+    public static string? HostTitleNow()
+    {
+        try
+        {
+            if (_overridden && _origTitle != null) return _origTitle;
+            if (_hostTitleKey == null) return null;
+            var table = LocalizationSettings.StringDatabase?.GetTable(Texts.Table, null);
+            return table?.GetEntry(_hostTitleKey)?.Value;
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 

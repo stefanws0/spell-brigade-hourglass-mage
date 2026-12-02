@@ -4,7 +4,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>SpellBrigadeHourglassMage</AssemblyName>
     <RootNamespace>SpellBrigadeHourglassMage</RootNamespace>
-    <Version>0.7.14</Version>
+    <Version>0.9.29</Version>
     <!-- C# 10: newer versions emit extra compiler attributes that could clash with interop copies. -->
     <LangVersion>10</LangVersion>
     <!-- See CompilerAttributes.cs: the game's interop exposes a broken NullableAttribute. -->
@@ -44,7 +44,15 @@
   <!-- The model files that ship next to the DLL (exported by tools/blender/export_hgm.py). -->
   <ItemGroup>
     <ModAsset Include="$(MSBuildThisFileDirectory)..\..\assets\*.hgm;$(MSBuildThisFileDirectory)..\..\assets\*.hga;$(MSBuildThisFileDirectory)..\..\assets\*.png;$(MSBuildThisFileDirectory)..\..\assets\*.bundle" />
+    <!-- 0.8.11: the skins' layout files (clock hands, candle flame, cuckoo bird), listed by name because assets\ also
+         holds export check files that must not ship. SkinAssetTests checks that every file a skin names is here. -->
+    <ModAsset Include="$(MSBuildThisFileDirectory)..\..\assets\PocketWatchHands.json;$(MSBuildThisFileDirectory)..\..\assets\CandleFlame.json;$(MSBuildThisFileDirectory)..\..\assets\CuckooHands.json;$(MSBuildThisFileDirectory)..\..\assets\CuckooBird.json" />
   </ItemGroup>
+
+  <!-- A missing asset fails the deploy and the package instead of shipping a skin without its parts. -->
+  <Target Name="CheckModAssets" BeforeTargets="DeployToGame;Package">
+    <Error Condition="!Exists('%(ModAsset.FullPath)')" Text="Mod asset missing: %(ModAsset.FullPath)" />
+  </Target>
 
   <!-- dotnet build src/SpellBrigadeHourglassMage -c Release -p:DeployToGame=true  → copies the DLL + model into BepInEx/plugins (game must be closed).
        Add -p:DeployDir=<folder> to deploy elsewhere, e.g. an r2modman test profile's plugins\SpellBrigadeHourglassMage. -->

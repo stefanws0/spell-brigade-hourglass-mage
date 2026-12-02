@@ -138,6 +138,21 @@ public class HgaTests
     }
 
     [Fact]
+    public void HeldFlipStaysPutUntilReleasedOrReplayed()
+    {
+        var m = new ClipMixer();
+        m.HoldFlip(0.3f);
+        m.Advance(1f, false, 1, 0.8f);                 // longer than the clip: still held
+        Assert.Equal(0.3f, m.FlipTime, 3);
+        m.HoldFlip(-1f);
+        Assert.Equal(-1f, m.FlipTime);
+        m.HoldFlip(0.2f);
+        m.PlayFlip();                                   // Last Grain or Select restarts it, and it runs again
+        m.Advance(0.1f, false, 1, 0.8f);
+        Assert.Equal(0.1f, m.FlipTime, 3);
+    }
+
+    [Fact]
     public void FrozenAnimatorStopsTime()
     {
         var m = new ClipMixer();

@@ -50,7 +50,7 @@ internal static class SavePatches
                 mine.SelectedSkin = (int)skins[CharacterSetup.Id];
                 var copy = new Il2CppList.Dictionary<CharacterId, SkinId>();
                 foreach (var kv in skins)
-                    if (kv.Key != CharacterSetup.Id && (int)kv.Value != Ids.SkinId)
+                    if (kv.Key != CharacterSetup.Id && !Skins.IsOurs((int)kv.Value))
                         copy[kv.Key] = kv.Value;
                 __result.SelectedSkinPerCharacter = copy;
             }
@@ -101,15 +101,17 @@ internal static class SavePatches
                 }
             }
 
+            // the skin Horatio wears (0.8.0+), back to the Sandglass if that one is switched off
+            int skin = Skins.Restore(mine.SelectedSkin, ModConfig.SkinEnabled);
+            var skinMap = __instance.selectedSkinPerCharacter;
+            if (skinMap != null) skinMap[CharacterSetup.Id] = (SkinId)skin;
             if (mine.Selected)
             {
                 // set the field directly: the public setter insists on an initialised LocalPlayer
                 __instance.selectedCharacter = CharacterSetup.Id;
-                var skins = __instance.selectedSkinPerCharacter;
-                if (skins != null) skins[CharacterSetup.Id] = CharacterSetup.SkinIdValue;
             }
 
-            ModLog.Info($"Save: restored the Hourglass Mage (selected {mine.Selected}, rank {mine.Rank}, prestige {mine.Prestige}).");
+            ModLog.Info($"Save: restored the Hourglass Mage (selected {mine.Selected}, skin {skin}, rank {mine.Rank}, prestige {mine.Prestige}).");
         }
         catch (Exception ex)
         {

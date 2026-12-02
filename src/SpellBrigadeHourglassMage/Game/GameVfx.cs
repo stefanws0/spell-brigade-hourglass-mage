@@ -67,7 +67,13 @@ internal static class GameVfx
     private static float _nextTry;
     private static Material? _fallbackTemplate;
 
-    public static Texture2D? Texture(string name) => Textures.TryGetValue(name, out var t) ? t : null;
+    /// <summary>A game texture by name; searches first (0.7.21: the first bubble asked before any search had run,
+    /// got null, and drew its shockwave and flash as plain white quads: the square at Last Grain's start).</summary>
+    public static Texture2D? Texture(string name)
+    {
+        Search();
+        return Textures.TryGetValue(name, out var t) ? t : null;
+    }
 
     /// <summary>
     /// A copy of the game's glow material showing <paramref name="mask"/> (white on transparent) tinted with an HDR
@@ -88,6 +94,100 @@ internal static class GameVfx
         SetGlow(m, tint, glow, 1f);
         m.renderQueue = queue;
         return m;
+    }
+
+    private static readonly Dictionary<string, Material?> FoundMaterials = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, Mesh?> FoundMeshes = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, float> NextLook = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A game material in memory with shader <paramref name="shader"/> whose name starts with <paramref name="prefix"/>
+    /// (0.9.0: the shrine's MagicCircle stones, its MagicCone wall). Looked for again at most every 10 s until found.
+    /// </summary>
+    public static Material? FindMaterial(string shader, string prefix)
+    {
+        string key = shader + "|" + prefix;
+        if (FoundMaterials.TryGetValue(key, out var hit) && hit != null) return hit;
+        if (NextLook.TryGetValue(key, out var next) && Time.realtimeSinceStartup < next) return null;
+        NextLook[key] = Time.realtimeSinceStartup + 10f;
+        Material? any = null;
+        try
+        {
+            foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<Material>()))
+            {
+                var m = o.TryCast<Material>();
+                if (m == null || m.shader == null || m.shader.name != shader) continue;
+                if ((m.name ?? "").StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    any = m;
+                    break;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("gamevfx-mat-" + key, $"GameVfx: material search for '{shader}' failed ({ex.Message}).");
+        }
+
+        FoundMaterials[key] = any;
+        ModLog.Info(any != null ? $"Game VFX: '{shader}' material '{any.name}' found." : $"Game VFX: no '{shader}' material named '{prefix}*' in memory yet.");
+        return any;
+    }
+
+    /// <summary>A game mesh in memory by exact name (drawn as it is: game meshes aren't readable).</summary>
+    public static Mesh? FindMesh(string name)
+    {
+        if (FoundMeshes.TryGetValue(name, out var hit) && hit != null) return hit;
+        if (NextLook.TryGetValue("mesh|" + name, out var next) && Time.realtimeSinceStartup < next) return null;
+        NextLook["mesh|" + name] = Time.realtimeSinceStartup + 10f;
+        Mesh? found = null;
+        try
+        {
+            foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<Mesh>()))
+            {
+                var m = o.TryCast<Mesh>();
+                if (m != null && m.name == name)
+                {
+                    found = m;
+                    break;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("gamevfx-mesh-" + name, $"GameVfx: mesh search for '{name}' failed ({ex.Message}).");
+        }
+
+        FoundMeshes[name] = found;
+        ModLog.Info(found != null ? $"Game VFX: mesh '{name}' found ({found.vertexCount} vertices)." : $"Game VFX: no mesh '{name}' in memory yet.");
+        return found;
+    }
+
+    /// <summary>A game texture by exact name, found on its own (not only the few <see cref="Texture"/> knows).</summary>
+    public static Texture2D? FindTexture(string name)
+    {
+        var t = Texture(name);
+        if (t != null) return t;
+        if (NextLook.TryGetValue("tex|" + name, out var next) && Time.realtimeSinceStartup < next) return null;
+        NextLook["tex|" + name] = Time.realtimeSinceStartup + 10f;
+        try
+        {
+            foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<Texture2D>()))
+            {
+                var x = o.TryCast<Texture2D>();
+                if (x != null && x.name == name)
+                {
+                    Textures[name] = x;
+                    return x;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("gamevfx-tex-" + name, $"GameVfx: texture search for '{name}' failed ({ex.Message}).");
+        }
+
+        return null;
     }
 
     /// <summary>Colour and fade: the shader takes its alpha from _Color.a and _alpha, its glow from _EmmisionColor.</summary>

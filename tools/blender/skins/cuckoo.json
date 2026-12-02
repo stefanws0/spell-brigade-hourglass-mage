@@ -1,0 +1,37 @@
+{
+ "object_name": "Cuckoo",
+ "shoulder": [
+  0.3,
+  0.0,
+  1.0
+ ],
+ "wrist": [
+  0.56,
+  -0.05,
+  0.84
+ ],
+ "tip": [
+  0.863,
+  -0.096,
+  0.61
+ ],
+ "cuff_t": 0.27,
+ "head_bottom": 1.12,
+ "head_pivot": [
+  0.0,
+  0.02,
+  1.55
+ ],
+ "leg_top": [
+  0.45,
+  0.58
+ ],
+ "flap": 0.0,
+ "coat_z": [
+  0.3,
+  0.5
+ ],
+ "inward": 0.15,
+ "tube_radius": 0.22,
+ "inward_hand": 0.18
+}

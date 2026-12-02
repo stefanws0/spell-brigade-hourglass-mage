@@ -26,6 +26,8 @@ internal static class LastGrainSystem
         public readonly Dictionary<IntPtr, NetworkBehaviourWithSlowDown> Refs = new();
         public bool Local;
         public bool Seen;
+        public ulong Id;
+        public Vector3 LastPos;
 
         public Tracked(LastGrainSettings s) => State = new LastGrainState(s);
     }
@@ -42,6 +44,20 @@ internal static class LastGrainSystem
     private static ParticleSystem? _checkFx;
     private static float _checkAt;
     private static bool _checked;
+
+    /// <summary>
+    /// Raised on every peer when a Last Grain bubble closes (owner client id, centre). A hook for Borrowed Time: clocks
+    /// frozen by the dial come due when it ends (step 2).
+    /// </summary>
+    public static event Action<ulong, Vector3>? LastGrainEnded;
+
+    /// <summary>Set by the visual self-test: open the local bubble next frame, as Ctrl+G does.</summary>
+    public static bool DebugRequest;
+
+    /// <summary>0.9.29: set by <see cref="CheatDeathHook"/> on a save: open the local bubble now, cooldown ignored.</summary>
+    public static bool SaveRequest;
+
+    private static IntPtr _savedFor;
 
     /// <summary>Centres (x, z) of the open bubbles, for the projectile patches.</summary>
     public static readonly List<Vector2> ActiveCenters = new();
@@ -65,6 +81,8 @@ internal static class LastGrainSystem
         _settings = ModConfig.Settings();
         ActiveCenters.Clear();
         LocalState = null;
+        CheatDeathHook.Configure();
+        IntPtr localHealth = IntPtr.Zero;
         var mgr = GameplayPlayerManager.Instance;
         if (mgr == null || mgr.Identities == null)
         {
@@ -85,11 +103,23 @@ internal static class LastGrainSystem
             }
 
             t.Seen = true;
+            t.Id = id;
             t.Player = FindPlayer(mgr, id);
             t.Local = identity.IsOwner;
+            if (t.Local && t.Player != null && t.Player.HealthContainer != null) localHealth = t.Player.HealthContainer.Pointer;
             UpdateOne(t, now);
             if (t.Local) LocalState = t.State;
         }
+
+        // 0.9.29: the cheat-death save follows the local Hourglass Mage's own health; a new body (a new run) has it ready
+        if (localHealth != _savedFor)
+        {
+            if (localHealth != IntPtr.Zero) CheatDeathHook.Save.Reset();
+            _savedFor = localHealth;
+        }
+
+        CheatDeathHook.LocalHealth = localHealth;
+        if (localHealth == IntPtr.Zero) SaveRequest = false;
 
         var gone = new List<ulong>();
         foreach (var kv in Players)
@@ -103,6 +133,8 @@ internal static class LastGrainSystem
         }
 
         MarkSlowedEnemies();
+        BrassDialVisual.TickFlashes(now);
+        ShrineVisual.TickEnding(now);
     }
 
     private static GameplayPlayer? FindPlayer(GameplayPlayerManager mgr, ulong clientId)
@@ -126,26 +158,42 @@ internal static class LastGrainSystem
         }
 
         var before = t.State.State;
-        if (t.Local && ModConfig.DebugHotkey.Value && CtrlG())
+        if (t.Local && (DebugRequest || ModConfig.DebugHotkey.Value && CtrlG()))
         {
+            DebugRequest = false;
             ModLog.Info($"Debug hotkey pressed -> Last Grain (was {t.State.State}; cooldown and health ignored).");
             t.State.DebugActivate(now);
         }
+        if (t.Local && SaveRequest)
+        {
+            SaveRequest = false;
+            ModLog.Info($"Last Grain: cheat-death save opens the bubble (was {t.State.State}).");
+            t.State.DebugActivate(now);
+            var at = t.Player != null ? t.Player.transform.position : Vector3.zero;
+            GrainFeel.Save(at);
+        }
+
         t.State.Update(cur, max, now);
         if (before != GrainState.Active && t.State.State == GrainState.Active && t.Player != null)
         {
             // the glass turns over on every peer (each one sees the same health)
             var anim = OwnRig.FindAnimatorBelow(t.Player.transform);
-            if (anim != null) anim.PlayFlip();
+            if (anim != null)
+            {
+                anim.PlayFlip();
+                anim.PlayRewind(_settings.Duration); // the Pocket Watch's hands spin back and stand still while it lasts
+            }
         }
 
         if (t.State.State != GrainState.Active || t.Player == null)
         {
+            if (before == GrainState.Active) Closed(t);
             End(t);
             return;
         }
 
         var pos = t.Player.transform.position;
+        t.LastPos = pos;
         ActiveCenters.Add(new Vector2(pos.x, pos.z));
         if (t.Bubble == null || !t.Bubble.Alive)
         {
@@ -153,6 +201,8 @@ internal static class LastGrainSystem
             t.Bubble = NewVisual();
         }
 
+        if (t.Bubble is BrassDialVisual brass) brass.Local = t.Local;
+        if (t.Bubble is ShrineVisual shrine) shrine.Local = t.Local;
         t.Bubble.Show(pos, _settings.Radius, now - t.State.StateStart, t.State.ActiveRemaining(now), now);
         var nm = NetworkManager.Singleton;
         if (nm != null && nm.IsServer) SlowEnemies(t, pos);
@@ -217,6 +267,29 @@ internal static class LastGrainSystem
         }
     }
 
+    /// <summary>The bubble just closed (time ran out): end flash, shake and sound, then the LastGrainEnded hook.</summary>
+    private static void Closed(Tracked t)
+    {
+        try
+        {
+            if (t.Bubble is BrassDialVisual brass) brass.Ended(t.LastPos);
+            if (t.Bubble is ShrineVisual shrine) shrine.Ended(t.LastPos);
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("grain-end", ex, Time.realtimeSinceStartup);
+        }
+
+        try
+        {
+            LastGrainEnded?.Invoke(t.Id, t.LastPos);
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("grain-ended-hook", ex, Time.realtimeSinceStartup);
+        }
+    }
+
     private static void End(Tracked t)
     {
         foreach (var p in t.Slowed.Clear()) Unslow(t, p);
@@ -253,6 +326,36 @@ internal static class LastGrainSystem
             }
         }
 
+        // Visual.TimeGhosts (0.9.1 experiment, off by default): afterimages behind the slowed enemies instead of the sand
+        if (ModConfig.TimeGhosts.Value)
+        {
+            var ghosts = new List<Enemy>(byPtr.Values);
+            if (ghosts.Count > TimeGhosts.MaxEnemies && ActiveCenters.Count > 0)
+            {
+                var c = ActiveCenters[0];
+                ghosts.Sort((a, b) => Flat(a, c).CompareTo(Flat(b, c)));
+            }
+
+            TimeGhosts.Update(ghosts, Time.time);
+            inside.Clear();
+        }
+        else if (TimeGhosts.Count > 0) TimeGhosts.Clear();
+
+        // 0.9.3 (Stefan's pick): a gold rim light on the slowed enemies instead of the sand (Visual.SlowedLook)
+        if (ModConfig.SlowedLook.Value == SlowedLookMode.GoldRim)
+        {
+            var lit = new List<Enemy>(byPtr.Values);
+            if (lit.Count > GoldRim.MaxEnemies && ActiveCenters.Count > 0)
+            {
+                var c0 = ActiveCenters[0];
+                lit.Sort((a, b) => Flat(a, c0).CompareTo(Flat(b, c0)));
+            }
+
+            GoldRim.Update(lit, Time.time, Time.deltaTime);
+            inside.Clear();
+        }
+        else if (GoldRim.Count > 0) GoldRim.Clear();
+
         var (entered, left) = Marked.Update(inside);
         if (!_checked && _checkFx != null && Time.realtimeSinceStartup >= _checkAt)
         {
@@ -265,6 +368,12 @@ internal static class LastGrainSystem
         }
 
         foreach (var p in left) Unmark(p);
+        foreach (var fx in MarkFx.Values)
+        {
+            var feet = fx != null ? fx.transform.Find("FeetMotes") : null;
+            if (feet != null) feet.localRotation = Quaternion.Euler(90f, Time.time * 140f, 0f);
+        }
+
         foreach (var p in entered)
         {
             try
@@ -283,6 +392,37 @@ internal static class LastGrainSystem
                 ModLog.ErrorThrottled("markfx", ex, Time.realtimeSinceStartup);
             }
         }
+    }
+
+    /// <summary>Self-test: the slowed enemy with the largest model inside a bubble (name and size), or "none".</summary>
+    public static string BiggestSlowed()
+    {
+        string best = "none";
+        float size = 0f;
+        if (Enemy.AllEnemies == null) return best;
+        foreach (var e in Enemy.AllEnemies)
+        {
+            if (e == null || !e.gameObject.activeInHierarchy || !IsInAnyBubble(e.transform.position)) continue;
+            var root = e.visualsRoot != null ? e.visualsRoot : e.transform;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(false))
+            {
+                if (r == null) continue;
+                float s = r.bounds.size.magnitude;
+                if (s > size)
+                {
+                    size = s;
+                    best = $"'{e.gameObject.name}' ({s:0.0} m)";
+                }
+            }
+        }
+
+        return best;
+    }
+
+    private static float Flat(Enemy e, Vector2 c)
+    {
+        var p = e.transform.position;
+        return (p.x - c.x) * (p.x - c.x) + (p.z - c.y) * (p.z - c.y);
     }
 
     private static void Unmark(IntPtr p)
@@ -322,6 +462,7 @@ internal static class LastGrainSystem
             {
                 var b = VfxBundle.Spawn(VfxBundle.Slowed, FxHolder());
                 TintSlowed(b);
+                AddFeetMotes(b.transform);
                 var ps = b.GetComponent<ParticleSystem>();
                 if (ps != null)
                 {
@@ -337,20 +478,68 @@ internal static class LastGrainSystem
             }
         }
 
-        // violet grains around the enemy's body with a few gold ones, slowly sinking like sand in an hourglass
-        var made = Fx.Sand(FxHolder(), "HourglassMage_SlowedSand", 0.6f, 22f, 0.05f, 0.28f, Fx.Violet, ParticleSystemShapeType.Sphere, 1.1f);
+        // sepia-gold grains around the enemy's body, slowly sinking like sand in an hourglass (0.8.0: no more violet)
+        var made = Fx.Sand(FxHolder(), "HourglassMage_SlowedSand", 0.6f, 22f, 0.05f, 0.28f, SepiaSand, ParticleSystemShapeType.Sphere, 1.1f);
         var gold = Fx.Sand(made.transform, "Gold", 0.5f, 10f, 0.15f, 0.2f, Fx.Gold, ParticleSystemShapeType.Sphere, 0.9f);
         gold.transform.localRotation = Quaternion.identity;
         // grains frozen in the air above the enemy, as if time stopped mid-fall
         var frozen = Fx.Sand(made.transform, "Frozen", 0.55f, 16f, 0f, 0.18f, Fx.Gold, ParticleSystemShapeType.Sphere, 1.6f, speed: 0.01f);
         frozen.transform.localPosition = new Vector3(0f, 0.9f, 0f);
         frozen.transform.localRotation = Quaternion.identity;
+        AddFeetMotes(made.transform);
         return made;
     }
 
-    /// <summary>The slowed-enemy effect in the dial's palette: its little clock face like the rim, its sand like the dial's.</summary>
+    private static readonly Color SepiaSand = new(0.93f, 0.76f, 0.45f, 1f);
+
+    /// <summary>
+    /// 0.8.0 (BrassSepia): six sand motes at the enemy's feet (r 0.4 m), twinkling, carried round by the ring's own
+    /// turn (MarkSlowedEnemies spins every "FeetMotes" child). The effect sits 1 m above the enemy's origin, so the
+    /// ring goes 0.95 m below it.
+    /// </summary>
+    private static void AddFeetMotes(Transform fx)
+    {
+        if (ModConfig.DialStyle.Value != DialStyleMode.BrassSepia) return;
+        try
+        {
+            var ring = Fx.Sand(fx, "FeetMotes", 0.4f, 6f / 1.4f, 0f, 0.12f, SepiaSand, ParticleSystemShapeType.Circle, 1.4f, speed: 0f);
+            var sim = ring.main;
+            sim.simulationSpace = ParticleSystemSimulationSpace.Local;
+            ring.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+            var main = ring.main;
+            main.maxParticles = 6;
+            // the game build has no orbital velocity on particle systems: the ring itself turns (FeetMotesSpin)
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("feet-motes", ex, Time.realtimeSinceStartup);
+        }
+    }
+
+    /// <summary>The slowed-enemy effect in the dial's palette (BrassSepia: sepia sand and a brass mini dial).</summary>
     private static void TintSlowed(GameObject b)
     {
+        if (ModConfig.DialStyle.Value == DialStyleMode.BrassSepia)
+        {
+            var mini = b.transform.Find("MiniDial");
+            if (mini != null)
+            {
+                var r = mini.GetComponent<MeshRenderer>();
+                if (r != null) GameVfx.SetGlow(r.sharedMaterial, new Color(1f, 0.86f, 0.62f, 1f), new Color(0.6f, 0.45f, 0.2f, 1f), 0.5f);
+            }
+
+            foreach (var pr in b.GetComponentsInChildren<ParticleSystemRenderer>(true))
+            {
+                if (pr.sharedMaterial == null) continue;
+                var m = new Material(pr.sharedMaterial) { name = "HourglassMage_SlowedSand" };
+                m.hideFlags = HideFlags.HideAndDontSave;
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", SepiaSand);
+                pr.sharedMaterial = m;
+            }
+
+            return;
+        }
+
         var p = DialPalette.Get(ModConfig.DialPalette.Value);
         Color Col(Rgba c, float k = 1f) => new(Mathf.Min(1f, c.R * k), Mathf.Min(1f, c.G * k), Mathf.Min(1f, c.B * k), 1f);
         var dial = b.transform.Find("MiniDial");
@@ -376,7 +565,32 @@ internal static class LastGrainSystem
     /// </summary>
     private static IGrainVisual NewVisual()
     {
-        if (ModConfig.DialStyle.Value == DialStyleMode.Game && VfxBundle.Ready)
+        if (ModConfig.DialStyle.Value == DialStyleMode.Shrine)
+        {
+            try
+            {
+                return new ShrineVisual();
+            }
+            catch (Exception ex)
+            {
+                ModLog.Error($"Shrine dial failed ({ex.Message}); using the brass dial.");
+            }
+        }
+
+        if (ModConfig.DialStyle.Value == DialStyleMode.BrassSepia)
+        {
+            try
+            {
+                return new BrassDialVisual();
+            }
+            catch (Exception ex)
+            {
+                ModLog.Error($"Brass dial failed ({ex.Message}); using the classic dial.");
+            }
+        }
+
+        bool classic = ModConfig.DialStyle.Value != DialStyleMode.Painted;
+        if (classic && VfxBundle.Ready)
         {
             try
             {
@@ -390,7 +604,7 @@ internal static class LastGrainSystem
             }
         }
 
-        if (ModConfig.DialStyle.Value == DialStyleMode.Game && GameVfx.Available)
+        if (classic && GameVfx.Available)
         {
             try
             {

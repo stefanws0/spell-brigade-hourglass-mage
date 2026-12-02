@@ -15,6 +15,7 @@ public class HourglassRunner : MonoBehaviour
 
     public void Update()
     {
+        DebugCapture.Runner = this; // kept outside this injected type: it must stay field-free (a field here broke its injection: 0.9.20)
         var real = Time.realtimeSinceStartup;
         Run("network", () => NetworkSetup.TryRegister("first frames"), real);
         Run("localization", () => LocalizationEntries.Tick(real), real);
@@ -23,6 +24,18 @@ public class HourglassRunner : MonoBehaviour
         Run("lastgrain", () => LastGrainSystem.Tick(now), real);
         Run("hud", () => HudMarker.Tick(now), real);
         Run("capture", () => DebugCapture.Tick(real), real);
+        Run("autorun", () => SelfTestAutoRun.Tick(real), real);
+        Run("watchdog", () => SpellBrigadeHourglassMage.Spell.VisualSelfTest.Watchdog(real), real);
+        Run("storewatch", () => SpellBrigadeHourglassMage.Spell.VisualSelfTest.StoreWatch(real), real);
+        Run("skintour", () => SkinCaptureTour.Tick(real), real);
+    }
+
+    /// <summary>0.9.28: after every Update, before the frame is drawn: our bolts' cogs resized, then every cog checked.</summary>
+    public void LateUpdate()
+    {
+        var real = Time.realtimeSinceStartup;
+        Run("bt-late", SpellBrigadeHourglassMage.Spell.ProjectileLook.LateFix, real);
+        Run("cog-guard", SpellBrigadeHourglassMage.Spell.CogGuard.LateCheck, real);
     }
 
     private static void Run(string key, Action a, float real)

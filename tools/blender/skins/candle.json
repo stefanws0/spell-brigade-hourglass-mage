@@ -1,0 +1,40 @@
+{
+ "object_name": "Candle",
+ "shoulder": [
+  0.3,
+  0.0,
+  0.98
+ ],
+ "wrist": [
+  0.64,
+  -0.08,
+  0.7
+ ],
+ "tip": [
+  0.866,
+  -0.156,
+  0.543
+ ],
+ "cuff_t": 0.36,
+ "head_bottom": 1.13,
+ "head_pivot": [
+  0.0,
+  0.03,
+  1.55
+ ],
+ "leg_top": [
+  0.3,
+  0.42
+ ],
+ "flap": 0.6,
+ "coat_z": [
+  0.3,
+  0.55
+ ],
+ "inward": 0.13,
+ "head_bright_only_below": 1.26,
+ "tube_radius": 0.2,
+ "inward_hand": 0.18,
+ "head_core_radius": 0.3,
+ "arm_only_x": 0.42
+}

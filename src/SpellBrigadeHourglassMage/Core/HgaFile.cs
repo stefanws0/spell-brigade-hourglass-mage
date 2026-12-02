@@ -200,6 +200,29 @@ public sealed class HgaFile
         return pos;
     }
 
+    /// <summary>
+    /// The transform from model space into one bone's space in the rest pose (what its bind pose does), as a rotation
+    /// and an offset: boneLocal = Rot.Rotate(model) + Pos. A child of that bone with this local transform puts mesh
+    /// coordinates exactly where the skinned mesh has them (used for the clock hands under the Head bone).
+    /// </summary>
+    public BonePose ModelToBone(int bone)
+    {
+        var rot = Q.Identity;
+        var pos = new V3(0, 0, 0);
+        var chain = new List<int>();
+        for (int i = bone; i >= 0; i = Bones[i].Parent) chain.Insert(0, i);
+        foreach (var i in chain)
+        {
+            var d = rot.Rotate(Bones[i].Rest.Pos);
+            pos = new V3(pos.X + d.X, pos.Y + d.Y, pos.Z + d.Z);
+            rot = rot * Bones[i].Rest.Rot;
+        }
+
+        var inv = new Q(-rot.X, -rot.Y, -rot.Z, rot.W).Normalized();
+        var p = inv.Rotate(pos);
+        return new BonePose(new V3(-p.X, -p.Y, -p.Z), inv);
+    }
+
     public BonePose[] RestPose()
     {
         var r = new BonePose[Bones.Count];
@@ -227,7 +250,13 @@ public sealed class ClipMixer
     public float FlipTime { get; private set; } = -1f;
 
     /// <summary>Starts (or restarts) the one-shot layer; the caller picks the clip (Flip in game, Select in the menu).</summary>
-    public void PlayFlip() => FlipTime = 0f;
+    public void PlayFlip() { FlipTime = 0f; FlipHeld = false; }
+
+    /// <summary>0.8.16 capture aid: holds the one-shot at <paramref name="seconds"/> (it does not advance); a negative
+    /// value releases it and ends the one-shot.</summary>
+    public void HoldFlip(float seconds) { FlipHeld = seconds >= 0; FlipTime = seconds >= 0 ? seconds : -1f; }
+
+    public bool FlipHeld { get; private set; }
 
     /// <param name="dt">frame time already scaled by the animator speed (0 while frozen)</param>
     /// <param name="runRate">extra speed for the Run clip (the game's SpeedMultiplier parameter)</param>
@@ -237,7 +266,7 @@ public sealed class ClipMixer
         RunWeight = Math.Clamp(RunWeight + (moving ? step : -step), 0f, 1f);
         IdleTime += dt;
         RunTime += dt * Math.Max(0f, runRate);
-        if (FlipTime >= 0)
+        if (FlipTime >= 0 && !FlipHeld)
         {
             FlipTime += dt;
             if (FlipTime >= flipLength) FlipTime = -1f;
@@ -254,6 +283,7 @@ public sealed class ClipMixer
     {
         if (FlipTime < 0) return 0f;
         if (FlipBlend <= 0) return 1f;
-        return Math.Clamp(Math.Min(FlipTime, flipLength - FlipTime) / FlipBlend, 0f, 1f);
+        float x = Math.Clamp(Math.Min(FlipTime, flipLength - FlipTime) / FlipBlend, 0f, 1f);
+        return x * x * (3f - 2f * x);   // eased (0.8.12): the select-screen blends are long enough to see a linear ramp
     }
 }

@@ -19,7 +19,12 @@ internal static class BorrowedTime
         }
 
         DamageHook.Install(harmony);
+        DotGuard.Install(harmony);
+        CogHitGuard.Install(harmony);
+        VariantDetailsGuard.Install(harmony);
         SpellUi.Install(harmony);
+        SpellIconHook.Install(harmony);
+        EndScreenHook.Install(harmony);
         ProjectileLook.Install(harmony);
         ModLog.Info($"Borrowed Time ready: built on {Horatios.Host}; clocks {(DamageHook.Installed ? "on" : "OFF (damage hook refused)")}.");
     }
@@ -41,10 +46,29 @@ public class BorrowedTimeRunner : MonoBehaviour
         var now = Time.time;
         Run("bt-horatios", Horatios.Tick, real);
         Run("bt-ui", () => SpellUi.Tick(real), real);
-        Run("bt-clocks", () => ClockSystem.Tick(now), real);
-        Run("bt-dying", () => OverheadClock.TickDying(now), real);
+        Run("bt-icons", SpellIconHook.EndFrame, real);
+        Run("bt-wounds", () => WoundSystem.Tick(now), real);
         Run("bt-bursts", () => BurstFx.Tick(now), real);
+        Run("bt-popping", () => StuckCog.TickPopping(now), real);
         Run("bt-gears", () => ProjectileLook.Tick(Time.deltaTime), real);
+        Run("bt-selftest", () => VisualSelfTest.Tick(real), real);
+        Run("bt-upgrades", () => WoundUpgrades.Tick(now), real);
+        Run("bt-cogsync", () => CogSync.Tick(now), real);
+    }
+
+    /// <summary>The test hotkeys' message for 3 s (top centre).</summary>
+    public void OnGUI()
+    {
+        var msg = WoundUpgrades.Banner;
+        if (msg.Length == 0) return;
+        GUI.Label(new Rect(Screen.width / 2f - 400f, 40f, 800f, 30f), msg);
+    }
+
+    public void LateUpdate()
+    {
+        var real = Time.realtimeSinceStartup;
+        Run("bt-cogs", () => WoundSystem.LateTick(Time.time), real);
+        Run("bt-cogsync-late", () => CogSync.LateTick(Time.time), real);
     }
 
     private static void Run(string key, Action a, float real)

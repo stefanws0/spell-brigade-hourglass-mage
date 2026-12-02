@@ -28,18 +28,22 @@ internal static class ProjectileLook
     {
         public GameObject Projectile = null!;
         public Transform Gear = null!;
-        public MeshRenderer? Body;
         public readonly List<Renderer> Renderers = new();
         public readonly List<Behaviour> Effects = new();
         public bool Ours;
         public float Spin;
+        public float Born;
+        public readonly Dictionary<int, GameObject> Trails = new(); // the vanilla Sawblade trail per element (BoltTrail)
+        public CogVisual Cog = null!; // 0.9.17: the same cog as the stuck one
+        public float Offset; // 0.9.20: a volley's bolts drawn a little to the side of each other
+        public int Element = -1;
+        public bool ClearTrail;
+        public ulong Owner; // a pooled bolt: clear its trail again once the game has placed it
+        public bool Split; // 0.9.28: set up by the game without a cast of ours (a Split red's child bolt)
+        public int CastFrame = -1;
     }
 
     private static readonly Dictionary<IntPtr, Look> Looks = new();
-    private static Mesh? _gearMesh;
-    private static Material? _body;
-    private static bool _bodyIsGame;
-    private static float _nextBodyTry;
     private static int _logged;
 
     public static void Install(Harmony harmony)
@@ -57,6 +61,8 @@ internal static class ProjectileLook
 
             harmony.Patch(method, postfix: new HarmonyMethod(AccessTools.Method(typeof(ProjectileLook), nameof(Postfix))));
             ModLog.Step($"Borrowed Time: patched {Label} ({why})");
+            InstallSetup(harmony, flags);
+            InstallHoming(harmony, flags);
         }
         catch (Exception ex)
         {
@@ -64,17 +70,229 @@ internal static class ProjectileLook
         }
     }
 
-    private static void Postfix(ProjectileSpell __instance, ProjectileController __result)
+    /// <summary>
+    /// 0.9.28 (Stefan: Reginald's orbs among the cogs with the Split red): the Split red's child bolts come from
+    /// ProjectileController.SpawnSplittedProjectile, which takes them from the pool through ProjectileController's own
+    /// GetProjectileInstance, not ProjectileSpell's, so the cast hook never saw them: a fresh one kept the Orb's look, and
+    /// a pooled one kept whatever look it had last (a vanilla Orb's split could even fly as a cog). ProjectileController.Setup
+    /// runs for every projectile (cast, split, burst, turret, book) once it has its cast config: the look is settled there
+    /// for all of them, from the config's spell and owner.
+    /// </summary>
+    private static void InstallSetup(Harmony harmony, BindingFlags flags)
     {
-        if (__result == null || __instance == null) return;
+        const string label = "ProjectileController.Setup(int, ProjectileConfigAtCastTime)";
         try
         {
-            bool ours = __instance.SpellType == Horatios.Host && Horatios.IsHoratio(__instance.OwnerClientId);
+            var m = typeof(ProjectileController).GetMethod(nameof(ProjectileController.Setup), flags, null,
+                new[] { typeof(int), typeof(ProjectileConfigAtCastTime) }, null);
+            if (m == null || !NativeCode.CanPatch(m, label, out var why))
+            {
+                ModLog.Warn($"Borrowed Time: not patching {label}; split bolts may keep the Orb's look.");
+                return;
+            }
+
+            harmony.Patch(m, postfix: new HarmonyMethod(AccessTools.Method(typeof(ProjectileLook), nameof(SetupPostfix))));
+            ModLog.Info($"Borrowed Time: look hook on {label} ({why}): split and pooled bolts get the right look.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn($"Borrowed Time: could not patch {label}: {ex.Message}; split bolts may keep the Orb's look.");
+        }
+    }
+
+    public static int SplitCogs, Restored, TinyHidden;
+
+    /// <summary>0.9.29: the spell ids of our split bolts' hits (each split gets a new id from the game).</summary>
+    /// <summary>0.9.29 option (Wound.SplitHoming): a Split child of Horatio's bolt turns to a free enemy near its own direction.</summary>
+    private static void InstallHoming(Harmony harmony, BindingFlags flags)
+    {
+        const string label = "ProjectileController.SpawnSplittedProjectile(float)";
+        try
+        {
+            var m = typeof(ProjectileController).GetMethod("SpawnSplittedProjectile", flags, null, new[] { typeof(float) }, null);
+            if (m == null || !NativeCode.CanPatch(m, label, out var why))
+            {
+                ModLog.Warn($"Borrowed Time: not patching {label}; split homing unavailable.");
+                return;
+            }
+
+            harmony.Patch(m, prefix: new HarmonyMethod(AccessTools.Method(typeof(ProjectileLook), nameof(HomingPrefix))));
+            ModLog.Info($"Borrowed Time: split homing hook on {label} ({why}).");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn($"Borrowed Time: could not patch {label}: {ex.Message}; split homing unavailable.");
+        }
+    }
+
+    private static readonly HashSet<long> HomingTaken = new();
+    private static int _homingFrame = -1, _homingLogs;
+    public static int HomingTurned;
+
+    // Harmony binds by name: SpawnSplittedProjectile(float angle)
+    private static void HomingPrefix(ProjectileController __instance, ref float angle)
+    {
+        if (!SpellBrigadeHourglassMage.Spell.SpellConfig.SplitHoming.Value || __instance == null) return;
+        try
+        {
+            if (!Looks.TryGetValue(__instance.Pointer, out var look) || !look.Ours) return;
+            if (_homingFrame != Time.frameCount)
+            {
+                _homingFrame = Time.frameCount;
+                HomingTaken.Clear(); // siblings of one split (same frame) go to different enemies
+            }
+
+            var tr = __instance.transform;
+            var at = tr.position;
+            var free = WoundSystem.FreeTargets(at, 12f, HomingTaken);
+            var pts = new List<(float X, float Z)>(free.Count);
+            foreach (var f in free) pts.Add((f.X, f.Z));
+            var a = SplitHoming.Angle(tr.forward.x, tr.forward.z, at.x, at.z, angle, pts);
+            if (a == null) return;
+            foreach (var f in free)
+                if (Math.Abs(SplitHoming.Wrap(SplitHoming.Yaw(f.X - at.x, f.Z - at.z) - SplitHoming.Yaw(tr.forward.x, tr.forward.z) - a.Value)) < 0.01f)
+                {
+                    HomingTaken.Add(f.Key);
+                    break;
+                }
+
+            if (_homingLogs++ < 4) ModLog.Info(FormattableString.Invariant($"Borrowed Time: split child turned from {angle:0} to {a.Value:0} degrees (a free enemy)."));
+            angle = a.Value;
+            HomingTurned++;
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("bt-split-homing", ex, Time.unscaledTime, 30f);
+        }
+    }
+
+    public static readonly RecentIds SplitIds = new(4096);
+    private static int _loggedTiny;
+
+    private static void SetupPostfix(ProjectileController __instance, ProjectileConfigAtCastTime projectileConfigAtCastTime)
+    {
+        if (__instance == null || projectileConfigAtCastTime == null) return;
+        try
+        {
+            var cfg = projectileConfigAtCastTime;
+            var info = cfg.DamageInfo;
+            ulong owner = info != null ? info.OwnerClientId : __instance.OwnerClientId;
+            Looks.TryGetValue(__instance.Pointer, out var look);
+            if (look != null && (look.Gear == null || look.Gear.WasCollected)) look = null;
+            var act = LookRules.Decide(cfg.SpellType == Horatios.Host, Horatios.IsHoratio(owner), look != null && look.Ours);
+            if (act == LookRules.Action.Leave) return;
+            if (act == LookRules.Action.Restore)
+            {
+                look!.Ours = false;
+                look.Split = false;
+                Restore(look);
+                if (Restored++ < 3) ModLog.Info($"Borrowed Time: a pooled cog bolt went to another spell or player ({cfg.SpellType}); its own look is back.");
+                return;
+            }
+
+            // ours: the cast hook already dressed a cast's own bolts this frame (only resize them: Setup just set their
+            // scale); anything else is a split (or another path)
+            if (look != null && look.Ours && look.CastFrame == Time.frameCount)
+            {
+                Rescale(look);
+                return;
+            }
+            var element = info != null ? info.Element : ElementType.None;
+            if (VisualSelfTest.DebugElement is { } forced) element = (ElementType)forced;
+            look ??= Create(__instance.gameObject, __instance.Pointer);
+            look.Ours = true;
+            look.Split = true;
+            look.Owner = owner;
+            if (info != null) SplitIds.Remember(info.SpellId.ToString());
+            look.Born = Time.time;
+            look.Offset = 0f;
+            look.ClearTrail = true;
+            Colour(look, element);
+            BoltTrail.Show(look.Projectile.transform, element, ElementColorsGame.For(element), look.Trails);
+            Hide(look);
+            Rescale(look);
+            if (SplitCogs++ < 3) ModLog.Info($"Borrowed Time: a split bolt of client {owner} dressed as a cog ({element}).");
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("bt-look-setup", ex, Time.unscaledTime, 30f);
+        }
+    }
+
+    /// <summary>Self-test: our flying split bolts, all our flying bolts, and ours whose Orb visuals still show (should be 0).</summary>
+    public static (int Splits, int Ours, int Leaks) DebugCounts()
+    {
+        int splits = 0, ours = 0, leaks = 0;
+        foreach (var look in Looks.Values)
+        {
+            if (look.Projectile == null || look.Projectile.WasCollected || !look.Projectile.activeInHierarchy) continue;
+            if (!look.Ours) continue;
+            ours++;
+            if (look.Split) splits++;
+            foreach (var r in look.Renderers)
+                if (r != null && r.enabled)
+                {
+                    leaks++;
+                    break;
+                }
+        }
+
+        return (splits, ours, leaks);
+    }
+
+    /// <summary>Self-test: the youngest flying split bolt of ours (null: none).</summary>
+    public static Transform? DebugSplitBolt()
+    {
+        Transform? best = null;
+        float born = float.MinValue;
+        foreach (var look in Looks.Values)
+            if (look.Ours && look.Split && look.Projectile != null && !look.Projectile.WasCollected && look.Projectile.activeInHierarchy && look.Born > born)
+            {
+                born = look.Born;
+                best = look.Gear;
+            }
+
+        return best;
+    }
+
+    private static void Postfix(ProjectileSpell __instance, ProjectileController __result, ElementType element)
+    {
+        if (__result == null || __instance == null) return;
+        if (VisualSelfTest.DebugElement is { } forced) element = (ElementType)forced;
+        try
+        {
             Looks.TryGetValue(__result.Pointer, out var look);
             if (look != null && (look.Gear == null || look.Gear.WasCollected)) look = null;
-            if (!ours && look == null) return;
+            var act = LookRules.Decide(__instance.SpellType == Horatios.Host, Horatios.IsHoratio(__instance.OwnerClientId), look != null && look.Ours);
+            bool ours = act == LookRules.Action.MakeCog;
+            if (act == LookRules.Action.Leave && look == null) return;
             look ??= Create(__result.gameObject, __result.Pointer);
             look.Ours = ours;
+            look.Owner = __instance.OwnerClientId;
+            look.Split = false;
+            look.CastFrame = ours ? Time.frameCount : -1;
+            if (ours)
+            {
+                look.Born = Time.time; // launch squash
+                Colour(look, element);
+                look.ClearTrail = true;
+                // Haste: one throw at a teammate per cast (a Burst's several bolts count once)
+                // 0.9.20 (review: a volley stacked into one gold blob): each bolt of a cast is drawn a little to the side
+                // (alternating 0, +0.2, -0.2, +0.4 m) and a quarter-tooth further round, so the cogs read as separate
+                // (their hitboxes and paths don't change)
+                bool newCast = Time.time - LastCastAt(look.Owner) > 0.05f;
+                int idx = newCast ? 0 : (Volley.TryGetValue(look.Owner, out var vi) ? vi + 1 : 1);
+                Volley[look.Owner] = idx;
+                look.Offset = idx == 0 ? 0f : (idx % 2 == 1 ? 1f : -1f) * 0.2f * ((idx + 1) / 2);
+                look.Spin = idx * 37f;
+                if (Time.time - LastCastAt(look.Owner) > 0.5f)
+                {
+                    Casts[look.Owner] = Time.time;
+                    WoundUpgrades.OnCast(look.Owner, __instance.transform.position, element, ElementColorsGame.For(element));
+                }
+                BoltTrail.Show(look.Projectile.transform, element, ElementColorsGame.For(element), look.Trails);
+            }
+
             if (ours) Hide(look);
             else Restore(look);
         }
@@ -82,6 +300,58 @@ internal static class ProjectileLook
         {
             ModLog.ErrorThrottled("bt-look", ex, Time.unscaledTime, 30f);
         }
+    }
+
+    private static readonly Dictionary<ulong, float> Casts = new();
+    private static readonly Dictionary<ulong, int> Volley = new();
+
+    private static float LastCastAt(ulong owner) => Casts.TryGetValue(owner, out var t) ? t : -10f;
+
+    /// <summary>
+    /// 0.9.22 co-op: from a bolt's hit. When no cast of <paramref name="owner"/> was seen in the last 2 s (a client's
+    /// Horatio whose bolt the host never saw leave), starts one here: a new visited set, the +1 cog, Haste. From the
+    /// thrower's position when known, else the hit.
+    /// </summary>
+    public static void CastFromHit(ulong owner, Vector3 hitAt, ElementType element)
+    {
+        float? last = Casts.TryGetValue(owner, out var t) ? t : null;
+        if (!CoopRules.CastFromHit(last, Time.time, 2f)) return;
+        Casts[owner] = Time.time;
+        var from = hitAt;
+        var mgr = GameplayPlayerManager.Instance;
+        if (mgr?.AlivePlayers != null)
+            foreach (var p in mgr.AlivePlayers)
+                if (p != null && p.OwnerClientId == owner)
+                    from = p.transform.position;
+        if (_loggedHitCasts++ < 3) ModLog.Info($"Borrowed Time: cast of client {owner} started from its bolt's hit (its launch wasn't seen here).");
+        WoundUpgrades.OnCast(owner, from, element, ElementColorsGame.For(element));
+    }
+
+    private static int _loggedHitCasts;
+
+    /// <summary>Self-test: the spin angle of the youngest flying bolt of ours (degrees), or -1.</summary>
+    public static float DebugSpin()
+    {
+        float best = -1f, born = float.MinValue;
+        foreach (var look in Looks.Values)
+            if (look.Ours && look.Projectile != null && !look.Projectile.WasCollected && look.Projectile.activeInHierarchy && look.Born > born)
+            {
+                born = look.Born;
+                best = look.Spin;
+            }
+
+        return best;
+    }
+
+    /// <summary>True while one of our bolts is flying and between <paramref name="min"/> and <paramref name="max"/> s old.</summary>
+    public static bool BoltInFlight(float min, float max)
+    {
+        float now = Time.time;
+        foreach (var look in Looks.Values)
+            if (look.Ours && look.Projectile != null && !look.Projectile.WasCollected && look.Projectile.activeInHierarchy &&
+                now - look.Born >= min && now - look.Born <= max)
+                return true;
+        return false;
     }
 
     private static Look Create(GameObject projectile, IntPtr key)
@@ -104,13 +374,14 @@ internal static class ProjectileLook
             ModLog.WarnOnce("bt-vfx", $"Borrowed Time: couldn't look for VFX graphs on the bolt ({ex.Message}).");
         }
 
-        // the gear: a holder we turn flat and spin, with the painted gear in it
+        // the cog: 0.9.17 the shared CogVisual (the stuck cog's too), flat and still; only its body spins
         var holder = new GameObject(GearName);
         holder.transform.SetParent(projectile.transform, false);
         float size = SpellConfig.BoltSize.Value;
-        float lossy = Mathf.Max(0.0001f, projectile.transform.lossyScale.x);
-        holder.transform.localScale = Vector3.one * (size / 2f / lossy);
-        look.Body = Part(holder.transform, "Body", Body(), 1f, 0f);
+        var first = GearScale.Local(size * SpellConfig.BoltVisualScale.Value / 2f, projectile.transform.lossyScale.x);
+        holder.transform.localScale = Vector3.one * (first ?? 0f);
+        if (first == null) holder.SetActive(false);
+        look.Cog = new CogVisual(holder.transform, "Cog");
         look.Gear = holder.transform;
         Looks[key] = look;
         if (_logged++ < 3)
@@ -124,32 +395,14 @@ internal static class ProjectileLook
         return look;
     }
 
-    private static MeshRenderer Part(Transform holder, string name, Material? mat, float scale, float z)
-    {
-        var go = new GameObject(name);
-        go.transform.SetParent(holder, false);
-        go.transform.localScale = new Vector3(scale, scale, 1f);
-        go.transform.localPosition = new Vector3(0f, 0f, z);
-        go.AddComponent<MeshFilter>().sharedMesh = GearMesh();
-        var mr = go.AddComponent<MeshRenderer>();
-        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        mr.receiveShadows = false;
-        if (mat != null) mr.sharedMaterial = mat;
-        return mr;
-    }
-
     private static void Hide(Look look)
     {
-        // the painted material may only have loaded after this bolt was made
-        var body = Body();
-        if (look.Body != null && body != null && look.Body.sharedMaterial != body) look.Body.sharedMaterial = body;
         foreach (var r in look.Renderers)
             if (r != null && r.enabled)
                 r.enabled = false;
         foreach (var e in look.Effects)
             if (e != null && e.enabled)
                 e.enabled = false;
-        if (!look.Gear.gameObject.activeSelf) look.Gear.gameObject.SetActive(true);
     }
 
     private static void Restore(Look look)
@@ -161,6 +414,7 @@ internal static class ProjectileLook
             if (e != null)
                 e.enabled = true;
         look.Gear.gameObject.SetActive(false);
+        BoltTrail.Hide(look.Trails);
     }
 
     /// <summary>
@@ -182,8 +436,24 @@ internal static class ProjectileLook
 
             if (!look.Ours || !look.Projectile.activeInHierarchy) continue;
             Hide(look);
-            look.Spin = (look.Spin + 720f * dt) % 360f;
-            look.Gear.rotation = Quaternion.Euler(0f, look.Spin, 0f) * Quaternion.Euler(90f, 0f, 0f);
+            if (look.ClearTrail)
+            {
+                // GetProjectileInstance runs before the game moves the pooled bolt to its new start: clear once more
+                // after that, so no streak runs from where it flew last
+                look.ClearTrail = false;
+                BoltTrail.Clear(look.Trails);
+            }
+            // 0.9.18 spin check (thrown -8.3 deg/step clockwise, stuck +10.7 counter-clockwise; Stefan: thrown = stuck):
+            // the thrown cog turns the stuck cog's way, counter-clockwise on screen
+            look.Spin = (look.Spin - SpellConfig.BoltSpin.Value * dt) % 360f;
+            // flat to the ground like the flying Sawblade; the body turns inside it (CogVisual), the core and swirl stay
+            look.Gear.rotation = Quaternion.Euler(90f, 0f, 0f);
+            look.Cog.Tick(0f, Time.time, look.Spin);
+            // the sparks turn with the cog (their object follows the spinning body; they simulate in its space)
+            foreach (var tkv in look.Trails)
+                if (tkv.Value != null && tkv.Value.activeSelf)
+                    BoltTrail.FollowSpin(tkv.Value.transform.Find("Sparks")?.gameObject, look.Cog.Spin);
+            Rescale(look);
         }
 
         if (dead != null)
@@ -191,48 +461,65 @@ internal static class ProjectileLook
                 Looks.Remove(k);
     }
 
-    // The Sawblade's own painted gold material (opaque, lit, PlantSpell), like every vanilla projectile core. Until the
-    // game has it in memory a plain gold stands in; the first bolt after it loads switches to the real one.
-    private static Material? Body()
+    /// <summary>
+    /// 0.9.28: the cog's size under its projectile (<see cref="GearScale"/>): hidden while the projectile is shrunk near 0
+    /// (dying, or pooled and not yet set up), never blown up to make up for it.
+    /// </summary>
+    private static void Rescale(Look look)
     {
-        if (_body != null && (_bodyIsGame || Time.realtimeSinceStartup < _nextBodyTry)) return _body;
-        _nextBodyTry = Time.realtimeSinceStartup + 5f;
-        var m = SpellMaterials.Sawblade("BT_GearBody", 2000);
-        bool game = m != null && m.shader != null && m.shader.name.Contains("PlantSpell");
-        if (_body == null || game)
+        float lossy = look.Projectile.transform.lossyScale.x;
+        float world = SpellConfig.BoltSize.Value * SpellConfig.BoltVisualScale.Value / 2f * WoundMath.Squash(Time.time - look.Born);
+        var local = GearScale.Local(world, lossy);
+        if (local == null)
         {
-            if (_body != null && _body != m) UnityEngine.Object.Destroy(_body);
-            _body = m;
-            _bodyIsGame = game;
-        }
-        else if (m != null) UnityEngine.Object.Destroy(m); // another fallback copy: not needed
+            if (look.Gear.gameObject.activeSelf)
+            {
+                look.Gear.gameObject.SetActive(false);
+                TinyHidden++;
+                if (_loggedTiny++ < 5)
+                    ModLog.Info(FormattableString.Invariant(
+                        $"Borrowed Time: bolt '{look.Projectile.name}' at scale {lossy:0.#####}: cog hidden (0.9.27 drew it x{world / Mathf.Max(0.0001f, lossy):0.#} of its size)."));
+            }
 
-        return _body;
+            return;
+        }
+
+        if (!look.Gear.gameObject.activeSelf) look.Gear.gameObject.SetActive(true);
+        look.Gear.localScale = Vector3.one * local.Value;
+        look.Gear.localPosition = new Vector3(look.Offset / lossy, 0f, 0f);
     }
 
-    private static Mesh GearMesh()
+    /// <summary>0.9.28: after every Update (the game sets bolts up and rescales them in its own Update): our bolts' cogs resized once more before the frame is drawn.</summary>
+    public static void LateFix()
     {
-        if (_gearMesh != null) return _gearMesh;
-        var (pos, nor, tris) = Shapes.Gear(8, 0.72f, 1f, 0.3f, 0.3f);
-        var uvs = Shapes.GearUv(pos, 0.3f, 1f, 0.15f);
-        int n = pos.Length / 3;
-        var v = new Il2CppStructArray<Vector3>(n);
-        var nn = new Il2CppStructArray<Vector3>(n);
-        var uv = new Il2CppStructArray<Vector2>(n);
-        for (int i = 0; i < n; i++)
-        {
-            v[i] = new Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-            nn[i] = new Vector3(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]);
-            uv[i] = new Vector2(uvs[i * 2], uvs[i * 2 + 1]);
-        }
+        foreach (var look in Looks.Values)
+            if (look.Ours && look.Projectile != null && !look.Projectile.WasCollected && look.Projectile.activeInHierarchy &&
+                look.Gear != null && !look.Gear.WasCollected)
+                Rescale(look);
+    }
 
-        var m = new Mesh { name = "HourglassMage_Gear" };
-        m.hideFlags = HideFlags.HideAndDontSave;
-        m.vertices = v;
-        m.normals = nn;
-        m.uv = uv;
-        m.triangles = (Il2CppStructArray<int>)tris;
-        m.RecalculateBounds();
-        return _gearMesh = m;
+    /// <summary>The cast's element on the cog (CogVisual: its vanilla Sawblade core and swirl, its tooth-tip edge).</summary>
+    private static void Colour(Look look, ElementType element)
+    {
+        if (look.Element == (int)element) return;
+        look.Element = (int)element;
+        look.Cog.SetElement(element, ElementColorsGame.For(element));
+    }
+
+    /// <summary>Self-test: the youngest flying bolt of ours with this element, between min and max s old (null: none).</summary>
+    public static Transform? BoltOf(int element, float min, float max)
+    {
+        float now = Time.time;
+        Transform? best = null;
+        float born = float.MinValue;
+        foreach (var look in Looks.Values)
+            if (look.Ours && look.Element == element && look.Projectile != null && !look.Projectile.WasCollected &&
+                look.Projectile.activeInHierarchy && now - look.Born >= min && now - look.Born <= max && look.Born > born)
+            {
+                born = look.Born;
+                best = look.Gear;
+            }
+
+        return best;
     }
 }

@@ -99,31 +99,36 @@ internal static class MenuPatches
         try
         {
             var models = __instance.characterModels;
-            if (models == null || models.ContainsKey(CharacterSetup.SkinIdValue)) return;
+            if (models == null || !CharacterSetup.Ensure()) return;
             if (!models.ContainsKey((SkinId)Ids.DonorSkinId))
             {
                 ModLog.WarnOnce("menuvis", $"A CharacterModelVisualizer ({__instance.name}) has no Eugenie model to copy.");
                 return;
             }
 
-            ModLog.Step("MenuPatches: cloning a menu model");
-            var template = models[(SkinId)Ids.DonorSkinId];
-            var clone = UnityEngine.Object.Instantiate(template.gameObject, template.transform.parent);
-            clone.name = "VisualForMenu_HourglassMage_Skin0";
-            clone.SetActive(false);
-            var visual = clone.GetComponent<MenuSkinVisual>();
-            visual.SkinId = CharacterSetup.SkinIdValue;
-            var body = ModelAssets.FindBody(clone);
-            if (body != null) ModelAssets.ApplyModel(body, "menu model");
-            models.Add(CharacterSetup.SkinIdValue, visual);
-
-            var old = __instance.CharacterSkinVisuals;
-            if (old != null)
+            foreach (var (info, _, _) in CharacterSetup.Built)
             {
-                var arr = new Il2CppReferenceArray<MenuSkinVisual>(old.Length + 1);
-                for (int i = 0; i < old.Length; i++) arr[i] = old[i];
-                arr[old.Length] = visual;
-                __instance.CharacterSkinVisuals = arr;
+                var id = (SkinId)info.SkinId;
+                if (models.ContainsKey(id)) continue;
+                ModLog.Step($"MenuPatches: cloning a menu model ({info.Key})");
+                var template = models[(SkinId)Ids.DonorSkinId];
+                var clone = UnityEngine.Object.Instantiate(template.gameObject, template.transform.parent);
+                clone.name = "VisualForMenu_HourglassMage_Skin" + info.Index;
+                clone.SetActive(false);
+                var visual = clone.GetComponent<MenuSkinVisual>();
+                visual.SkinId = id;
+                var body = ModelAssets.FindBody(clone);
+                if (body != null) ModelAssets.ApplyModel(body, "menu model " + info.Key, info);
+                models.Add(id, visual);
+
+                var old = __instance.CharacterSkinVisuals;
+                if (old != null)
+                {
+                    var arr = new Il2CppReferenceArray<MenuSkinVisual>(old.Length + 1);
+                    for (int i = 0; i < old.Length; i++) arr[i] = old[i];
+                    arr[old.Length] = visual;
+                    __instance.CharacterSkinVisuals = arr;
+                }
             }
 
             ModLog.InfoOnce("menuvis-ok", "Hourglass Mage menu model added to the character previews.");
@@ -149,12 +154,12 @@ internal static class MenuPatches
             var key = __instance.Pointer;
             LastShown.TryGetValue(key, out var last);
             LastShown[key] = (skin, __1);
-            if (skin != (int)CharacterSetup.SkinIdValue) return;
+            if (!CharacterSetup.IsOurSkin(skin)) return;
             bool switched = last.skin != skin, readied = __1 && !last.ready;
             if (!switched && !readied) return;
             var models = __instance.characterModels;
-            if (models == null || !models.ContainsKey(CharacterSetup.SkinIdValue)) return;
-            var anim = OwnRig.FindAnimatorBelow(models[CharacterSetup.SkinIdValue].transform);
+            if (models == null || !models.ContainsKey(__0)) return;
+            var anim = OwnRig.FindAnimatorBelow(models[__0].transform);
             if (anim == null) return;
             anim.PlaySelect();
             ModLog.InfoOnce("menu-select", $"Hourglass Mage select hop played ({(readied ? "ready" : "selected")}).");

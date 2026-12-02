@@ -1,6 +1,7 @@
 namespace SpellBrigadeHourglassMage;
 
 using System;
+using System.Linq;
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
@@ -12,7 +13,7 @@ public class Plugin : BasePlugin
 {
     public const string Guid = "com.stefanws0.spellbrigadehourglassmage";
     public const string Name = "SpellBrigadeHourglassMage";
-    public const string Version = "0.7.14";
+    public const string Version = "0.9.29";
 
     public override void Load()
     {
@@ -28,11 +29,12 @@ public class Plugin : BasePlugin
         var harmony = new Harmony(Guid);
         ModLog.Step("Load: Borrowed Time");
         Spell.BorrowedTime.Init(Config, harmony);
+        CheatDeathHook.Install(harmony); // 0.9.29
         foreach (var t in new[]
                  {
                      typeof(RepositoryPatches), typeof(NetworkSetup), typeof(MenuPatches), typeof(LobbyPatches),
                      typeof(SavePatches), typeof(ProjectilePatches),
-                 })
+                 }.Concat(ModConfig.VisualSelfTest.Value && ModConfig.SelfTestMatrix.Value ? new[] { typeof(LevelFreezePatch) } : System.Type.EmptyTypes)) // OneSpellPatch replaced by the covenant Abstinence
         {
             ModLog.Step($"Load: patching {t.Name}");
             try

@@ -7,55 +7,93 @@ using UnityEngine.UI;
 using UObject = UnityEngine.Object;
 
 /// <summary>
-/// A copy of Spud's Frenzy marker on the health bar (HUD/HealthDisplay_Panel/Bar/Frenzy), moved to the Last Grain
-/// threshold, tinted violet and driven by the local player's perk state.
+/// Copies of Spud's Frenzy marker on the health bar (HUD/HealthDisplay_Panel/Bar/Frenzy), driven by the local
+/// player's perk state: the violet Last Grain marker at its threshold and (0.9.29) a gold cheat-death marker at the
+/// bar's left end, its fill the save's cooldown.
 /// </summary>
 internal static class HudMarker
 {
-    private static GameObject? _marker;
-    private static GameObject? _display;
-    private static Image? _fill;
-    private static Animator? _animator;
+    private sealed class Marker
+    {
+        public GameObject? Go;
+        public GameObject? Display;
+        public Image? Fill;
+        public Animator? Animator;
+        public int Shown = -1;
+        public readonly string Name;
+        public readonly Color Tint;
+
+        public Marker(string name, Color tint)
+        {
+            Name = name;
+            Tint = tint;
+        }
+    }
+
+    private static readonly Marker Grain = new("HourglassMage_LastGrain", new Color(0.75f, 0.55f, 1f, 1f));
+    private static readonly Marker Save = new("HourglassMage_CheatDeath", new Color(1f, 0.82f, 0.35f, 1f));
     private static float _nextSearch;
-    private static GrainState? _shown;
-    private static readonly Color Tint = new(0.75f, 0.55f, 1f, 1f);
+
+    /// <summary>Where the cheat-death marker sits: this fraction along the bar (near its left end).</summary>
+    private const float SaveAt = 0.04f;
 
     public static void Tick(float now)
     {
         var state = LastGrainSystem.LocalState;
         if (state == null || !ModConfig.ShowHudMarker.Value)
         {
-            if (_marker != null && _marker.activeSelf) _marker.SetActive(false);
-            _shown = null;
+            Hide(Grain);
+            Hide(Save);
             return;
         }
 
-        if (_marker == null)
+        bool showSave = ModConfig.CheatDeath.Value && CheatDeathHook.Installed;
+        if (Grain.Go == null || showSave && Save.Go == null)
         {
             if (now < _nextSearch) return;
             _nextSearch = now + 1f;
-            Create();
-            if (_marker == null) return;
+            if (Grain.Go == null) Create(Grain, ModConfig.HpThreshold.Value);
+            if (showSave && Save.Go == null) Create(Save, SaveAt);
+            if (Grain.Go == null) return;
         }
 
-        if (!_marker.activeSelf) _marker.SetActive(true);
-        if (_display != null && !_display.activeSelf) _display.SetActive(true);
-        if (_fill != null) _fill.fillAmount = state.CooldownFill(now);
-        if (_animator != null && _shown != state.State)
+        Drive(Grain, state.CooldownFill(now), state.State == GrainState.Active, state.State == GrainState.Available);
+        if (!showSave) Hide(Save);
+        else if (Save.Go != null)
         {
-            _animator.SetBool(FrenzyMarker.FrenzyActiveHash, state.State == GrainState.Active);
-            _animator.SetBool(FrenzyMarker.FrenzyReadyHash, state.State == GrainState.Available);
-            _shown = state.State;
+            float fill = CheatDeathHook.Save.CooldownFill(now);
+            Drive(Save, fill, CheatDeathHook.Save.Immune(now), fill >= 1f);
         }
     }
 
-    private static void Create()
+    private static void Hide(Marker m)
+    {
+        if (m.Go != null && m.Go.activeSelf) m.Go.SetActive(false);
+        m.Shown = -1;
+    }
+
+    private static void Drive(Marker m, float fill, bool active, bool ready)
+    {
+        if (m.Go == null) return;
+        if (!m.Go.activeSelf) m.Go.SetActive(true);
+        if (m.Display != null && !m.Display.activeSelf) m.Display.SetActive(true);
+        if (m.Fill != null) m.Fill.fillAmount = fill;
+        int key = (active ? 1 : 0) | (ready ? 2 : 0);
+        if (m.Animator != null && m.Shown != key)
+        {
+            m.Animator.SetBool(FrenzyMarker.FrenzyActiveHash, active);
+            m.Animator.SetBool(FrenzyMarker.FrenzyReadyHash, ready);
+            m.Shown = key;
+        }
+    }
+
+    private static void Create(Marker m, float at)
     {
         try
         {
             var src = UObject.FindObjectOfType<FrenzyMarker>();
             if (src == null) return;
-            ModLog.Step("HudMarker: cloning the Frenzy marker");
+            ModLog.Step($"HudMarker: cloning the Frenzy marker for {m.Name}");
             var bar = src.transform.parent;
             // clone under an inactive holder so the copied FrenzyMarker never wakes up (it would miss its injected services)
             var holder = new GameObject("HourglassMage_HudHolder");
@@ -66,7 +104,7 @@ internal static class HudMarker
             Image? fill = copy.frenzyCooldownIndicator;
             Animator? animator = copy.animator;
             UObject.DestroyImmediate(copy);
-            clone.name = "HourglassMage_LastGrain";
+            clone.name = m.Name;
             clone.transform.SetParent(bar, false);
             UObject.Destroy(holder);
 
@@ -74,15 +112,15 @@ internal static class HudMarker
             var barRt = bar.GetComponent<RectTransform>();
             float width = barRt != null && barRt.rect.width > 1f ? barRt.rect.width : 1100f;
             var p = rt.anchoredPosition;
-            rt.anchoredPosition = new Vector2(BubbleMath.MarkerX(ModConfig.HpThreshold.Value, width), p.y);
-            foreach (var img in clone.GetComponentsInChildren<Image>(true)) img.color = img.color * Tint;
+            rt.anchoredPosition = new Vector2(BubbleMath.MarkerX(at, width), p.y);
+            foreach (var img in clone.GetComponentsInChildren<Image>(true)) img.color = img.color * m.Tint;
 
-            _marker = clone;
-            _display = display;
-            _fill = fill;
-            _animator = animator;
-            _shown = null;
-            ModLog.Info($"HUD: Last Grain marker added at x = {rt.anchoredPosition.x:0} on a {width:0} px bar.");
+            m.Go = clone;
+            m.Display = display;
+            m.Fill = fill;
+            m.Animator = animator;
+            m.Shown = -1;
+            ModLog.Info($"HUD: {m.Name} marker added at x = {rt.anchoredPosition.x:0} on a {width:0} px bar.");
         }
         catch (Exception ex)
         {
