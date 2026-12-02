@@ -28,6 +28,10 @@
     client shows it through the game's own popup on its copy of the enemy. Setting Net.ClientDamageNumbers (Mod; All
     also sends the bolts' hits, which clients may then see twice; Off).
   - The cog sync's protocol is now 2: every player in a lobby needs 0.9.31.
+- Performance (from the performance branch): the enemy-projectile patches go on only the first time an Hourglass
+  Mage is in a mission; the test-hotkey banner is its own component, on only while a message shows (no GUI pass every
+  frame); the per-wound log line is throttled (the first ten, the rest with VerboseLog); statues and structures are
+  looked up in turns; Last Grain's tick no longer allocates every frame.
 
 ## 0.9.30
 

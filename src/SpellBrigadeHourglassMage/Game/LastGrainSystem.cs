@@ -100,6 +100,7 @@ internal static class LastGrainSystem
                 t = new Tracked(_settings);
                 t.State.Changed += s => ModLog.Info($"{Texts.PerkName} (client {id}): {s}.");
                 Players[id] = t;
+                ProjectilePatches.EnsureInstalled();
             }
 
             t.Seen = true;
@@ -121,16 +122,17 @@ internal static class LastGrainSystem
         CheatDeathHook.LocalHealth = localHealth;
         if (localHealth == IntPtr.Zero) SaveRequest = false;
 
-        var gone = new List<ulong>();
+        List<ulong>? gone = null;
         foreach (var kv in Players)
             if (!kv.Value.Seen)
-                gone.Add(kv.Key);
-        foreach (var id in gone)
-        {
-            End(Players[id]);
-            Players[id].Bubble?.Destroy();
-            Players.Remove(id);
-        }
+                (gone ??= new List<ulong>()).Add(kv.Key);
+        if (gone != null)
+            foreach (var id in gone)
+            {
+                End(Players[id]);
+                Players[id].Bubble?.Destroy();
+                Players.Remove(id);
+            }
 
         MarkSlowedEnemies();
         BrassDialVisual.TickFlashes(now);

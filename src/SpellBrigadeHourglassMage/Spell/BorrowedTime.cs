@@ -57,14 +57,7 @@ public class BorrowedTimeRunner : MonoBehaviour
         Run("bt-selftest", () => VisualSelfTest.Tick(real), real);
         Run("bt-upgrades", () => WoundUpgrades.Tick(now), real);
         Run("bt-cogsync", () => CogSync.Tick(now), real);
-    }
-
-    /// <summary>The test hotkeys' message for 3 s (top centre).</summary>
-    public void OnGUI()
-    {
-        var msg = WoundUpgrades.Banner;
-        if (msg.Length == 0) return;
-        GUI.Label(new Rect(Screen.width / 2f - 400f, 40f, 800f, 30f), msg);
+        BannerSwitch.Sync();
     }
 
     public void LateUpdate()
@@ -85,5 +78,45 @@ public class BorrowedTimeRunner : MonoBehaviour
         {
             ModLog.ErrorThrottled(key, ex, real);
         }
+    }
+}
+
+/// <summary>
+/// The test hotkeys' message for 3 s (top centre). Its own component, switched on only while there is a message: a
+/// component with OnGUI makes Unity run its on-screen GUI pass for it several times every frame, message or not.
+/// </summary>
+public class BannerGui : MonoBehaviour
+{
+    public BannerGui(IntPtr ptr) : base(ptr)
+    {
+    }
+
+    public void OnGUI()
+    {
+        var msg = WoundUpgrades.Banner;
+        if (msg.Length == 0) return;
+        GUI.Label(new Rect(Screen.width / 2f - 400f, 40f, 800f, 30f), msg);
+    }
+}
+
+/// <summary>Switches <see cref="BannerGui"/> on while there is a message (kept outside the injected type: it stays field-free).</summary>
+internal static class BannerSwitch
+{
+    private static BannerGui? _gui;
+    private static bool _on;
+
+    public static void Attach(BannerGui gui)
+    {
+        _gui = gui;
+        _on = false;
+        gui.enabled = false;
+    }
+
+    public static void Sync()
+    {
+        bool want = WoundUpgrades.Banner.Length > 0;
+        if (want == _on || _gui == null) return;
+        _on = want;
+        _gui.enabled = want;
     }
 }
