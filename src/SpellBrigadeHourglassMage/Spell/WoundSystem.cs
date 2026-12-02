@@ -458,6 +458,7 @@ internal static class WoundSystem
             Strike(hb, hc, dotInfo);
             w.Payload.LastTick = dmg;
             CogSync.HostTick(w.Payload.Enemy, w.Payload.Element, FillOf(w), dot: true);
+            if (hc != null) SpellSound.Hit(hc.transform.position);
             // 0.9.6: and the tick's mini element effect, growing with the fill (TickProcs)
             if (SpellConfig.TickProcs.Value && Alive(hc)) TickProcs.Run(w, dmg, w.Owner, id.Stats, _s.MaxTicks, Time.time);
         }

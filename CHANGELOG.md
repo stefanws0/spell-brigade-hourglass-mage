@@ -16,6 +16,10 @@
 - Fix (same session: "sounded like it missed some sounds"): the game's crit sound for the cogs' own hits played only
   on the host (it sits inside the game's damage path). Clients now play the same game sound when the crit's damage
   number arrives.
+- New (Stefan: "soft and rate-limited"): the stuck cogs' small hits have a sound again (HitSound, "buzzsaw impact";
+  unused since 0.8.0). Quieter than the bolt (HitSoundVolume 0.5) and at most HitSoundsPerSecond (4) over all cogs, the
+  one closest to the camera first. It plays on every machine: on the host from the hit, on clients from the synced
+  tick. The log reports the rate played every 30 s.
 
 ## 0.9.31
 

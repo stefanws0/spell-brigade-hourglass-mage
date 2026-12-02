@@ -468,6 +468,7 @@ internal static class CogSync
             // the small hit (Dark's corruption ticks among them): a few sparks in the element's colour off the cog
             var el = (ElementType)e.Element;
             BoltTrail.SparkBurst(entry.Visual.Centre, el, 6, entry.Visual.Radius);
+            SpellSound.Hit(entry.Visual.Centre); // 0.9.32: the small hit's sound, as on the host
         }
     }
 

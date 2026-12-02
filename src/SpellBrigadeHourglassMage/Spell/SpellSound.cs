@@ -16,7 +16,7 @@ internal static class SpellSound
     private static readonly Dictionary<string, string?> Resolved = new(StringComparer.Ordinal);
     private static List<string>? _events;
     private static bool _broken;
-    private static float _lastTick = -10f, _lastPop = -10f, _lastHit = -10f;
+    private static float _lastTick = -10f, _lastPop = -10f;
 
     public static void Stick(Vector3 pos)
     {
@@ -24,9 +24,77 @@ internal static class SpellSound
         Play(SpellConfig.SoundStick.Value, pos, "stick", "final");
     }
 
+    private static readonly HitSoundLimiter HitLimiter = new();
+    private static Vector3 _listener;
+    private static bool _hasListener;
+    private static int _hitsPlayed, _hitsOffered;
+    private static float _hitLogAt = -1f;
+
+    /// <summary>
+    /// 0.9.32 (Stefan: back, soft and rate-limited): a cog's small hit offers its sound; <see cref="FlushHits"/> plays at
+    /// most HitSoundsPerSecond of them over all cogs, the one closest to the camera first. On the host from the hit
+    /// itself, on clients from the synced tick.
+    /// </summary>
     public static void Hit(Vector3 pos)
     {
-        if (SoundGate.Allow(ref _lastHit, Time.time, 0.05f)) Play(SpellConfig.SoundHit.Value, pos, "cog hit");
+        if (!SpellConfig.Sounds.Value || SpellConfig.HitSoundsPerSecond.Value <= 0f || !SoundGate.Finite(pos.x, pos.y, pos.z)) return;
+        float d = _hasListener ? (pos - _listener).sqrMagnitude : 0f;
+        HitLimiter.Offer(pos.x, pos.y, pos.z, d, Time.time);
+        _hitsOffered++;
+    }
+
+    /// <summary>Once a frame, late: the waiting hit sound, if its turn has come.</summary>
+    public static void FlushHits()
+    {
+        float now = Time.time;
+        if (HitLimiter.HasPending)
+        {
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                _listener = cam.transform.position;
+                _hasListener = true;
+            }
+
+            if (HitLimiter.TryTake(now, SpellConfig.HitSoundsPerSecond.Value, out var x, out var y, out var z)
+                && PlayAt(SpellConfig.SoundHit.Value, new Vector3(x, y, z), "cog hit", SpellConfig.HitSoundVolume.Value))
+                _hitsPlayed++;
+        }
+
+        // the log line the self-test reads: the rate actually played (at most HitSoundsPerSecond)
+        if (_hitLogAt < 0f) _hitLogAt = now + 30f;
+        else if (now >= _hitLogAt)
+        {
+            if (_hitsOffered > 0)
+                ModLog.Info($"Borrowed Time: cog hit sounds {_hitsPlayed / 30f:0.0}/s played of {_hitsOffered / 30f:0.0}/s hits (limit {SpellConfig.HitSoundsPerSecond.Value:0.#}/s, volume {SpellConfig.HitSoundVolume.Value:0.##}).");
+            _hitsPlayed = _hitsOffered = 0;
+            _hitLogAt = now + 30f;
+        }
+    }
+
+    /// <summary>A one-shot at <paramref name="volume"/> (an event instance: PlayOneShot has no volume).</summary>
+    private static bool PlayAt(string setting, Vector3 pos, string what, float volume)
+    {
+        if (!SpellConfig.Sounds.Value || _broken || volume <= 0f) return false;
+        if (!SoundGate.Finite(pos.x, pos.y, pos.z)) return false;
+        try
+        {
+            if (!FMODUnity.RuntimeManager.IsInitialized) return false;
+            var path = Resolve(setting, what, null);
+            if (path == null) return false;
+            var inst = FMODUnity.RuntimeManager.CreateInstance(path);
+            inst.set3DAttributes(FMODUnity.RuntimeUtils.To3DAttributes(pos));
+            inst.setVolume(Mathf.Clamp01(volume));
+            inst.start();
+            inst.release();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _broken = true;
+            ModLog.Warn($"Borrowed Time: FMOD sound '{what}' failed ({ex.Message}); its sounds are off for this session.");
+            return false;
+        }
     }
 
     /// <summary>0.9.23: at most one pop sound per 0.05 s (Chain fan-out and the Last Grain ripple pop many cogs at once).</summary>

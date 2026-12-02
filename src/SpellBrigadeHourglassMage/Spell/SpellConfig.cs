@@ -90,6 +90,7 @@ internal static class SpellConfig
     public static ConfigEntry<bool> Sounds = null!;
     public static ConfigEntry<bool> PopShake = null!;
     public static ConfigEntry<string> SoundStick = null!, SoundHit = null!, SoundPop = null!;
+    public static ConfigEntry<float> HitSoundVolume = null!, HitSoundsPerSecond = null!;
     public static ConfigEntry<float> Intensity = null!;
 
     public static void Init(ConfigFile cfg)
@@ -295,7 +296,9 @@ internal static class SpellConfig
         PopShake = cfg.Bind(V, "PopShake", true, "A small screen shake (the game's own) when a wound pops with 7 or more ticks.");
         Sounds = cfg.Bind(S, "Sounds", true, "Game sounds for Borrowed Time: the cog sticking, its hit, the pop.");
         SoundStick = cfg.Bind(S, "StickSound", "timertick", "FMOD event when a cog sticks (words that must all be in the event path, or a full event:/ path; logged).");
-        SoundHit = cfg.Bind(S, "HitSound", "buzzsaw impact", "FMOD event when a cog hits.");
+        SoundHit = cfg.Bind(S, "HitSound", "buzzsaw impact", "FMOD event for a stuck cog's small hit (0.9.32: back, soft and rate-limited).");
+        HitSoundVolume = cfg.Bind(S, "HitSoundVolume", 0.5f, "0.9.32: volume of the cogs' small-hit sound (0..1; the bolt's own hit is the game's, at full).");
+        HitSoundsPerSecond = cfg.Bind(S, "HitSoundsPerSecond", 4f, "0.9.32: at most this many small-hit sounds a second over all cogs (the closest cog first); 0 = none.");
         SoundPop = cfg.Bind(S, "PopSound", "bell detonate", "FMOD event for the pop.");
 
         // 0.7.24 (Stefan: too many casts): 2.5 s -> 4 s between casts; a value he set himself stays

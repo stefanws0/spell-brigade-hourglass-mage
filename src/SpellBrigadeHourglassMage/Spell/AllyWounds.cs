@@ -154,6 +154,7 @@ internal static class AllyWounds
                     // as on enemies: the small hits carry no element and crit more on a bigger cog
                     CogSync.SendAllyStrike(w.Payload.Client, w.Owner, dmg, ElementType.None, false, CogSize.CritBonus(w.Size, SpellConfig.CritPerSize.Value));
                     CogSync.HostTickAt(CogSync.NetId(w.Payload.Player), w.Payload.Element, WoundSystem.FillOf(w), dot: true);
+                    if (w.Payload.Player != null) SpellSound.Hit(w.Payload.Player.transform.position);
                 }
 
         foreach (var w in Book.TakeDue(now)) Pop(w);

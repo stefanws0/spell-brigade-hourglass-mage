@@ -67,6 +67,7 @@ public class BorrowedTimeRunner : MonoBehaviour
         Run("bt-cogs", () => WoundSystem.LateTick(Time.time), real);
         Run("bt-allywounds-late", () => AllyWounds.LateTick(Time.time), real);
         Run("bt-cogsync-late", () => CogSync.LateTick(Time.time), real);
+        Run("bt-hitsound", SpellSound.FlushHits, real);
     }
 
     private static void Run(string key, Action a, float real)
