@@ -87,6 +87,35 @@ internal static class HudMarker
         }
     }
 
+    /// <summary>Removes every non-Unity script from the inactive copy. True when none is left.</summary>
+    private static bool StripGameScripts(GameObject clone)
+    {
+        for (int pass = 0; pass < 3; pass++)
+        {
+            int left = 0;
+            foreach (var mb in clone.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (mb == null || IsUnityOwn(mb)) continue;
+                left++;
+                UObject.DestroyImmediate(mb);
+            }
+
+            if (left == 0) return true;
+        }
+
+        foreach (var mb in clone.GetComponentsInChildren<MonoBehaviour>(true))
+            if (mb != null && !IsUnityOwn(mb))
+                return false;
+        return true;
+    }
+
+    /// <summary>Unity's own scripts (UI images, layout, TextMeshPro) stay; the game's go.</summary>
+    private static bool IsUnityOwn(MonoBehaviour mb)
+    {
+        var ns = mb.GetIl2CppType().Namespace ?? "";
+        return ns.StartsWith("UnityEngine", StringComparison.Ordinal) || ns.StartsWith("TMPro", StringComparison.Ordinal);
+    }
+
     private static void Create(Marker m, float at)
     {
         try
@@ -98,12 +127,30 @@ internal static class HudMarker
             // clone under an inactive holder so the copied FrenzyMarker never wakes up (it would miss its injected services)
             var holder = new GameObject("HourglassMage_HudHolder");
             holder.SetActive(false);
-            var clone = UObject.Instantiate(src.gameObject, holder.transform);
+            if (holder.activeInHierarchy)
+            {
+                ModLog.WarnOnce("hud-holder", "HUD: the clone holder didn't go inactive; no markers (the copied Frenzy marker would wake).");
+                UObject.Destroy(holder);
+                return;
+            }
+
+            var clone = UObject.Instantiate(src.gameObject, holder.transform, false);
             var copy = clone.GetComponent<FrenzyMarker>();
-            GameObject? display = copy.frenzyUIDisplay;
-            Image? fill = copy.frenzyCooldownIndicator;
-            Animator? animator = copy.animator;
-            UObject.DestroyImmediate(copy);
+            GameObject? display = copy != null ? copy.frenzyUIDisplay : null;
+            Image? fill = copy != null ? copy.frenzyCooldownIndicator : null;
+            Animator? animator = copy != null ? copy.animator : null;
+            // 0.9.32 (a friend's log, joined client: NullReferenceException at FrenzyMarker.Awake <- Instantiate, then at
+            // its OnDestroy): the copied FrenzyMarker must never wake. Every game script on the copy goes (only Unity's
+            // own UI, animator and renderers stay), while it is still under the inactive holder, in a few passes (a
+            // script another depends on can only go after it). If one can't be removed, the marker is left out rather
+            // than switched on.
+            if (!StripGameScripts(clone))
+            {
+                ModLog.WarnOnce("hud-strip", $"HUD: the copied Frenzy marker kept a game script; no {m.Name} marker this run.");
+                UObject.Destroy(holder);
+                return;
+            }
+
             clone.name = m.Name;
             clone.transform.SetParent(bar, false);
             UObject.Destroy(holder);

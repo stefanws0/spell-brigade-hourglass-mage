@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.32 (not released yet)
+
+- Fix (a friend's log as a joined client: a NullReferenceException in FrenzyMarker.Awake and OnDestroy): the health-bar
+  markers copy Spud's Frenzy marker. The copy now loses every game script while it is still inactive (only Unity's
+  own UI and animator stay), so the copied FrenzyMarker can never wake; if one can't be removed, the marker is left
+  out instead.
+
 ## 0.9.31
 
 - New (Stefan): **friendly-fire cogs.** With friendly fire on, a Borrowed Time bolt that hurts a teammate sticks a cog
