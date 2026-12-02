@@ -102,6 +102,7 @@ internal static class WoundSystem
     }
 
     private static readonly HashSet<string> SuppressedKinds = new();
+    private static int _loggedFeeds;
 
     private static void LogFeed(Wound<Refs> w)
     {
@@ -114,13 +115,19 @@ internal static class WoundSystem
             return;
         }
 
-        var parts = new List<string>();
-        foreach (var kv in p.TicksBy) parts.Add($"{kv.Value} from {kv.Key}");
-        var procs = new List<string>();
-        foreach (var kv in p.ProcsBy) procs.Add($"{kv.Value} {kv.Key}");
-        ModLog.Info($"Borrowed Time: wound on '{(p.Health != null ? p.Health.gameObject.name : "?")}' last second: +{Sum(p.TicksBy)} tick(s) " +
-                    $"({(parts.Count > 0 ? string.Join(", ", parts) : "none")}), {p.Suppressed} wound proc(s) suppressed" +
-                    $"{(SuppressedKinds.Count > 0 ? " (" + string.Join(", ", SuppressedKinds) + ")" : "")}; tick procs fired: {(procs.Count > 0 ? string.Join(", ", procs) : "none")}; now {w.Ticks} ticks.");
+        // One line per wounded enemy per second is about 600 lines in a ten-minute run: the first few always (so a
+        // log shows the feed works), the rest only with VerboseLog.
+        if (SpellConfig.VerboseLog.Value || _loggedFeeds++ < 10)
+        {
+            var parts = new List<string>();
+            foreach (var kv in p.TicksBy) parts.Add($"{kv.Value} from {kv.Key}");
+            var procs = new List<string>();
+            foreach (var kv in p.ProcsBy) procs.Add($"{kv.Value} {kv.Key}");
+            ModLog.Info($"Borrowed Time: wound on '{(p.Health != null ? p.Health.gameObject.name : "?")}' last second: +{Sum(p.TicksBy)} tick(s) " +
+                        $"({(parts.Count > 0 ? string.Join(", ", parts) : "none")}), {p.Suppressed} wound proc(s) suppressed" +
+                        $"{(SuppressedKinds.Count > 0 ? " (" + string.Join(", ", SuppressedKinds) + ")" : "")}; tick procs fired: {(procs.Count > 0 ? string.Join(", ", procs) : "none")}; now {w.Ticks} ticks.");
+        }
+
         p.TicksBy.Clear();
         p.ProcsBy.Clear();
         p.Suppressed = 0;
@@ -1083,37 +1090,59 @@ internal static class WoundSystem
         if (_loggedStrike++ < 3) ModLog.Info($"Borrowed Time: '{hc.gameObject.name}' has no hitbox (a structure); its wound takes the health off directly.");
     }
 
-    /// <summary>0.9.23: the objective statues (PetrifiedEnemy) standing now, by their health containers; looked up once a second.</summary>
+    /// <summary>
+    /// 0.9.23: the objective statues (PetrifiedEnemy) and breakable structures standing now, by their health
+    /// containers. Looked up at most once a second, taking turns (statues, then structures): a lookup by type walks
+    /// every object in the level. Callers check each one is still alive.
+    /// </summary>
     private static class Statues
     {
         private static readonly List<HealthContainer> Found = new();
+        private static readonly List<HealthContainer> Petrified = new();
+        private static readonly List<HealthContainer> Props = new();
         private static float _next = -1f;
         private static int _logged;
+        private static bool _propsTurn;
+        private static bool _first = true;
 
         public static List<HealthContainer> Live()
         {
             float now = Time.unscaledTime;
             if (now < _next) return Found;
             _next = now + 1f;
-            Found.Clear();
             try
             {
-                foreach (var o in UnityEngine.Object.FindObjectsOfType(Il2CppInterop.Runtime.Il2CppType.Of<PetrifiedEnemy>()))
+                if (_first || !_propsTurn)
                 {
-                    var p = o != null ? o.TryCast<PetrifiedEnemy>() : null;
-                    if (p == null || !p.isActiveAndEnabled) continue;
-                    var h = p.GetComponent<HealthContainer>() ?? p.GetComponentInChildren<HealthContainer>();
-                    if (h != null && h.CurrentHealth > 0f) Found.Add(h);
+                    Petrified.Clear();
+                    foreach (var o in UnityEngine.Object.FindObjectsOfType(Il2CppInterop.Runtime.Il2CppType.Of<PetrifiedEnemy>()))
+                    {
+                        var p = o != null ? o.TryCast<PetrifiedEnemy>() : null;
+                        if (p == null || !p.isActiveAndEnabled) continue;
+                        var h = p.GetComponent<HealthContainer>() ?? p.GetComponentInChildren<HealthContainer>();
+                        if (h != null && h.CurrentHealth > 0f) Petrified.Add(h);
+                    }
                 }
 
                 // 0.9.23 (Stefan): scroll boxes and other breakable structures
-                foreach (var o in UnityEngine.Object.FindObjectsOfType(Il2CppInterop.Runtime.Il2CppType.Of<BreakableProp>()))
+                if (_first || _propsTurn)
                 {
-                    var p = o != null ? o.TryCast<BreakableProp>() : null;
-                    if (p == null || !p.isActiveAndEnabled) continue;
-                    var h = p.GetComponent<HealthContainer>() ?? p.GetComponentInParent<HealthContainer>() ?? p.GetComponentInChildren<HealthContainer>();
-                    if (h != null && h.CurrentHealth > 0f && !Found.Contains(h)) Found.Add(h);
+                    Props.Clear();
+                    foreach (var o in UnityEngine.Object.FindObjectsOfType(Il2CppInterop.Runtime.Il2CppType.Of<BreakableProp>()))
+                    {
+                        var p = o != null ? o.TryCast<BreakableProp>() : null;
+                        if (p == null || !p.isActiveAndEnabled) continue;
+                        var h = p.GetComponent<HealthContainer>() ?? p.GetComponentInParent<HealthContainer>() ?? p.GetComponentInChildren<HealthContainer>();
+                        if (h != null && h.CurrentHealth > 0f) Props.Add(h);
+                    }
                 }
+
+                _first = false;
+                _propsTurn = !_propsTurn;
+                Found.Clear();
+                Found.AddRange(Petrified);
+                foreach (var h in Props)
+                    if (!Found.Contains(h)) Found.Add(h);
             }
             catch (Exception ex)
             {

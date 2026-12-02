@@ -9,9 +9,36 @@ using UnityEngine;
 /// every peer (moved in its own Update), so each peer slows its own copies; HomingProjectile is networked and moved
 /// with a speed factor.
 /// </summary>
+/// <remarks>
+/// EnemyProjectile.Update runs for every enemy projectile every frame, and a patched game method costs a trip out of
+/// the game's code and back on every call. So these patches are not put on at load: they go on the first time an
+/// Hourglass Mage is in a mission (<see cref="EnsureInstalled"/>). A session without one never pays for them.
+/// </remarks>
 [HarmonyPatch]
 internal static class ProjectilePatches
 {
+    private static Harmony? _harmony;
+    private static bool _installed;
+
+    /// <summary>From Plugin.Load: remembers the Harmony instance; nothing is patched yet.</summary>
+    public static void Prepare(Harmony harmony) => _harmony = harmony;
+
+    /// <summary>Puts the patches on, once (called when an Hourglass Mage shows up in a mission).</summary>
+    public static void EnsureInstalled()
+    {
+        if (_installed || _harmony == null) return;
+        _installed = true;
+        try
+        {
+            _harmony.CreateClassProcessor(typeof(ProjectilePatches)).Patch();
+            ModLog.Info("Last Grain: enemy projectile slow-down patches on (an Hourglass Mage is in the mission).");
+        }
+        catch (System.Exception ex)
+        {
+            ModLog.Error($"Patch group {nameof(ProjectilePatches)} failed: {ex.Message}");
+        }
+    }
+
     [HarmonyPrefix]
     [HarmonyPatch(typeof(EnemyProjectile), nameof(EnemyProjectile.Update))]
     private static void BeforeMove(EnemyProjectile __instance, out Vector3 __state)

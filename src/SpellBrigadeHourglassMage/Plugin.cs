@@ -30,10 +30,11 @@ public class Plugin : BasePlugin
         ModLog.Step("Load: Borrowed Time");
         Spell.BorrowedTime.Init(Config, harmony);
         CheatDeathHook.Install(harmony); // 0.9.29
+        ProjectilePatches.Prepare(harmony); // put on when an Hourglass Mage is in a mission, see there
         foreach (var t in new[]
                  {
                      typeof(RepositoryPatches), typeof(NetworkSetup), typeof(MenuPatches), typeof(LobbyPatches),
-                     typeof(SavePatches), typeof(ProjectilePatches),
+                     typeof(SavePatches),
                  }.Concat(ModConfig.VisualSelfTest.Value && ModConfig.SelfTestMatrix.Value ? new[] { typeof(LevelFreezePatch) } : System.Type.EmptyTypes)) // OneSpellPatch replaced by the covenant Abstinence
         {
             ModLog.Step($"Load: patching {t.Name}");
@@ -50,6 +51,7 @@ public class Plugin : BasePlugin
         ModLog.Step("Load: registering HourglassRunner");
         AddComponent<HourglassRunner>();
         AddComponent<Spell.BorrowedTimeRunner>();
+        Spell.BannerSwitch.Attach(AddComponent<Spell.BannerGui>());
         ModLog.Step("Load: done");
         ModLog.Info($"{Name} {Version} loaded. Adds the Hourglass Mage (CharacterId {Core.Ids.CharacterId}). " +
                     "Every player in a co-op lobby needs this mod: the game refuses joins between players with different prefab lists.");
