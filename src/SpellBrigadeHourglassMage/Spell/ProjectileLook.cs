@@ -62,6 +62,7 @@ internal static class ProjectileLook
             harmony.Patch(method, postfix: new HarmonyMethod(AccessTools.Method(typeof(ProjectileLook), nameof(Postfix))));
             ModLog.Step($"Borrowed Time: patched {Label} ({why})");
             InstallSetup(harmony, flags);
+            InstallHoming(harmony, flags);
         }
         catch (Exception ex)
         {
@@ -100,6 +101,72 @@ internal static class ProjectileLook
     }
 
     public static int SplitCogs, Restored, TinyHidden;
+
+    /// <summary>0.9.29: the spell ids of our split bolts' hits (each split gets a new id from the game).</summary>
+    /// <summary>0.9.29 option (Wound.SplitHoming): a Split child of Horatio's bolt turns to a free enemy near its own direction.</summary>
+    private static void InstallHoming(Harmony harmony, BindingFlags flags)
+    {
+        const string label = "ProjectileController.SpawnSplittedProjectile(float)";
+        try
+        {
+            var m = typeof(ProjectileController).GetMethod("SpawnSplittedProjectile", flags, null, new[] { typeof(float) }, null);
+            if (m == null || !NativeCode.CanPatch(m, label, out var why))
+            {
+                ModLog.Warn($"Borrowed Time: not patching {label}; split homing unavailable.");
+                return;
+            }
+
+            harmony.Patch(m, prefix: new HarmonyMethod(AccessTools.Method(typeof(ProjectileLook), nameof(HomingPrefix))));
+            ModLog.Info($"Borrowed Time: split homing hook on {label} ({why}).");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn($"Borrowed Time: could not patch {label}: {ex.Message}; split homing unavailable.");
+        }
+    }
+
+    private static readonly HashSet<long> HomingTaken = new();
+    private static int _homingFrame = -1, _homingLogs;
+    public static int HomingTurned;
+
+    // Harmony binds by name: SpawnSplittedProjectile(float angle)
+    private static void HomingPrefix(ProjectileController __instance, ref float angle)
+    {
+        if (!SpellBrigadeHourglassMage.Spell.SpellConfig.SplitHoming.Value || __instance == null) return;
+        try
+        {
+            if (!Looks.TryGetValue(__instance.Pointer, out var look) || !look.Ours) return;
+            if (_homingFrame != Time.frameCount)
+            {
+                _homingFrame = Time.frameCount;
+                HomingTaken.Clear(); // siblings of one split (same frame) go to different enemies
+            }
+
+            var tr = __instance.transform;
+            var at = tr.position;
+            var free = WoundSystem.FreeTargets(at, 12f, HomingTaken);
+            var pts = new List<(float X, float Z)>(free.Count);
+            foreach (var f in free) pts.Add((f.X, f.Z));
+            var a = SplitHoming.Angle(tr.forward.x, tr.forward.z, at.x, at.z, angle, pts);
+            if (a == null) return;
+            foreach (var f in free)
+                if (Math.Abs(SplitHoming.Wrap(SplitHoming.Yaw(f.X - at.x, f.Z - at.z) - SplitHoming.Yaw(tr.forward.x, tr.forward.z) - a.Value)) < 0.01f)
+                {
+                    HomingTaken.Add(f.Key);
+                    break;
+                }
+
+            if (_homingLogs++ < 4) ModLog.Info(FormattableString.Invariant($"Borrowed Time: split child turned from {angle:0} to {a.Value:0} degrees (a free enemy)."));
+            angle = a.Value;
+            HomingTurned++;
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("bt-split-homing", ex, Time.unscaledTime, 30f);
+        }
+    }
+
+    public static readonly RecentIds SplitIds = new(4096);
     private static int _loggedTiny;
 
     private static void SetupPostfix(ProjectileController __instance, ProjectileConfigAtCastTime projectileConfigAtCastTime)
@@ -136,6 +203,7 @@ internal static class ProjectileLook
             look.Ours = true;
             look.Split = true;
             look.Owner = owner;
+            if (info != null) SplitIds.Remember(info.SpellId.ToString());
             look.Born = Time.time;
             look.Offset = 0f;
             look.ClearTrail = true;

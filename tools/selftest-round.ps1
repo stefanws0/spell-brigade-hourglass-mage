@@ -51,12 +51,18 @@ param(
     [string]$Variants = '',
     # visual: 16 full-screen captures 0.25 s apart 20 s into the soak, plus split-bolt close-ups (Debug.SelfTestBurstCaptures)
     [switch]$BurstCaptures,
+    # visual: Borrowed Time's icon (Fire, Ice, Fire+Lightning) in the HUD slot, a level-up card, the red and infusion stores (Debug.SelfTestIconCaptures)
+    [switch]$IconCaptures,
+    # visual: 0.9.29 release checks: Earth Last Grain close-ups, a second bubble, the cheat-death save (Debug.SelfTestReleaseCheck)
+    [switch]$ReleaseCheck,
+    # skins: the skin tour instead of the self-test (Debug.SkinCaptureTour, e.g. 'outfit'): walks in from the menus, captures, quits
+    [string]$SkinTour = '',
     # tuning that STAYS (not put back): Hourglass config values, e.g. 'PopFactor=2;SplitScale=0.4' (set under the lock, game closed)
     [string]$Set = '',
     # balance: every element and pair for 25 s each in one soak (Debug.SelfTestMatrix)
     [switch]$Matrix,
     [string]$MatrixElements = '',
-    [ValidateRange(1, 5)]
+    [ValidateRange(1, 10)]
     [int]$MatrixPasses = 2
 )
 
@@ -147,6 +153,10 @@ $text = Set-Key $text 'Debug' 'SelfTestSkin' "$Skin"
 $text = Set-Key $text 'Debug' 'SelfTestGrants' "$Grants"
 $text = Set-Key $text 'Debug' 'SelfTestVariants' "$Variants"
 $text = Set-Key $text 'Debug' 'SelfTestBurstCaptures' ($(if ($BurstCaptures) { 'true' } else { 'false' }))
+$text = Set-Key $text 'Debug' 'SelfTestIconCaptures' ($(if ($IconCaptures) { 'true' } else { 'false' }))
+$text = Set-Key $text 'Debug' 'SelfTestReleaseCheck' ($(if ($ReleaseCheck) { 'true' } else { 'false' }))
+$text = Set-Key $text 'Debug' 'SkinCaptureTour' "$SkinTour"
+if ($SkinTour) { $text = Set-Key $text 'Debug' 'VisualSelfTest' 'false'; $text = Set-Key $text 'Debug' 'SelfTestAutoRun' 'false' }
 $text = Set-Key $text 'Debug' 'SelfTestMatrix' ($(if ($Matrix) { 'true' } else { 'false' }))
 $text = Set-Key $text 'Debug' 'SelfTestMatrixElements' "$MatrixElements"
 $text = Set-Key $text 'Debug' 'SelfTestMatrixPasses' "$MatrixPasses"
@@ -222,7 +232,7 @@ finally {
             $t = [IO.File]::ReadAllText($Cfg)
             foreach ($k in @($armedKeys.Keys)) {
                 $before = $armedKeys[$k][1]
-                $defaults = @{ 'SelfTestMatrixElements' = ''; 'SelfTestMatrixPasses' = '2'; 'SelfTestMatrix' = 'false'; 'SelfTestGrants' = ''; 'SelfTestVariants' = ''; 'SelfTestBurstCaptures' = 'false'; 'SelfTestSkin' = '-1'; 'SelfTestSingleTarget' = 'false'; 'SelfTestCharacter' = '-1'; 'SelfTestStartLevel' = '0' }
+                $defaults = @{ 'SelfTestMatrixElements' = ''; 'SelfTestMatrixPasses' = '2'; 'SelfTestMatrix' = 'false'; 'SelfTestGrants' = ''; 'SelfTestVariants' = ''; 'SelfTestBurstCaptures' = 'false'; 'SelfTestIconCaptures' = 'false'; 'SelfTestReleaseCheck' = 'false'; 'SkinCaptureTour' = ''; 'SelfTestSkin' = '-1'; 'SelfTestSingleTarget' = 'false'; 'SelfTestCharacter' = '-1'; 'SelfTestStartLevel' = '0' }
                 $v = if ($k -in 'VisualSelfTest', 'SelfTestAutoRun') { 'false' } elseif ($null -ne $before) { $before } elseif ($defaults.ContainsKey($k)) { $defaults[$k] } else { $null }
                 if ($null -ne $v) { $t = [regex]::Replace($t, "(?m)^$([regex]::Escape($k)) = .*$", "$k = $v") }
             }

@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.9.29
+
+- New (Stefan): **Last Grain's save.** Once every 180 s, a hit that would take Horatio to 0 health leaves him at 1,
+  opens the bubble at once (even while Last Grain recharges), grants 0.5 s of immunity (the game's own invulnerability
+  plus a block in the hook) and plays a crack sound, shake and rumble. A gold marker at the left end of the health bar
+  fills while it recharges. Owner-side (PlayerHealthContainer.RemoveHealthOnOwner), so it works for co-op clients too;
+  the one-hit curse is left alone. Settings LastGrain.CheatDeath / CheatDeathCooldown / CheatDeathImmunity, Feel.SaveSound.
+- Balance, the reds trim (Stefan: Borrowed Time with Split x3, Explosion and Chain was far too strong; each red about
+  x1.3): Split's child bolts hit for 0.12x, plant cogs of that size and no longer start a bounce run of their own
+  (Wound.SplitBoltScale); a Chain bounce carries its parent cog's size share (a small Split cog's pop no longer chains
+  full-size bounces); Explosion's burst 0.27x (PopBurstFactor). The Split mechanic itself is the game's (2 children at
+  +-45 degrees whenever a bolt ends). Option Wound.SplitHoming (children turn to free enemies), off.
+- Chain rebuilt (Stefan's pick, "arrival strike + seek healthy"): each bounce hits on arrival for 0.85x the bolt's
+  damage (times its depth scale and element), goes for the enemy in range with the most health left and no cog, and
+  its cog pops after 1 s (Chain.ArrivalStrike, SeekHealthy, Fuse). Bounce cogs get a pop floor too (Chain.PopFloor).
+- Fix (Stefan: the Last Grain dial was an opaque salmon disc in one run): the dial's translucent layers were copied
+  from the first loaded material on URP Particles/Unlit; after an Earth infusion that was the Elements mod's crack
+  material, opaque and salmon. They now always come from the mod's own clean material.
+- Fix (Stefan: Overkill could be picked again and again): the game doesn't hold the mod's runtime red cards to their
+  pick count; a red now leaves the shop once picked to its maximum.
+- The Borrowed Time debug hotkey moved from Ctrl+B (the Health Bars mod spawns an elite on it) to Ctrl+K
+  (BorrowedTime.DebugWoundKey; a B setting moves to K).
+- Borrowed Time's icon in the HUD slot, level-up cards and the red store, per element (21 icons).
+- Skins (from the skin branch, 0.8.17): new outfit thumbnails for the Pocket Watch, Candle Clock and Cuckoo Clock in the
+  vanilla wizards' painted thumbnail style (head-and-shoulders crop, painted diagonal gradient, each skin its own
+  background), black-silhouette locked thumbnails, matching in-run portraits; the Sandglass's thumbnails 12 % less
+  saturated (tools/make_skin_thumbnails.py, tools/thumb_saturation.py).
+- Test tooling: staged red variants ('A>B>C'), up to 10 matrix passes, Debug.SelfTestIconCaptures (HUD, level-up and
+  red store captures with the UI), Debug.SelfTestReleaseCheck (Earth Last Grain close-ups, the save's double lethal hit).
+
 ## 0.9.28
 
 - Fix (Stefan: "a quick flash of a huge cogwheel covering the screen"): a flying cog divided its size by its

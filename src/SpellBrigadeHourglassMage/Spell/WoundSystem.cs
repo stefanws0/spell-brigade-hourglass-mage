@@ -211,7 +211,7 @@ internal static class WoundSystem
 
         DotGuard.EndFrame();
         CogHitGuard.EndFrame();
-        if (SpellConfig.DebugHotkey.Value && CtrlB()) DebugWoundNearest(now);
+        if (SpellConfig.DebugHotkey.Value && CtrlWoundKey()) DebugWoundNearest(now);
 
         // enemies that died before the pop: pop now (Overkill: the cog jumps on instead)
         List<long>? dead = null;
@@ -268,7 +268,7 @@ internal static class WoundSystem
 
     /// <summary>A Borrowed Time cog of <paramref name="owner"/> hit <paramref name="hc"/>: stick a wound (or extend it).</summary>
     public static void OnCogHit(HealthContainer hc, ulong owner, float now, ElementType element = ElementType.None, long cast = 0, int depth = 0, bool arcCog = false,
-        bool directHit = false, int splitGen = -1)
+        bool directHit = false, int splitGen = -1, float scale = 1f)
     {
         if (directHit) splitGen = 0;
         if (!Alive(hc)) return;
@@ -300,6 +300,7 @@ internal static class WoundSystem
 
             w.Payload.SplitGen = splitGen;
             if (splitGen > 0) w.Scale = WoundVariants.SplitScale(splitGen, SpellConfig.SplitScale.Value); // 0.5, 0.25, ...
+            w.Scale *= scale; // 0.9.29: a Split red's child bolt plants a smaller cog (Wound.SplitBoltScale)
         }
 
         // 0.9.23 (Stefan: the cogs are the attack): a Borrowed Time hit on a cog grows it one size step
@@ -311,7 +312,9 @@ internal static class WoundSystem
         }
 
         // 0.9.23: the thrown cog bounces on, enemy to enemy (each bounce a hit: a cog or a size step)
-        if (directHit && SpellConfig.BounceCount.Value > 0) Safe("bounce", () => BounceOn(w, SpellConfig.BounceCount.Value, now));
+        // 0.9.29: a Split red's child bolt (scale < 1) doesn't throw the bounce: each child started a full bounce run, which
+        // made Split worth x2.9 on its own
+        if (directHit && scale >= 1f && SpellConfig.BounceCount.Value > 0) Safe("bounce", () => BounceOn(w, SpellConfig.BounceCount.Value, now));
 
         // 0.9.23 (Stefan): smaller cogs spring out of a fresh hit to the nearest enemies without a cog (off by default)
         int picks = WoundUpgrades.Stacks(owner, WoundVariants.ExtraCog);
@@ -484,7 +487,9 @@ internal static class WoundSystem
     {
         int floor = WoundMath.FloorAt(Math.Min(_s.MaxTicks, SpellConfig.PopMinTicks.Value), PartyLevel(),
             SpellConfig.PopFloorFullUntilLevel.Value, SpellConfig.PopFloorGoneAtLevel.Value);
-        float amount = WoundMath.PopAmount(w, _s.Mode, floor) * WoundMath.PopShare(_s.DotMode) * SpellConfig.PopFactor.Value * LateScale() * ElementFactor(w.Payload.Element);
+        // 0.9.29: a Chain bounce's cog (not a Lightning arc's) keeps ChainPopFloor of the first pop's floor
+        int bounceFloor = w.Payload.ArcCog ? 0 : (int)Math.Round(floor * Math.Max(0f, SpellConfig.ChainPopFloor.Value), MidpointRounding.AwayFromZero);
+        float amount = WoundMath.PopAmount(w, _s.Mode, floor, bounceFloor) * WoundMath.PopShare(_s.DotMode) * SpellConfig.PopFactor.Value * LateScale() * ElementFactor(w.Payload.Element);
         if (amount <= 0f || !Alive(target)) return;
         _pops++;
         _popTicks += w.Ticks;
@@ -638,11 +643,22 @@ internal static class WoundSystem
         int made = 0;
         for (int i = 0; i < fan; i++)
         {
-            var (h, _) = Nearest(at, WoundVariants.ChainRange, except: w.Enemy, skipWounded: true, cast: w.CastId);
+            var (h, _) = ChainTarget(at, w.Enemy, w.CastId);
             if (h == null) break;
             WoundUpgrades.ExtraCogs.FlyVisual(at + Vector3.up * 0.8f, h); // the bounce, for show
             CogSync.HostFlight(at + Vector3.up * 0.8f, h, 0);
+            ArrivalStrike(w, h, w.Depth + 1); // 0.9.29
+            if (!Alive(h))
+            {
+                Visited.Add((w.CastId, Key(h)));
+                made++;
+                continue;
+            }
+
             OnCogHit(h, w.Owner, now, w.Payload.Element, w.CastId, w.Depth + 1); // marks it visited and wounded
+            var nw = Book.Get(Key(h));
+            if (nw != null && nw.Depth > 0 && SpellConfig.ChainFuse.Value > 0f) nw.Duration = Math.Min(nw.Duration, SpellConfig.ChainFuse.Value); // 0.9.29: short fuse
+            if (nw != null && nw.Depth == w.Depth + 1) nw.Scale *= OwnScale(w); // 0.9.29: a small (split) cog bounces on small
             made++;
             VisualSelfTest.LastBounceAt = Time.time;
             VisualSelfTest.LastBounceDepth = w.Depth + 1;
@@ -652,6 +668,75 @@ internal static class WoundSystem
         }
 
         if (made == 0 && _loggedChain++ < 40) ModLog.Info($"Borrowed Time: Chain: cast {w.CastId} ends at depth {w.Depth} (no enemy left to bounce to).");
+    }
+
+    /// <summary>0.9.29 Split homing: enemies within <paramref name="range"/> of <paramref name="at"/> without a cog, minus <paramref name="taken"/>.</summary>
+    public static List<(float X, float Z, long Key)> FreeTargets(Vector3 at, float range, HashSet<long> taken)
+    {
+        var list = new List<(float, float, long)>();
+        foreach (var (h, e, _) in Around(at, range))
+        {
+            long k = Key(h);
+            if (e == null || Book.Has(k) || taken.Contains(k)) continue;
+            var p = e.transform.position;
+            list.Add((p.x, p.z, k));
+        }
+
+        return list;
+    }
+
+    public static int ChainStrikes;
+
+    /// <summary>
+    /// 0.9.29: a cog's own size share apart from its Chain falloff (a Split child's SplitBoltScale): its bounces carry it
+    /// on, so a split bolt's small cog no longer starts full-size bounce cogs (Split + Chain measured x2.8 together).
+    /// </summary>
+    private static float OwnScale(Wound<Refs> w)
+    {
+        float chain = WoundVariants.ChainScale(w.Depth, SpellConfig.ChainFalloff.Value);
+        return chain > 0f ? Math.Clamp(w.Scale / chain, 0f, 1f) : 1f;
+    }
+
+    /// <summary>0.9.29: a Chain bounce's target (<see cref="WoundTarget.ChainScore"/>): no cog, not yet in this cast.</summary>
+    private static (HealthContainer? h, Enemy? e) ChainTarget(Vector3 at, long except, long cast)
+    {
+        if (!SpellConfig.ChainSeekHealthy.Value) return Nearest(at, WoundVariants.ChainRange, except, skipWounded: true, cast: cast);
+        HealthContainer? best = null;
+        Enemy? bestE = null;
+        float bestS = float.MaxValue;
+        foreach (var (h, e, d) in Around(at, WoundVariants.ChainRange))
+        {
+            long k = Key(h);
+            if (k == except || Book.Has(k) || Visited.Contains((cast, k))) continue;
+            float s = WoundTarget.ChainScore(true, d, e != null, h.CurrentHealth, h.MaxHealth, 0.15f);
+            if (s >= bestS) continue;
+            bestS = s;
+            best = h;
+            bestE = e;
+        }
+
+        return (best, bestE);
+    }
+
+    /// <summary>0.9.29: a Chain bounce's hit on arrival (Chain.ArrivalStrike x the bolt's damage x its Falloff scale).</summary>
+    private static void ArrivalStrike(Wound<Refs> w, HealthContainer h, int depth)
+    {
+        float k = SpellConfig.ChainArrivalStrike.Value;
+        var id = Horatios.Get(w.Owner);
+        if (k <= 0f || id?.Stats == null || !Alive(h)) return;
+        float dmg = id.stats.GetSpellValue(Horatios.Host, StatType.Damage) * k * WoundVariants.ChainScale(depth, SpellConfig.ChainFalloff.Value) * OwnScale(w)
+                    * LateScale() * ElementFactor(w.Payload.Element);
+        if (dmg <= 0f) return;
+        Paying = true;
+        try
+        {
+            Strike(HitboxOf(h, FindEnemy(h)), h, WoundInfo(w.Owner, id.Stats, dmg, w.Payload.Element, rollCrit: true));
+            ChainStrikes++;
+        }
+        finally
+        {
+            Paying = false;
+        }
     }
 
     /// <summary>0.9.23: the biggest size <paramref name="owner"/>'s cogs may grow to (SizeMax, +2 per "+2 Max Size" pick).</summary>
@@ -1085,7 +1170,7 @@ internal static class WoundSystem
         }
     }
 
-    /// <summary>Ctrl+B / self-test: sticks a wound on the 6 enemies nearest to the local Horatio.</summary>
+    /// <summary>Ctrl+K (Spell.DebugWoundKey) / self-test: sticks a wound on the 6 enemies nearest to the local Horatio.</summary>
     /// <summary>
     /// Self-test: corrupts an enemy with the game's own Dark effect (ElementEffectExecutor with DarkDouble, as a Dark hit
     /// would): the <paramref name="skip"/>+1-th nearest to Horatio, a wounded one if <paramref name="wounded"/>.
@@ -1129,7 +1214,7 @@ internal static class WoundSystem
         var body = me != null ? me.currentGameplayPlayer : null;
         if (me == null || body == null)
         {
-            ModLog.Info("Borrowed Time debug: Ctrl+B needs you to be the host, playing Horatio, alive in a run.");
+            ModLog.Info("Borrowed Time debug: the wound hotkey needs you to be the host, playing Horatio, alive in a run.");
             return 0;
         }
 
@@ -1291,10 +1376,13 @@ internal static class WoundSystem
         return "none wounded";
     }
 
-    private static bool CtrlB()
+    private static bool CtrlWoundKey()
     {
         var k = Keyboard.current;
-        return k != null && (k.leftCtrlKey.isPressed || k.rightCtrlKey.isPressed) && k.bKey.wasPressedThisFrame;
+        if (k == null || !(k.leftCtrlKey.isPressed || k.rightCtrlKey.isPressed)) return false;
+        if (!Enum.TryParse(WoundHotkey.Migrate(SpellConfig.DebugWoundKey.Value), true, out UnityEngine.InputSystem.Key key) || key == UnityEngine.InputSystem.Key.None) return false;
+        var c = k[key];
+        return c != null && c.wasPressedThisFrame;
     }
 
     public static void ClearAll()

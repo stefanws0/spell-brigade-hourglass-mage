@@ -91,7 +91,7 @@ internal static class ModConfig
     public static ConfigEntry<int> SelfTestMatrixPasses = null!;
     public static ConfigEntry<string> SelfTestMatrixElements = null!;
     public static ConfigEntry<string> SelfTestGrants = null!, SelfTestVariants = null!;
-    public static ConfigEntry<bool> SelfTestBurstCaptures = null!;
+    public static ConfigEntry<bool> SelfTestBurstCaptures = null!, SelfTestIconCaptures = null!, SelfTestReleaseCheck = null!;
     public static ConfigEntry<bool> SkinCaptures = null!;
     public static ConfigEntry<string> SkinCaptureTour = null!;
     public static ConfigEntry<RigMode> Rig = null!;
@@ -117,6 +117,9 @@ internal static class ModConfig
     public static ConfigEntry<SelfTestScopeMode> SelfTestScope = null!;
     public static ConfigEntry<float> SepiaStrength = null!;
     public static ConfigEntry<bool> FeelShake = null!, FeelSounds = null!, FeelHaptics = null!, FeelSnapshot = null!;
+    public static ConfigEntry<string> SoundSave = null!;
+    public static ConfigEntry<bool> CheatDeath = null!;
+    public static ConfigEntry<float> CheatDeathCooldown = null!, CheatDeathImmunity = null!;
     public static ConfigEntry<string> SoundActivation = null!, SoundTick = null!, SoundFinalTick = null!, SoundEnd = null!, SoundSnapshot = null!;
     public static ConfigEntry<bool> UseVfxBundle = null!;
     public static ConfigEntry<DialPaletteName> DialPalette = null!;
@@ -150,6 +153,13 @@ internal static class ModConfig
                                   "slow-down (the same one quicksand and the slow bushes use), applied by the host; bosses and some elites resist part of it.", new AcceptableValueRange<float>(0.05f, 0.95f)));
         SlowProjectiles = cfg.Bind("LastGrain", "SlowProjectiles", true,
             "Also slow enemy projectiles inside the bubble (by the same factor).");
+        CheatDeath = cfg.Bind("LastGrain", "CheatDeath", true,
+            "0.9.29: Last Grain's save: a hit that would take your Hourglass Mage to 0 health leaves 1 instead, opens the bubble at once (even while it " +
+            "recharges) and makes you immune for a moment. Then it recharges on its own timer (CheatDeathCooldown). The one-hit curse still kills.");
+        CheatDeathCooldown = cfg.Bind("LastGrain", "CheatDeathCooldown", 180f,
+            new ConfigDescription("Seconds before the cheat-death save is ready again (separate from Last Grain's own Cooldown).", new AcceptableValueRange<float>(10f, 1800f)));
+        CheatDeathImmunity = cfg.Bind("LastGrain", "CheatDeathImmunity", 0.5f,
+            new ConfigDescription("Seconds of immunity right after a save (so the next hit of the same swarm doesn't finish you).", new AcceptableValueRange<float>(0f, 5f)));
         BubbleIntensity = cfg.Bind("Visual", "BubbleIntensity", 1f,
             new ConfigDescription("How strongly the clock dial is drawn overall (face, numerals, hands, rim, sparkles): 0 = invisible, 1 = normal.",
                 new AcceptableValueRange<float>(0f, 2f)));
@@ -196,6 +206,7 @@ internal static class ModConfig
         SoundTick = cfg.Bind("Feel", "TickSound", "timertick", "FMOD event for each tick (words or a full path; the final-seconds variant is skipped).");
         SoundFinalTick = cfg.Bind("Feel", "FinalTickSound", "timertick finalseconds", "FMOD event for the ticks in the last 3 seconds.");
         SoundEnd = cfg.Bind("Feel", "EndSound", "bell detonate", "FMOD event for the end of the bubble.");
+        SoundSave = cfg.Bind("Feel", "SaveSound", "shatter", "0.9.29: FMOD event for the cheat-death save (words or a full path); nothing matching = silent.");
         SoundSnapshot = cfg.Bind("Feel", "SnapshotSound", "snapshot darksludge", "FMOD snapshot used when Feel.Snapshot is on.");
         DialPalette = cfg.Bind("Visual", "DialPalette", DialPaletteName.SunlitGold,
             "Colours of the clock dial (game style): SunlitGold (A), AmberSand (B), FrozenTime (C), Minimal (D, rim and hands only), " +
@@ -247,11 +258,17 @@ internal static class ModConfig
         SelfTestBurstCaptures = cfg.Bind("Debug", "SelfTestBurstCaptures", false,
             "Developer check (visual), Soak scope: 20 s into the soak, 16 full-screen captures 0.25 s apart plus close-ups of split bolts, " +
             "each logged with the flying bolts (ours, splits, ones still showing the Orb) and the pop shakes so far.");
+        SelfTestReleaseCheck = cfg.Bind("Debug", "SelfTestReleaseCheck", false,
+            "Developer check (visual), Soak scope: 0.9.29's release checks: Last Grain close-ups with an Earth-infused spell (the dial must stay " +
+            "translucent), a second bubble, then (after any icon captures) the cheat-death save: two lethal hits, god mode off for that step only.");
+        SelfTestIconCaptures = cfg.Bind("Debug", "SelfTestIconCaptures", false,
+            "Developer check (visual), Soak scope: Borrowed Time's icon with Fire, Ice and Fire+Lightning: the HUD spell slot, a level-up card and " +
+            "the red (variant) store, each captured while open (with the UI).");
         SelfTestMatrix = cfg.Bind("Debug", "SelfTestMatrix", false,
             "Developer check (balance), Soak scope: instead of one 75 s soak, every element and pair in turn for 30 s (the cogs, their ticks and pops forced to it), " +
             "logged with its run time, so the Test Kit's damage log gives Borrowed Time's damage per element.");
         SelfTestMatrixPasses = cfg.Bind("Debug", "SelfTestMatrixPasses", 2,
-            new ConfigDescription("Developer check (balance), with SelfTestMatrix: how many times the whole element list is measured (each window after a fresh no-element control).", new AcceptableValueRange<int>(1, 5)));
+            new ConfigDescription("Developer check (balance), with SelfTestMatrix: how many times the whole element list is measured (each window after a fresh no-element control).", new AcceptableValueRange<int>(1, 10)));
         SelfTestMatrixElements = cfg.Bind("Debug", "SelfTestMatrixElements", "",
             "Developer check (balance), with SelfTestMatrix: only these elements (comma-separated element numbers); empty = all.");
         SelfTestSingleTarget = cfg.Bind("Debug", "SelfTestSingleTarget", false,
@@ -265,7 +282,7 @@ internal static class ModConfig
             "or WoundOnly (about 30 s: cogs at 0 / 50 / 100 % for ten elements, and a full cog's flicker over 3 frames) " +
             "or Soak (no captures: 75 s of the run as it plays, for the Test Kit's damage log, then it quits).");
         CaptureOnHotkey = cfg.Bind("Debug", "CaptureOnHotkey", false,
-            "With Hotkey on: Ctrl+G (Last Grain) and Ctrl+B (Borrowed Time) also save ONE screenshot (2 s into the bubble, " +
+            "With Hotkey on: Ctrl+G (Last Grain) and Ctrl+K (Borrowed Time, Spell.DebugWoundKey) also save ONE screenshot (2 s into the bubble, " +
             "1.5 s after the pin). Off by default: the game build has no ScreenCapture, so a shot re-renders the cameras " +
             "and hitches for a moment.");
         SkinCaptures = cfg.Bind("Debug", "SkinCaptures", false,

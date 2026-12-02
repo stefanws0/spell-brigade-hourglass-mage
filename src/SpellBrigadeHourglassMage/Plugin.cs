@@ -13,7 +13,7 @@ public class Plugin : BasePlugin
 {
     public const string Guid = "com.stefanws0.spellbrigadehourglassmage";
     public const string Name = "SpellBrigadeHourglassMage";
-    public const string Version = "0.9.28";
+    public const string Version = "0.9.29";
 
     public override void Load()
     {
@@ -29,6 +29,7 @@ public class Plugin : BasePlugin
         var harmony = new Harmony(Guid);
         ModLog.Step("Load: Borrowed Time");
         Spell.BorrowedTime.Init(Config, harmony);
+        CheatDeathHook.Install(harmony); // 0.9.29
         foreach (var t in new[]
                  {
                      typeof(RepositoryPatches), typeof(NetworkSetup), typeof(MenuPatches), typeof(LobbyPatches),

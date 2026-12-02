@@ -35,6 +35,7 @@ internal static class SpellConfig
     public static ConfigEntry<int> Bolts = null!;
     public static ConfigEntry<float> BoltDamageFactor = null!;
     public static ConfigEntry<bool> DebugHotkey = null!;
+    public static ConfigEntry<string> DebugWoundKey = null!;
     public static ConfigEntry<bool> VerboseLog = null!;
 
     public static ConfigEntry<float> WoundDuration = null!;
@@ -53,7 +54,8 @@ internal static class SpellConfig
     public static ConfigEntry<WoundMode> WoundModeSetting = null!;
     public static ConfigEntry<int> MaxTicks = null!, PopMinTicks = null!, PopFloorFullUntilLevel = null!, PopFloorGoneAtLevel = null!;
     public static ConfigEntry<int> ChainMaxBounces = null!;
-    public static ConfigEntry<float> ChainFalloff = null!;
+    public static ConfigEntry<float> ChainFalloff = null!, ChainPopFloor = null!, ChainArrivalStrike = null!, ChainFuse = null!;
+    public static ConfigEntry<bool> ChainSeekHealthy = null!;
     public static ConfigEntry<int> ChainFanOut = null!;
     public static ConfigEntry<bool> ChainCarriesOnDeath = null!, LightningArcCogs = null!;
     public static ConfigEntry<float> ArcCogScale = null!;
@@ -62,6 +64,8 @@ internal static class SpellConfig
     public static ConfigEntry<int> LateScaleFrom = null!;
     public static ConfigEntry<string> ElementProcScale = null!, ElementDamageScale = null!;
     public static ConfigEntry<bool> ExplosionBanks = null!, ElementScalesBoltHit = null!;
+    public static ConfigEntry<float> SplitBoltScale = null!;
+    public static ConfigEntry<bool> SplitHoming = null!;
     public static ConfigEntry<float> SplitScale = null!;
 
     public static ConfigEntry<float> BoltSize = null!, BoltVisualScale = null!;
@@ -100,7 +104,11 @@ internal static class SpellConfig
         BoltDamageFactor = cfg.Bind(S, "BoltDamageFactor", 0.5f,
             new ConfigDescription("A cog's own hit damage as a share of the host spell's base damage (0.5 = half a basic projectile).", new AcceptableValueRange<float>(0f, 5f)));
         DebugHotkey = cfg.Bind(S, "DebugHotkey", false,
-            "For testing (host only, playing Horatio): Ctrl+B sticks a wound on the 6 enemies nearest to you right away.");
+            "For testing (host only, playing Horatio): Ctrl+DebugWoundKey (Ctrl+K) sticks a wound on the 6 enemies nearest to you right away.");
+        DebugWoundKey = cfg.Bind(S, "DebugWoundKey", WoundHotkey.Default,
+            "0.9.29: the key that, with Ctrl and DebugHotkey on, wounds the 6 nearest enemies (a Unity Input System key name). It was B, which the Health Bars mod's Ctrl+B also uses; B is moved to K.");
+        var wk = WoundHotkey.Migrate(DebugWoundKey.Value);
+        if (wk != DebugWoundKey.Value) DebugWoundKey.Value = wk;
         VerboseLog = cfg.Bind(S, "VerboseLog", false, "Log every stick, record and pop (a lot) to the mod's log file.");
 
         WoundDuration = cfg.Bind(W, "Duration", 4f,
@@ -148,7 +156,7 @@ internal static class SpellConfig
             new ConfigDescription("0.9.22: the least time between two Lightning, Acid or Air tick procs of one wound, in seconds (0 = every tick; 0.9.6-0.9.21: 1).", new AcceptableValueRange<float>(0f, 5f)));
         TickPairFactor = cfg.Bind(W, "TickPairFactor", 1.0f,
             new ConfigDescription("0.9.22: a pair combo's tick procs: each of its two elements at this x the single's strength (0.9.6-0.9.21: 0.7).", new AcceptableValueRange<float>(0f, 2f)));
-        PopBurstFactor = cfg.Bind(W, "PopBurstFactor", 0.38f,
+        PopBurstFactor = cfg.Bind(W, "PopBurstFactor", 0.27f,
             new ConfigDescription("0.9.23: with the red Explosion only (Stefan): the pop's area burst: every other enemy within PopBurstRadius (+RadiusPerSize per size step) takes this x the pop (one hit of the cast's element, tagged: " +
                                   "it sticks no cog and counts no tick by itself) and its own cog, if it has one, gains 1 tick. 0 = no burst.", new AcceptableValueRange<float>(0f, 2f)));
         PopBurstRadius = cfg.Bind(W, "PopBurstRadius", 1f,
@@ -174,6 +182,16 @@ internal static class SpellConfig
             new ConfigDescription("Chain upgrade: how many times a popped cog bounces on to a new enemy (Overkill jumps don't count).", new AcceptableValueRange<int>(0, 10)));
         ChainFalloff = cfg.Bind("BorrowedTime.Chain", "Falloff", 0.6f,
             new ConfigDescription("Chain upgrade: each bounce records this times what the one before it did (0.9.23: 0.6, was 0.75).", new AcceptableValueRange<float>(0f, 2f)));
+        ChainPopFloor = cfg.Bind("BorrowedTime.Chain", "PopFloor", 1f,
+            new ConfigDescription("0.9.29 (Stefan: each red about x1.3; Chain measured x1.0 at level 16): a bounce's cog pops for at least this share of " +
+                                  "the first pop's floor (Wound.PopMinTicks), times its Falloff scale. 0 = no floor for bounces (before 0.9.29).", new AcceptableValueRange<float>(0f, 2f)));
+        ChainArrivalStrike = cfg.Bind("BorrowedTime.Chain", "ArrivalStrike", 0.85f,
+            new ConfigDescription("0.9.29 (Stefan: Chain is the favourite, make it pull its weight): each bounce hits on arrival for this times the bolt's damage, " +
+                                  "times its Falloff scale and the element's factor (the element's effect included). 0 = no hit, the cog only (before 0.9.29).", new AcceptableValueRange<float>(0f, 5f)));
+        ChainSeekHealthy = cfg.Bind("BorrowedTime.Chain", "SeekHealthy", true,
+            "0.9.29: a bounce goes to the enemy in range with the most health left that has no cog (one under 15 % of its health only when nothing else is there), not the nearest.");
+        ChainFuse = cfg.Bind("BorrowedTime.Chain", "Fuse", 1f,
+            new ConfigDescription("0.9.29: a bounce's cog pops after this many seconds (a fast cascade: pop, zap, pop), at most its normal wound time. 0 = the normal wound time.", new AcceptableValueRange<float>(0f, 10f)));
         ChainFanOut = cfg.Bind("BorrowedTime.Chain", "FanOut", 2,
             new ConfigDescription("0.9.23 (Stefan: cogs should spread): a popped cog bounces on to this many nearest enemies without a cog (1 = one, as before 0.9.23). " +
                                   "With MaxBounces 2 a cast makes up to 1 + 2 + 4 = 7 cogs.", new AcceptableValueRange<int>(1, 4)));
@@ -201,6 +219,12 @@ internal static class SpellConfig
             "(small hits, tick procs, bounces, pop), element=factor; unlisted = 1. Targets vs a plain cog: singles 1.1-1.35x, doubles and pairs (two infusions) 1.4-1.7x, " +
             "Lightning pairs at the top; only pairs above ~1.8x trimmed (FireLightning and AirLightning measured ~3x, DarkLightning 2.3x, AcidFire 2.5x, EarthAir, " +
             "EarthLightning, LightningDouble ~2x, DarkDouble 1.9x), the weak ones lifted (EarthDouble 0.5x, FireDouble/IceDouble/DarkIce ~0.75x).");
+        SplitBoltScale = cfg.Bind(W, "SplitBoltScale", 0.12f,
+            new ConfigDescription("0.9.29 (Stefan: Borrowed Time with its reds ~8000 dps at level 16, just above Reginald): the vanilla Split red's child " +
+                                  "bolts of a Horatio hit for this share and plant cogs of this size scale, and don't throw the bounce (1 = as the main bolt, bounce included).", new AcceptableValueRange<float>(0f, 2f)));
+        SplitHoming = cfg.Bind(W, "SplitHoming", false,
+            "0.9.29 option (Split redesign, not chosen yet): a Split red's child bolts of Horatio turn towards the enemies without a cog nearest to " +
+            "their own direction (at most 90 degrees off), each to its own, instead of flying at the fixed +-45 degrees.");
         ElementScalesBoltHit = cfg.Bind(W, "ElementScalesBoltHit", true,
             "0.9.27 (FireLightning didn't follow its factor: most of its damage is the game's burn and chain from the bolt hit): ElementDamageScale also " +
             "multiplies Borrowed Time's own bolt hit, before the game removes health and runs the element's effects, so the hit, its burn and its chain " +

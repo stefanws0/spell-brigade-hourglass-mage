@@ -18,6 +18,10 @@ A mod for The Spell Brigade that adds a new playable wizard: **Horatio**, *Keepe
   Then it recharges for 45 seconds; after that it waits for the next hit. A marker on your health bar shows the
   threshold and fills while it recharges, like Spud's Frenzy marker.
 - Players are never slowed, and the game's speed (`Time.timeScale`) isn't touched.
+- **Last Grain's save** (0.9.29): once every 3 minutes (`LastGrain.CheatDeathCooldown`), a hit that would kill you
+  leaves you at 1 health instead, opens the bubble at once (even while it recharges) and makes you immune for 0.5 s
+  (`CheatDeathImmunity`). A gold marker at the left end of the health bar fills while it recharges. The one-hit curse
+  still kills. `LastGrain.CheatDeath` turns it off.
 
 Not on Thunderstore yet.
 

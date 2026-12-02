@@ -48,9 +48,11 @@ public static class WoundMath
     /// enemies and the pops reach their ticks on their own, so the floor changes little there. The cog's look (its
     /// fill) still follows the real ticks.
     /// </summary>
-    public static float PopAmount<T>(Wound<T> w, WoundMode mode, int minTicks) =>
+    /// 0.9.29 (Stefan: each red about x1.3): a Chain bounce's cog counts at least <paramref name="bounceMinTicks"/>
+    /// (0 = no floor, as before; its Scale still carries the Falloff).
+    public static float PopAmount<T>(Wound<T> w, WoundMode mode, int minTicks, int bounceMinTicks = 0) =>
         mode == WoundMode.HitTicks
-            ? Math.Max(w.Ticks, w.Depth == 0 ? minTicks : 0) * Math.Max(0f, w.TickDamage) * w.Scale
+            ? Math.Max(w.Ticks, w.Depth == 0 ? minTicks : bounceMinTicks) * Math.Max(0f, w.TickDamage) * w.Scale
             : w.Recorded;
 
     /// <summary>

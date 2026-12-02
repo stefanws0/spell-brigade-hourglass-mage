@@ -191,7 +191,9 @@ internal static class DamageHook
             // 0.9.22 co-op: a client's Horatio. The host may not see his bolt leave, so his hit starts the cast
             // (+1 cog, Haste) when none of his was seen just now
             ProjectileLook.CastFromHit(spell.OwnerClientId, __instance.transform.position, spell.Element);
-            WoundSystem.OnCogHit(__instance, spell.OwnerClientId, Time.time, spell.Element, directHit: true);
+            bool split = ProjectileLook.SplitIds.Contains(spell.SpellId.ToString());
+            WoundSystem.OnCogHit(__instance, spell.OwnerClientId, Time.time, spell.Element, directHit: true,
+                scale: split ? SpellConfig.SplitBoltScale.Value : 1f); // 0.9.29: a split bolt's cog is smaller
         }
         catch (Exception ex)
         {
@@ -249,7 +251,7 @@ internal static class DamageHook
     // Harmony binds by name: TryToDamage(float amount, DamageInfo damageInfo, bool hitIsCritical)
     private static void BoltScalePrefix(ref float amount, DamageInfo damageInfo)
     {
-        if (_scaleErrors >= 5 || !SpellConfig.ElementScalesBoltHit.Value || WoundSystem.Paying || damageInfo == null) return;
+        if (_scaleErrors >= 5 || WoundSystem.Paying || damageInfo == null) return;
         try
         {
             if (ElementsMod.Bursting) return;
@@ -257,7 +259,8 @@ internal static class DamageHook
             if (spell == null || WoundSystem.IsWoundHit(spell)) return;
             if (spell.Spell != Horatios.Host || !Horatios.IsHoratio(spell.OwnerClientId)) return;
             bool own = spell.Element != ElementType.None && NotBolt(spell) == null;
-            float f = BoltScale.HitFactor(true, own, WoundSystem.ElementFactor(spell.Element));
+            float f = BoltScale.HitFactor(SpellConfig.ElementScalesBoltHit.Value, own, WoundSystem.ElementFactor(spell.Element));
+            if (ProjectileLook.SplitIds.Contains(spell.SpellId.ToString())) f *= SpellConfig.SplitBoltScale.Value; // 0.9.29: a Split red's child bolt
             if (f == 1f) return;
             if (_scaled++ < 3)
                 ModLog.Info(FormattableString.Invariant($"Borrowed Time: {spell.Element} bolt hit x{f:0.##} ({amount:0.#} -> {amount * f:0.#})."));

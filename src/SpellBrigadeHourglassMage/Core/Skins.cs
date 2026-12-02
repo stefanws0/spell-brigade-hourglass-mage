@@ -21,7 +21,7 @@ public sealed class SkinInfo
 
     /// <summary>
     /// 0.8.15: the skin's own portraits (outfit button, select screen, in-run player list); the Sandglass keeps
-    /// Horatio's painted ones, the others have Portrait_&lt;Key&gt;.png and friends (tools/make_skin_portraits.py).
+    /// Horatio's painted ones, the others have Portrait_&lt;Key&gt;.png and friends (0.8.17: painted in the vanilla thumbnail style, tools/make_skin_thumbnails.py).
     /// </summary>
     public string PortraitFile => Index == 0 ? "Portrait.png" : $"Portrait_{Key}.png";
     public string PortraitLockedFile => Index == 0 ? "PortraitLocked.png" : $"PortraitLocked_{Key}.png";

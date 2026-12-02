@@ -54,6 +54,11 @@ internal static class LastGrainSystem
     /// <summary>Set by the visual self-test: open the local bubble next frame, as Ctrl+G does.</summary>
     public static bool DebugRequest;
 
+    /// <summary>0.9.29: set by <see cref="CheatDeathHook"/> on a save: open the local bubble now, cooldown ignored.</summary>
+    public static bool SaveRequest;
+
+    private static IntPtr _savedFor;
+
     /// <summary>Centres (x, z) of the open bubbles, for the projectile patches.</summary>
     public static readonly List<Vector2> ActiveCenters = new();
 
@@ -76,6 +81,8 @@ internal static class LastGrainSystem
         _settings = ModConfig.Settings();
         ActiveCenters.Clear();
         LocalState = null;
+        CheatDeathHook.Configure();
+        IntPtr localHealth = IntPtr.Zero;
         var mgr = GameplayPlayerManager.Instance;
         if (mgr == null || mgr.Identities == null)
         {
@@ -99,9 +106,20 @@ internal static class LastGrainSystem
             t.Id = id;
             t.Player = FindPlayer(mgr, id);
             t.Local = identity.IsOwner;
+            if (t.Local && t.Player != null && t.Player.HealthContainer != null) localHealth = t.Player.HealthContainer.Pointer;
             UpdateOne(t, now);
             if (t.Local) LocalState = t.State;
         }
+
+        // 0.9.29: the cheat-death save follows the local Hourglass Mage's own health; a new body (a new run) has it ready
+        if (localHealth != _savedFor)
+        {
+            if (localHealth != IntPtr.Zero) CheatDeathHook.Save.Reset();
+            _savedFor = localHealth;
+        }
+
+        CheatDeathHook.LocalHealth = localHealth;
+        if (localHealth == IntPtr.Zero) SaveRequest = false;
 
         var gone = new List<ulong>();
         foreach (var kv in Players)
@@ -146,6 +164,15 @@ internal static class LastGrainSystem
             ModLog.Info($"Debug hotkey pressed -> Last Grain (was {t.State.State}; cooldown and health ignored).");
             t.State.DebugActivate(now);
         }
+        if (t.Local && SaveRequest)
+        {
+            SaveRequest = false;
+            ModLog.Info($"Last Grain: cheat-death save opens the bubble (was {t.State.State}).");
+            t.State.DebugActivate(now);
+            var at = t.Player != null ? t.Player.transform.position : Vector3.zero;
+            GrainFeel.Save(at);
+        }
+
         t.State.Update(cur, max, now);
         if (before != GrainState.Active && t.State.State == GrainState.Active && t.Player != null)
         {

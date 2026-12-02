@@ -27,6 +27,14 @@ internal static class GrainFeel
 
     public static void End(Vector3 pos, bool local) => Play(ModConfig.SoundEnd.Value, pos, local, "end");
 
+    /// <summary>0.9.29: the cheat-death save's cue (your own only): a cracking sound, a hard shake and a rumble.</summary>
+    public static void Save(Vector3 pos)
+    {
+        Play(ModConfig.SoundSave.Value, pos, true, "save");
+        Shake(1.2f, 12f, 0.45f, pos, true);
+        Rumble(0.9f, 0.4f, true);
+    }
+
     /// <summary>The game's own camera shake (CameraShaker.StartScreenShake), for your own bubble only.</summary>
     public static void Shake(float amplitude, float frequency, float duration, Vector3 at, bool local)
     {

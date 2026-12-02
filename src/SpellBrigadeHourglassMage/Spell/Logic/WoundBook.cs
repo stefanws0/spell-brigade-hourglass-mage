@@ -170,6 +170,12 @@ public static class WoundVariants
         _ => "",
     };
 
+    /// <summary>
+    /// 0.9.29 (Stefan could pick Overkill again and again: the game doesn't hold our runtime cards to their RepeatAmount):
+    /// a red is offered only while its picks are below its maximum.
+    /// </summary>
+    public static bool Offerable(int picks, int maxStacks) => picks < maxStacks;
+
     /// <summary>How often a red upgrade can be picked: +1 Split up to <paramref name="splitMax"/> (0.9.23), the rest once.</summary>
     public static int MaxStacks(int v, int splitMax = 3) => 1; // 0.9.23: Explosion (was +1 Split, +1 cog) is one pick too
 
@@ -233,4 +239,18 @@ public static class WoundVariants
 
     /// <summary>The record scale of a cog <paramref name="depth"/> Chain bounces deep.</summary>
     public static float ChainScale(int depth, float falloff) => (float)Math.Pow(Math.Max(0f, falloff), Math.Max(0, depth));
+}
+
+/// <summary>0.9.29: the Borrowed Time debug key (Ctrl+key: wound the 6 nearest). It was Ctrl+B, which the Health Bars mod also uses.</summary>
+public static class WoundHotkey
+{
+    public const string Default = "K";
+    public const string Old = "B";
+
+    /// <summary>The key to use for a configured value: empty or the old Ctrl+B clash become the default.</summary>
+    public static string Migrate(string? configured)
+    {
+        var k = configured?.Trim() ?? "";
+        return k.Length == 0 || string.Equals(k, Old, System.StringComparison.OrdinalIgnoreCase) ? Default : k;
+    }
 }

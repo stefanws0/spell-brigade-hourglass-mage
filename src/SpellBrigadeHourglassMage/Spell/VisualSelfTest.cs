@@ -518,6 +518,22 @@ internal static partial class VisualSelfTest
                     break;
                 }
 
+                if (ModConfig.SelfTestReleaseCheck.Value)
+                {
+                    _step = 350; // 0.9.29: Earth Last Grain, then icons (if on), then the cheat-death save
+                    _waitUntil = real + 2f;
+                    break;
+                }
+
+                if (ModConfig.SelfTestIconCaptures.Value)
+                {
+                    // 0.9.29: the 21 aligned icons in the game's UI (HUD slot, level-up card, stores)
+                    _iconEl = 0;
+                    _step = 341;
+                    _waitUntil = real + 2f;
+                    break;
+                }
+
                 if (ModConfig.SelfTestBurstCaptures.Value)
                 {
                     // 0.9.28: the screen during a busy stretch (Stefan: whole-screen glitches with Split x3 + Explosion)
@@ -530,6 +546,183 @@ internal static partial class VisualSelfTest
 
                 _step = 301;
                 _waitUntil = real + 75f;
+                break;
+            // ---- 0.9.29 release checks: Last Grain with an Earth spell (the salmon dial), then the cheat-death save
+            case 350:
+                KitForce("Earth");
+                ModLog.Info("Visual self-test: release check: Earth on the spell; 6 s of Earth bolts (their cracks load the Elements mod's materials) before Last Grain.");
+                _step = 351;
+                _waitUntil = real + 6f;
+                break;
+            case 351:
+                _lgRound++;
+                _lgShots = 0;
+                ModLog.Info($"Visual self-test: release check: Last Grain bubble {_lgRound} (spell {(_lgRound == 1 ? "Earth" : "Ice")}).");
+                LastGrainSystem.DebugRequest = true;
+                _step = 352;
+                _waitUntil = real + 0.05f;
+                break;
+            case 352:
+            {
+                float age = GrainAge(now);
+                float[] at = { 0.3f, 1.5f, 3f, 5f };
+                var me = Horatios.LocalHoratio?.currentGameplayPlayer;
+                if (_lgShots < at.Length && age >= at[_lgShots] && me != null)
+                {
+                    string tag = FormattableString.Invariant($"release_lg{_lgRound}_{at[_lgShots]:0.0}s");
+                    DebugCapture.CloseUp(_dir, tag + "_close", me.transform.position, LastGrainSystem.Radius * 1.15f);
+                    if (_lgShots == 1) Shot(tag + "_screen");
+                    _lgShots++;
+                }
+
+                bool open = LastGrainSystem.LocalState?.State == SpellBrigadeHourglassMage.Core.GrainState.Active;
+                if (_lgShots >= at.Length && !open || real > _waitUntil + 20f)
+                {
+                    ModLog.Info($"Visual self-test: release check: bubble {_lgRound}: {_lgShots} close-ups; {BrassDialVisual.TemplateInfo()}.");
+                    if (_lgRound < 2)
+                    {
+                        KitForce("Ice");
+                        _step = 351;
+                        _waitUntil = real + 4f;
+                        break;
+                    }
+
+                    if (ModConfig.SelfTestIconCaptures.Value)
+                    {
+                        _iconEl = 0;
+                        _step = 341;
+                    }
+                    else _step = 360;
+
+                    _waitUntil = real + 2f;
+                }
+
+                break;
+            }
+            case 360:
+            {
+                // the save: god mode off for this step only (in memory; the Test Kit's file is never written)
+                _godWas = KitGod(false);
+                CheatDeathHook.Save.Reset();
+                var hc = Horatios.LocalHoratio?.currentGameplayPlayer?.GetComponent<GameplayPlayer>()?.HealthContainer;
+                var ph = hc?.TryCast<PlayerHealthContainer>();
+                if (ph == null)
+                {
+                    ModLog.Warn("Visual self-test: release check: cheat-death: no local Horatio health; skipped.");
+                    KitGod(_godWas);
+                    _step = 301;
+                    break;
+                }
+
+                float cur = ph.CurrentHealth;
+                try
+                {
+                    ph.RemoveHealthOnOwner(cur * 2f, new EnemyDamageInfo());
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Warn($"Visual self-test: release check: cheat-death hit 1 threw {ex.Message}.");
+                }
+
+                ModLog.Info(FormattableString.Invariant(
+                    $"Visual self-test: release check: cheat-death hit 1 ({cur * 2f:0} on {cur:0}): health now {ph.CurrentHealth:0}, saves {CheatDeathHook.Save.Saves}, ") +
+                    FormattableString.Invariant($"save ready {CheatDeathHook.Save.Ready(now)}, Last Grain {LastGrainSystem.LocalState?.State}."));
+                _step = 361;
+                _waitUntil = real + 0.25f;
+                break;
+            }
+            case 361:
+            {
+                var me = Horatios.LocalHoratio?.currentGameplayPlayer;
+                if (me != null) DebugCapture.CloseUp(_dir, "release_cheatdeath_saved", me.transform.position, LastGrainSystem.Radius * 1.15f);
+                Shot("release_cheatdeath_saved_screen");
+                ModLog.Info($"Visual self-test: release check: cheat-death after hit 1: Last Grain {LastGrainSystem.LocalState?.State}, immune {CheatDeathHook.Save.Immune(now)}, blocked so far {CheatDeathHook.Blocked}.");
+                _step = 362;
+                _waitUntil = real + 1.5f; // past the 0.5 s immunity, well inside the 180 s cooldown
+                break;
+            }
+            case 362:
+            {
+                var ph = Horatios.LocalHoratio?.currentGameplayPlayer?.GetComponent<GameplayPlayer>()?.HealthContainer?.TryCast<PlayerHealthContainer>();
+                float cur = ph != null ? ph.CurrentHealth : -1f;
+                try
+                {
+                    ph?.RemoveHealthOnOwner(Math.Max(cur, 1f) * 2f, new EnemyDamageInfo());
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Warn($"Visual self-test: release check: cheat-death hit 2 threw {ex.Message}.");
+                }
+
+                ModLog.Info(FormattableString.Invariant(
+                    $"Visual self-test: release check: cheat-death hit 2 ({Math.Max(cur, 1f) * 2f:0} on {cur:0}, within the cooldown): health now {(ph != null ? ph.CurrentHealth : -1f):0}, saves {CheatDeathHook.Save.Saves} (1 = the second hit went through)."));
+                _step = 363;
+                _waitUntil = real + 2.5f;
+                break;
+            }
+            case 363:
+                Shot("release_cheatdeath_second_hit");
+                KitGod(_godWas);
+                ModLog.Info($"Visual self-test: release check done (god mode back to {_godWas}).");
+                _step = 301;
+                _waitUntil = real + 2f;
+                break;
+            case 341:
+            {
+                if (_iconEl >= IconElements.Length)
+                {
+                    ModLog.Info($"Visual self-test: icon captures done ({_iconShots} store captures).");
+                    DebugElement = null;
+                    _step = ModConfig.SelfTestReleaseCheck.Value ? 360 : 301;
+                    _waitUntil = real + 5f;
+                    break;
+                }
+
+                int el = IconElements[_iconEl];
+                DebugElement = el;
+                KitForce(KitName(el));
+                ModLog.Info($"Visual self-test: icon captures with {KitName(el)}.");
+                _step = 342;
+                _waitUntil = real + 2.5f;
+                break;
+            }
+            case 342:
+            {
+                string n = KitName(IconElements[_iconEl]);
+                IconShot($"icon_hud_{n}");
+                PendingShots.Enqueue($"icon_levelup_{n}");
+                AddLevel(); // the level-up cards (a store of type LevelUp)
+                _step = 343;
+                _waitUntil = real + 3f;
+                break;
+            }
+            case 343:
+            case 344:
+            {
+                string n = KitName(IconElements[_iconEl]);
+                try
+                {
+                    var sm = NetworkSingleton<StoreManager>.Instance;
+                    if (_step == 343)
+                    {
+                        PendingShots.Enqueue($"icon_redstore_{n}");
+                        sm.OfferStoreToAllPlayers(StoreType.Variant);
+                    }
+
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Warn($"Visual self-test: couldn't open a store for the icon captures ({ex.Message}).");
+                }
+
+                _step = 345; // 0.9.29: no infusion store (picking in it threw NotImplementedException and it stayed open)
+                _waitUntil = real + 4f;
+                break;
+            }
+            case 345:
+                _iconEl++;
+                _step = 341;
+                _waitUntil = real + 1f;
                 break;
             case 330:
             {
@@ -563,7 +756,13 @@ internal static partial class VisualSelfTest
                 {
                     ModLog.Info($"Visual self-test: matrix element Control (0) done at run time {Time.timeSinceLevelLoad:0} s: {WoundSystem.DebugPopStats()}.");
                     _matrixControl = false;
-                    if (!_variantsGranted && ModConfig.SelfTestVariants.Value.TrimStart().StartsWith("~")) KitGrantVariants(); // 0.9.27: after the no-reds reference
+                    // 0.9.27: after the no-reds reference; 0.9.29: '>' stages, one after every 2nd control (2 no-reds controls first)
+                    if (ModConfig.SelfTestVariants.Value.TrimStart().StartsWith("~"))
+                    {
+                        _controlsDone++;
+                        bool stagedSpec = ModConfig.SelfTestVariants.Value.Contains('>');
+                        if (stagedSpec ? _controlsDone % 2 == 0 : _controlsDone == 1) KitGrantVariants();
+                    }
                 }
                 else if (_el > 0)
                     ModLog.Info($"Visual self-test: matrix element {Names[_el - 1]} ({Elements[_el - 1]}) done at run time {Time.timeSinceLevelLoad:0} s: {WoundSystem.DebugPopStats()}.");
@@ -584,7 +783,7 @@ internal static partial class VisualSelfTest
                     // 0.9.23: the whole list again for the next pass (Debug.SelfTestMatrixPasses)
                     if (++_matrixPass < Math.Max(1, ModConfig.SelfTestMatrixPasses.Value))
                     {
-                        _el = 1; // Default (0) itself is the control
+                        _el = string.IsNullOrWhiteSpace(ModConfig.SelfTestMatrixElements.Value) || MatrixSkips(0) ? 1 : 0; // Default (0) itself is the control; 0.9.29: '0' listed = a plain window again each pass (per-red shares)
                         ModLog.Info($"Visual self-test: matrix pass {_matrixPass + 1}.");
                     }
                     else
@@ -1154,12 +1353,55 @@ internal static partial class VisualSelfTest
     }
 
     private static bool _matrixControl, _matrixControlDone;
-    private static int _burstShot, _longShot;
+    private static int _burstShot, _longShot, _iconEl, _iconShots, _lgRound, _lgShots;
+    private static bool _godWas;
+    private static readonly int[] IconElements = { 1, 10, 5 }; // 0.9.29 icon captures: Fire, Ice, Fire+Lightning
+    private static readonly Queue<string> PendingShots = new();
     private static float _nextLongShot;
     private static float _soakEnd;
     private static int _matrixPass;
 
     /// <summary>The Test Kit's name for an element ("Fire", "Fire+Ice", "Earth+Dark"; doubles "Fire+Fire").</summary>
+    /// <summary>
+    /// 0.9.29: the Test Kit's god mode (its ModConfig.GodMode entry) set in memory only, with its file's save-on-set off
+    /// while it changes, so the Test Kit's config file is never written. Returns the value it had.
+    /// </summary>
+    private static bool KitGod(bool on)
+    {
+        try
+        {
+            var t = Type.GetType("SpellBrigadeTestKit.ModConfig, SpellBrigadeTestKit");
+            var entry = t?.GetField("GodMode")?.GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
+            if (entry == null)
+            {
+                ModLog.Info("Visual self-test: Test Kit god mode not found; left as it is.");
+                return false;
+            }
+
+            bool was = entry.Value;
+            if (was == on) return was;
+            var file = entry.ConfigFile;
+            bool save = file.SaveOnConfigSet;
+            file.SaveOnConfigSet = false;
+            try
+            {
+                entry.Value = on;
+            }
+            finally
+            {
+                file.SaveOnConfigSet = save;
+            }
+
+            ModLog.Info($"Visual self-test: Test Kit god mode {(on ? "on" : "off")} (in memory, file untouched).");
+            return was;
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn($"Visual self-test: Test Kit god mode switch failed ({ex.Message}).");
+            return false;
+        }
+    }
+
     private static string KitName(int v)
     {
         string N(int e) => e switch { 1 => "Fire", 3 => "Lightning", 6 => "Acid", 10 => "Ice", 15 => "Dark", 101 => "Earth", 103 => "Air", _ => "None" };
@@ -1217,10 +1459,27 @@ internal static partial class VisualSelfTest
     }
 
     /// <summary>0.9.27: SelfTestApi.GrantVariant(0, name, count) for each 'Name=count' in Debug.SelfTestVariants; logs what was granted.</summary>
+    private static int _controlsDone, _variantStage;
+
+    /// <summary>
+    /// 0.9.27: SelfTestApi.GrantVariant(0, name, count) for 'Name=count|Name=count'. 0.9.29: stages split by '>'; with a
+    /// leading '~' one stage is granted per call (after every 2nd control window), without it all at once at the start.
+    /// </summary>
     private static void KitGrantVariants()
     {
         _variantsGranted = true;
-        var spec = ModConfig.SelfTestVariants.Value.Trim().TrimStart('~');
+        var all = ModConfig.SelfTestVariants.Value.Trim();
+        bool staged = all.StartsWith("~");
+        var stages = all.TrimStart('~').Split('>', StringSplitOptions.RemoveEmptyEntries);
+        string spec;
+        if (staged)
+        {
+            if (_variantStage >= stages.Length) return;
+            spec = stages[_variantStage++];
+            ModLog.Info($"Visual self-test: Variants stage {_variantStage} of {stages.Length} ('{spec}') at run time {Time.timeSinceLevelLoad:0} s.");
+        }
+        else spec = string.Join("|", stages);
+
         if (spec.Length == 0) return;
         try
         {
@@ -1257,6 +1516,9 @@ internal static partial class VisualSelfTest
     private static bool _kitLooked;
 
     /// <summary>0.9.23: SpellBrigadeTestKit.SelfTestApi.ForceElement(0, combo) by reflection; logs what it returned.</summary>
+    /// <summary>0.9.29: a capture with the UI on it (the back buffer at the end of the frame; ScreenCapture is stripped).</summary>
+    private static void IconShot(string tag) => SpellBrigadeHourglassMage.Game.DebugCapture.ShootUi(_dir, tag);
+
     private static void KitForce(string combo)
     {
         try
@@ -1410,6 +1672,8 @@ internal static partial class VisualSelfTest
         }
     }
 
+    private static float _storeShotAt = -1f;
+
     public static void StoreWatch(float real)
     {
         if (_done || !ModConfig.VisualSelfTest.Value) return;
@@ -1423,6 +1687,14 @@ internal static partial class VisualSelfTest
         }
 
         if (_storeSince < 0f) _storeSince = real;
+        // 0.9.29: the icon captures: the open store, once its cards have come in, before it is picked
+        if (PendingShots.Count > 0 && real - _storeSince >= 1.3f && _storeShotAt != _storeSince)
+        {
+            _storeShotAt = _storeSince;
+            IconShot(PendingShots.Dequeue());
+            _iconShots++;
+        }
+
         if (real - _storeSince < 2f || real < _nextStorePick) return;
         _nextStorePick = real + 3f;
         string how = AutoPick();

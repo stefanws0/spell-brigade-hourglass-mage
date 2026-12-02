@@ -234,12 +234,15 @@ internal static class WoundUpgrades
         var db = Database();
         if (db == null || db.spellVariantItems == null) return;
         var list = db.spellVariantItems;
-        bool want = Horatios.LocalHoratio != null;
+        var local = Horatios.LocalHoratio;
         foreach (var v in WoundVariants.Ours)
         {
             if (!Items.TryGetValue(v, out var it) || it == null)
                 Items[v] = it = new SpellVariantItem(TitleKey(v), DescKey(v), Data[v]);
+            // 0.9.29: the game doesn't hold our cards to RepeatAmount, so a red leaves the shop once picked to its max
+            bool want = local != null && WoundVariants.Offerable(Stacks(local.OwnerClientId, v), WoundVariants.MaxStacks(v, SpellConfig.SplitGenerationsMax.Value));
             bool has = list.Contains(it);
+            if (!want && has && local != null) ModLog.Info($"Borrowed Time: {WoundVariants.Name(v)} picked to its max; no longer offered.");
             if (want && !has) list.Add(it);
             else if (!want && has) list.Remove(it);
         }
@@ -247,7 +250,7 @@ internal static class WoundUpgrades
         if (list.Pointer != _dbList)
         {
             _dbList = list.Pointer;
-            ModLog.Info($"Borrowed Time: red upgrades {(want ? "offered in" : "kept out of")} this client's variant shop ({list.Count} variant cards).");
+            ModLog.Info($"Borrowed Time: red upgrades {(local != null ? "offered in" : "kept out of")} this client's variant shop ({list.Count} variant cards).");
         }
     }
 

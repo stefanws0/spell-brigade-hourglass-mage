@@ -11,7 +11,7 @@ using UnityEngine.InputSystem;
 /// Debug screenshots, so the model can be checked in the real game instead of only in Blender renders (0.7.1/0.7.2
 /// looked clean in Blender and broke in game). With Debug.Hotkey on: Ctrl+F12 saves a screenshot (select screen,
 /// menu, run), and Ctrl+G (Last Grain) also saves seven, 0.1, 0.4, 0.6, 2, 3, 5.5 and 6.1 s into the bubble. Borrowed
-/// Time's Ctrl+B (pin watches on the nearest enemies) saves three, 0.2, 1.5 and 2.9 s after the pin (<see cref="Schedule"/>).
+/// Time's Ctrl+K (pin watches on the nearest enemies) saves three, 0.2, 1.5 and 2.9 s after the pin (<see cref="Schedule"/>).
 /// Files go to BepInEx\HourglassCaptures\. Each capture logs the skinning quality the game draws Horatio with.
 /// </summary>
 public static class DebugCapture
@@ -21,7 +21,7 @@ public static class DebugCapture
     private static readonly float[] GrainTimes = { 2f };
     private static readonly float[] Due = new float[GrainTimes.Length];
 
-    // seconds after Ctrl+B (Borrowed Time) to shoot: the watch popping in, banking, close to the burst
+    // seconds after Ctrl+K (Borrowed Time) to shoot: the watch popping in, banking, close to the burst
     public static readonly float[] WatchTimes = { 1.5f };
 
     /// <summary>Largest width a camera-rendered shot is made at (the game runs at up to 4K).</summary>

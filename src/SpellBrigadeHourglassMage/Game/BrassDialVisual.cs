@@ -623,6 +623,11 @@ internal sealed class BrassDialVisual : IGrainVisual
     // ---------------------------------------------------------------- materials
 
     private static Material? _particleTemplate;
+
+    /// <summary>0.9.29 self-test: which template the dial's translucent layers were made from.</summary>
+    public static string TemplateInfo() => _particleTemplate == null
+        ? (_searchedTemplate ? "dial template: fallback tint" : "dial template: not made yet")
+        : $"dial template '{_particleTemplate.name}' shader '{(_particleTemplate.shader != null ? _particleTemplate.shader.name : "none")}' queue {_particleTemplate.renderQueue}";
     private static bool _searchedTemplate;
 
     /// <summary>
@@ -634,15 +639,13 @@ internal sealed class BrassDialVisual : IGrainVisual
         if (!_searchedTemplate)
         {
             _searchedTemplate = true;
-            foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<Material>()))
-            {
-                var m = o.TryCast<Material>();
-                if (m != null && m.shader != null && m.shader.name == "Universal Render Pipeline/Particles/Unlit")
-                {
-                    _particleTemplate = m;
-                    break;
-                }
-            }
+            // 0.9.29 (Stefan: the dial was an opaque salmon disc in one run): the template was the FIRST loaded material on
+            // URP Particles/Unlit, whichever that was. Usually our own candle flame (fine), but in an Earth run the Elements
+            // mod's 'earth_crack_glow (Instance)' came first, and its opaque surface, keywords and colour went into every
+            // dial layer. Now always our own clean material on the shader (the candle flame's recipe, white).
+            _particleTemplate = Fx.GlowCardMaterial("HourglassMage_BrassTemplate", null, Color.white, 3000);
+            if (_particleTemplate != null && _particleTemplate.shader != null && _particleTemplate.shader.name != "Universal Render Pipeline/Particles/Unlit")
+                _particleTemplate = null; // the UI-shader fallback has no URP blend modes: use the translucent tint
 
             ModLog.Info($"Last Grain brass: particle template {(_particleTemplate != null ? _particleTemplate.name : "not found (sepia falls back to a translucent tint)")}.");
         }

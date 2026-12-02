@@ -198,6 +198,8 @@ public class WoundTests
         Assert.Equal(10f * 85f, WoundMath.PopAmount(w, WoundMode.HitTicks, 7), 3);
         var bounce = new Wound<object> { Ticks = 2, TickDamage = 85f, Depth = 1, Scale = 0.75f };
         Assert.Equal(2f * 85f * 0.75f, WoundMath.PopAmount(bounce, WoundMode.HitTicks, 7), 3);
+        Assert.Equal(7f * 85f * 0.75f, WoundMath.PopAmount(bounce, WoundMode.HitTicks, 7, 7), 3); // 0.9.29: Chain PopFloor
+        Assert.Equal(7f * 85f, WoundMath.PopAmount(new Wound<object> { Ticks = 2, TickDamage = 85f }, WoundMode.HitTicks, 7, 3), 3); // first pop: its own floor
         Assert.Equal(2f * 85f, WoundMath.PopAmount(new Wound<object> { Ticks = 2, TickDamage = 85f }, WoundMode.HitTicks, 0), 3); // off
         // the floor fades with the party level: full to 6, gone at 12
         Assert.Equal(7, WoundMath.FloorAt(7, 1, 6, 12));
@@ -208,3 +210,29 @@ public class WoundTests
         Assert.Equal(7, WoundMath.FloorAt(7, 0, 6, 12)); // unknown level: early
     }
 }
+
+public class OnePickRedTests
+{
+    [Xunit.Fact]
+    public void ARedLeavesTheShopOncePickedToItsMax()
+    {
+        int max = SpellBrigadeHourglassMage.Spell.WoundVariants.MaxStacks(SpellBrigadeHourglassMage.Spell.WoundVariants.Overkill);
+        Xunit.Assert.Equal(1, max);
+        Xunit.Assert.True(SpellBrigadeHourglassMage.Spell.WoundVariants.Offerable(0, max));
+        Xunit.Assert.False(SpellBrigadeHourglassMage.Spell.WoundVariants.Offerable(1, max));
+        Xunit.Assert.False(SpellBrigadeHourglassMage.Spell.WoundVariants.Offerable(2, max));
+        foreach (var v in SpellBrigadeHourglassMage.Spell.WoundVariants.Ours)
+            Xunit.Assert.False(SpellBrigadeHourglassMage.Spell.WoundVariants.Offerable(1, SpellBrigadeHourglassMage.Spell.WoundVariants.MaxStacks(v)));
+    }
+
+    [Xunit.Fact]
+    public void TheWoundHotkeyMovesOffCtrlB()
+    {
+        Xunit.Assert.Equal("K", SpellBrigadeHourglassMage.Spell.WoundHotkey.Migrate("B"));
+        Xunit.Assert.Equal("K", SpellBrigadeHourglassMage.Spell.WoundHotkey.Migrate("b"));
+        Xunit.Assert.Equal("K", SpellBrigadeHourglassMage.Spell.WoundHotkey.Migrate(""));
+        Xunit.Assert.Equal("K", SpellBrigadeHourglassMage.Spell.WoundHotkey.Migrate(null));
+        Xunit.Assert.Equal("J", SpellBrigadeHourglassMage.Spell.WoundHotkey.Migrate(" J "));
+    }
+}
+

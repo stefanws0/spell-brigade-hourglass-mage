@@ -35,4 +35,18 @@ public static class WoundTarget
             if (d <= r2) yield return (t, d);
         }
     }
+
+    /// <summary>
+    /// 0.9.29 (Stefan: Chain pulls its weight): a Chain bounce's score, lower is better. Seek healthy: enemies before
+    /// statues, then the most health left; one about to die (under <paramref name="minFraction"/> of its max) only when
+    /// nothing else is in range. Off: the nearest, as before.
+    /// </summary>
+    public static float ChainScore(bool seekHealthy, float sqrDistance, bool isEnemy, float health, float maxHealth, float minFraction)
+    {
+        float near = Preference(sqrDistance, isEnemy);
+        if (!seekHealthy) return near;
+        float score = -System.Math.Max(0f, health) + (isEnemy ? 0f : 1e9f);
+        if (maxHealth > 0f && health < maxHealth * minFraction) score += 1e8f;
+        return score + near * 1e-6f; // ties: the nearer
+    }
 }

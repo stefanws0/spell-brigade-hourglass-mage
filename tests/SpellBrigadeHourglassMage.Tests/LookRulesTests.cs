@@ -62,3 +62,54 @@ public class GearScaleTests
         Assert.True(GearScale.Suspicious(float.NaN, 20f));
     }
 }
+
+public class RecentIdsTests
+{
+    [Fact]
+    public void KeepsTheNewestIdsUpToItsCap()
+    {
+        var r = new RecentIds(3);
+        r.Remember("1"); r.Remember("2"); r.Remember("3");
+        Assert.True(r.Contains("1"));
+        r.Remember("4");
+        Assert.False(r.Contains("1"));
+        Assert.True(r.Contains("4"));
+        r.Remember("4"); // a repeat doesn't push anything out
+        Assert.True(r.Contains("2"));
+        Assert.Equal(3, r.Count);
+    }
+}
+
+public class ChainScoreTests
+{
+    [Xunit.Fact]
+    public void SeekHealthyPrefersMostHealthAndAvoidsDying()
+    {
+        float Near(float d) => SpellBrigadeHourglassMage.Spell.WoundTarget.ChainScore(false, d, true, 10f, 100f, 0.15f);
+        float Hp(float d, float hp, bool enemy = true) => SpellBrigadeHourglassMage.Spell.WoundTarget.ChainScore(true, d, enemy, hp, 100f, 0.15f);
+        Xunit.Assert.True(Near(1f) < Near(4f));                 // off: the nearest
+        Xunit.Assert.True(Hp(25f, 90f) < Hp(1f, 50f));          // on: the most health
+        Xunit.Assert.True(Hp(25f, 20f) < Hp(1f, 10f));          // one under 15 % only last
+        Xunit.Assert.True(Hp(25f, 5f) < Hp(1f, 90f, enemy: false)); // enemies before statues
+        Xunit.Assert.True(Hp(1f, 50f) < Hp(4f, 50f));          // ties: the nearer
+    }
+}
+
+public class SplitHomingTests
+{
+    [Xunit.Fact]
+    public void ChildTurnsToTheFreeEnemyNearestItsOwnSide()
+    {
+        // parent flies +Z; enemies ahead-left (-X) and ahead-right (+X)
+        var targets = new[] { (-3f, 3f), (3f, 3f) };
+        var left = SpellBrigadeHourglassMage.Spell.SplitHoming.Angle(0f, 1f, 0f, 0f, -45f, targets);
+        var right = SpellBrigadeHourglassMage.Spell.SplitHoming.Angle(0f, 1f, 0f, 0f, 45f, targets);
+        Xunit.Assert.Equal(-45f, left!.Value, 2);
+        Xunit.Assert.Equal(45f, right!.Value, 2);
+        // nothing within 90 degrees of its direction: vanilla
+        Xunit.Assert.Null(SpellBrigadeHourglassMage.Spell.SplitHoming.Angle(0f, 1f, 0f, 0f, 45f, new[] { (-3f, -3f) }));
+        Xunit.Assert.Null(SpellBrigadeHourglassMage.Spell.SplitHoming.Angle(0f, 1f, 0f, 0f, 45f, System.Array.Empty<(float, float)>()));
+        // behind-right (135) from a +45 child: 90 off, allowed at the edge
+        Xunit.Assert.Equal(90f, SpellBrigadeHourglassMage.Spell.SplitHoming.Angle(0f, 1f, 0f, 0f, 45f, new[] { (3f, 0f) })!.Value, 2);
+    }
+}
