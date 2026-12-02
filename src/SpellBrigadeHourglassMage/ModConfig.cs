@@ -90,7 +90,7 @@ internal static class ModConfig
     public static ConfigEntry<bool> SelfTestSingleTarget = null!, SelfTestMatrix = null!;
     public static ConfigEntry<int> SelfTestMatrixPasses = null!;
     public static ConfigEntry<string> SelfTestMatrixElements = null!;
-    public static ConfigEntry<string> SelfTestGrants = null!;
+    public static ConfigEntry<string> SelfTestGrants = null!, SelfTestVariants = null!;
     public static ConfigEntry<bool> SkinCaptures = null!;
     public static ConfigEntry<string> SkinCaptureTour = null!;
     public static ConfigEntry<RigMode> Rig = null!;
@@ -240,6 +240,9 @@ internal static class ModConfig
             "-1 = the save's. The save's skin is put back.");
         SelfTestGrants = cfg.Bind("Debug", "SelfTestGrants", "",
             "Developer check (balance), Soak scope: Borrowed Time's red upgrades granted for the soak, comma-separated (204 Overkill, 205 Chain, 206 Haste, 207 +1 cog). Empty = none.");
+        SelfTestVariants = cfg.Bind("Debug", "SelfTestVariants", "",
+            "Developer check (balance), Soak scope, Test Kit 0.3.24+: red variants granted to the starting attack (slot 0), 'Name=count|Name=count'. " +
+            "The attack's variant list is always logged. A leading '~' grants them only after the first control window (that window is the no-reds reference). Empty = none.");
         SelfTestMatrix = cfg.Bind("Debug", "SelfTestMatrix", false,
             "Developer check (balance), Soak scope: instead of one 75 s soak, every element and pair in turn for 30 s (the cogs, their ticks and pops forced to it), " +
             "logged with its run time, so the Test Kit's damage log gives Borrowed Time's damage per element.");

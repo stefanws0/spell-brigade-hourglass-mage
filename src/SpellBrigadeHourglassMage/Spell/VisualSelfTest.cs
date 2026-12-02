@@ -497,6 +497,8 @@ internal static partial class VisualSelfTest
                 ModLog.Info($"Visual self-test: scope Soak: 75 s from run time {Time.timeSinceLevelLoad:0} s at party level {WoundSystem.PartyLevel()} " +
                             $"as character {(ModConfig.SelfTestCharacter.Value >= 0 ? ModConfig.SelfTestCharacter.Value.ToString() : "Horatio")} (PopMinTicks {SpellConfig.PopMinTicks.Value}, " +
                             $"Cooldown {SpellConfig.Cooldown.Value}, BoltDamageFactor {SpellConfig.BoltDamageFactor.Value}, DotFraction {SpellConfig.DotFraction.Value}).");
+                KitListVariants();
+                if (!ModConfig.SelfTestVariants.Value.TrimStart().StartsWith("~")) KitGrantVariants();
                 if (ModConfig.SelfTestMatrix.Value)
                 {
                     KitHold(true); // 0.9.23: no end boss, no elite waves during the measurement (Test Kit 0.3.22+)
@@ -519,6 +521,7 @@ internal static partial class VisualSelfTest
                 {
                     ModLog.Info($"Visual self-test: matrix element Control (0) done at run time {Time.timeSinceLevelLoad:0} s: {WoundSystem.DebugPopStats()}.");
                     _matrixControl = false;
+                    if (!_variantsGranted && ModConfig.SelfTestVariants.Value.TrimStart().StartsWith("~")) KitGrantVariants(); // 0.9.27: after the no-reds reference
                 }
                 else if (_el > 0)
                     ModLog.Info($"Visual self-test: matrix element {Names[_el - 1]} ({Elements[_el - 1]}) done at run time {Time.timeSinceLevelLoad:0} s: {WoundSystem.DebugPopStats()}.");
@@ -565,7 +568,7 @@ internal static partial class VisualSelfTest
                 {
                     // the control first
                     DebugElement = null;
-                    if (ModConfig.SelfTestCharacter.Value >= 0) KitForce("None");
+                    KitForce("None"); // 0.9.27: Horatio's bolt too (it carried no element in the matrix before)
                     _matrixControl = true;
                     _matrixControlDone = true;
                     ModLog.Info($"Visual self-test: matrix element Control (0) from run time {Time.timeSinceLevelLoad:0} s.");
@@ -576,7 +579,9 @@ internal static partial class VisualSelfTest
                 _matrixControlDone = false;
                 DebugElement = Elements[_el] == 0 ? null : Elements[_el];
                 // 0.9.23: a vanilla wizard's matrix: its starting spell gets the element through the Test Kit (0.3.19+)
-                if (ModConfig.SelfTestCharacter.Value >= 0) KitForce(KitName(Elements[_el]));
+                // 0.9.27: Horatio's too: before, only his cogs were forced to the element and his bolt hit plain, so the
+                // game's own effects of an infused bolt hit (burn, chain, ...) were never in his numbers
+                KitForce(KitName(Elements[_el]));
                 ModLog.Info($"Visual self-test: matrix element {Names[_el]} ({Elements[_el]}) from run time {Time.timeSinceLevelLoad:0} s.");
                 _el++;
                 _waitUntil = real + 30f;
@@ -1137,6 +1142,69 @@ internal static partial class VisualSelfTest
         {
             ModLog.WarnOnce("st-kithold", $"Visual self-test: matrix: Test Kit hold failed ({ex.InnerException?.Message ?? ex.Message}).");
         }
+    }
+
+    private static bool _variantsGranted;
+
+    /// <summary>0.9.27: SpellBrigadeTestKit.SelfTestApi.ListVariants(0) by reflection (Test Kit 0.3.24+): the starting attack's reds, logged.</summary>
+    private static void KitListVariants()
+    {
+        try
+        {
+            var t = Type.GetType("SpellBrigadeTestKit.SelfTestApi, SpellBrigadeTestKit");
+            var m = t?.GetMethod("ListVariants", new[] { typeof(int) });
+            if (m == null)
+            {
+                ModLog.Info("Visual self-test: Variants list: not available (needs Test Kit 0.3.24).");
+                return;
+            }
+
+            var list = m.Invoke(null, new object[] { 0 }) as System.Collections.IEnumerable;
+            var names = new List<string>();
+            if (list != null) foreach (var o in list) names.Add(o?.ToString() ?? "?");
+            ModLog.Info($"Visual self-test: Variants list for {StartSpellName()} slot 0 ({names.Count}): {(names.Count > 0 ? string.Join(" | ", names) : "EMPTY")}.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("st-kitlistvar", $"Visual self-test: Test Kit ListVariants failed ({ex.InnerException?.Message ?? ex.Message}).");
+        }
+    }
+
+    /// <summary>0.9.27: SelfTestApi.GrantVariant(0, name, count) for each 'Name=count' in Debug.SelfTestVariants; logs what was granted.</summary>
+    private static void KitGrantVariants()
+    {
+        _variantsGranted = true;
+        var spec = ModConfig.SelfTestVariants.Value.Trim().TrimStart('~');
+        if (spec.Length == 0) return;
+        try
+        {
+            var t = Type.GetType("SpellBrigadeTestKit.SelfTestApi, SpellBrigadeTestKit");
+            var m = t?.GetMethod("GrantVariant", new[] { typeof(int), typeof(string), typeof(int) });
+            if (m == null)
+            {
+                ModLog.Warn("Visual self-test: Variants: GrantVariant not available (needs Test Kit 0.3.24); measuring without reds.");
+                return;
+            }
+
+            foreach (var part in spec.Split('|', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = part.Split('=');
+                string name = kv[0].Trim();
+                int count = kv.Length > 1 && int.TryParse(kv[1].Trim(), out var c) ? c : 1;
+                var got = m.Invoke(null, new object[] { 0, name, count });
+                ModLog.Info($"Visual self-test: Variants: {StartSpellName()} slot 1 got {name} x{got} (asked {count}) at run time {Time.timeSinceLevelLoad:0} s.");
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn($"Visual self-test: Variants: GrantVariant failed ({ex.InnerException?.Message ?? ex.Message}).");
+        }
+    }
+
+    private static string StartSpellName()
+    {
+        OneAttackOnly(out var s);
+        return s;
     }
 
     private static System.Reflection.MethodInfo? _kitForce;
