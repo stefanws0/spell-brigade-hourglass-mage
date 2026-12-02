@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.25
+
+- Balance from the 5-mage element matrix (Borrowed Time, Hatty, Reginald, StarMage, Smithy; each combo against a plain
+  control window, Abstinence x3, boss and elites held, 2 windows each): per-element factors moved halfway toward
+  Borrowed Time / Hatty 1.0-1.4 per combo. Down: AcidDouble 1.59->1.22, IceDouble 1.87->1.42, EarthDouble 2.3->1.76,
+  AcidFire 0.62->0.46, DarkDouble 1.01->0.85, AcidDark 1.09->0.93. Up: AirDouble 1->1.75, EarthAir 0.88->1.42,
+  FireLightning 0.32->0.41. Re-measured: 8 of 9 moved into or toward the range (AcidFire and EarthAir still outside,
+  FireLightning noisy).
+
 ## 0.9.24
 
 - Merged the skins' 0.8.16 (fe05bb6, skins branch):
