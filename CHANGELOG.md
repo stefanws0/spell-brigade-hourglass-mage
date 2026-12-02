@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.26
+
+- Balance, a second damped step for the three combos still out of range after 0.9.25: AcidFire 0.46->0.39 (target
+  ~1.3x Hatty), EarthAir 1.42->1.72 (~1.0x Hatty), FireLightning 0.41->0.51 (~2.2x a plain cog). Measured with 4
+  windows each: AcidFire 1.89x->1.49x Hatty, FireLightning 1.17x->1.33x a plain cog; EarthAir read 0.70x->0.60x
+  Hatty (within the noise, its factor went up).
+
 ## 0.9.25
 
 - Balance from the 5-mage element matrix (Borrowed Time, Hatty, Reginald, StarMage, Smithy; each combo against a plain
