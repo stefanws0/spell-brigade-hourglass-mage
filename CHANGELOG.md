@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.27
+
+- Balance (Stefan, option A): the per-element factor (Wound.ElementDamageScale) now also multiplies Borrowed Time's own
+  bolt hit, before the game removes health and runs the element's effects, so the hit, the burn it lights and the
+  chain it starts scale with it. Before, it only reached the wound's own damage (ticks, pop, bounces), 10-50 % of a
+  combo's total, which is why FireLightning (mostly the game's burn) barely moved with its factor. New setting
+  Wound.ElementScalesBoltHit (on; off = the 0.9.26 behaviour).
+- The factor map is rebased for this: each factor now covers all of a combo's damage, so each was recomputed from the
+  combo's measured wound share to keep its total (1 / (share / old + 1 - share)); FireLightning raised to aim at ~2.2x
+  a plain cog. The factors are closer to 1 than before (the same total effect).
+
 ## 0.9.26
 
 - Balance, a second damped step for the three combos still out of range after 0.9.25: AcidFire 0.46->0.39 (target

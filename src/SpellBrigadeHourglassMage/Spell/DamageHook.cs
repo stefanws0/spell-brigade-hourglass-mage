@@ -49,6 +49,7 @@ internal static class DamageHook
             _installed = true;
             ModLog.Info($"Borrowed Time: damage hook on {Label} ({why}).");
             InstallProps(harmony, flags);
+            InstallBoltScale(harmony, flags);
         }
         catch (Exception ex)
         {
@@ -171,15 +172,7 @@ internal static class DamageHook
             // Air thud/slam and Earth bursts, effects of other spells) count at most as a tick, never as a new cog:
             // they're recognised while they run (CogHitGuard, the Elements mod's DamageSource) and by their element,
             // which is never the spell's own (the corrupted attack and the Air landing deal Element None)
-            string? notBolt = CogHitGuard.Active ? "a corrupted enemy's attack"
-                : CogHitGuard.Bounce && !SpellConfig.LightningBouncesStick.Value ? "a Lightning chain bounce"
-                : ElementsMod.SourceNow;
-            if (notBolt == null)
-            {
-                var stats = Horatios.Get(spell.OwnerClientId)?.stats;
-                var own = stats != null ? stats.GetElement(Horatios.Host) : spell.Element;
-                if (spell.Element != own) notBolt = $"a {spell.Element} hit (the spell is {own})";
-            }
+            string? notBolt = NotBolt(spell);
 
             if (notBolt != null)
             {
@@ -203,6 +196,77 @@ internal static class DamageHook
         catch (Exception ex)
         {
             Fail(ex);
+        }
+    }
+
+    /// <summary>
+    /// Why a hit carrying Horatio's spell isn't the bolt's own hit (a corrupted enemy's attack, a chain bounce, the
+    /// Elements mod's thuds and bursts, a hit of another element), or null when it is.
+    /// </summary>
+    private static string? NotBolt(PlayerSpellDamageInfo spell)
+    {
+        string? notBolt = CogHitGuard.Active ? "a corrupted enemy's attack"
+            : CogHitGuard.Bounce && !SpellConfig.LightningBouncesStick.Value ? "a Lightning chain bounce"
+            : ElementsMod.SourceNow;
+        if (notBolt != null) return notBolt;
+        var stats = Horatios.Get(spell.OwnerClientId)?.stats;
+        var own = stats != null ? stats.GetElement(Horatios.Host) : spell.Element;
+        return spell.Element != own ? $"a {spell.Element} hit (the spell is {own})" : null;
+    }
+
+    /// <summary>
+    /// 0.9.27 (Stefan, option A): the per-element factor on Borrowed Time's own bolt hit. HealthContainer.TryToDamage is
+    /// where a hitbox hands over a hit, on the machine that dealt it; it goes on to TakeDamage, which removes the health
+    /// and runs the element's effects with the same amount (the burn is a share of it, the chain starts from it). So
+    /// scaling the amount here scales the hit, its burn and its chain once; burn ticks and chain bounces come in through
+    /// RemoveHealth and never pass here again. The wound's own hits (tagged, or paid while Paying) are scaled where
+    /// they're made and are skipped.
+    /// </summary>
+    private static void InstallBoltScale(Harmony harmony, BindingFlags flags)
+    {
+        const string label = "HealthContainer.TryToDamage(float, DamageInfo, bool)";
+        try
+        {
+            var method = typeof(HealthContainer).GetMethod(nameof(HealthContainer.TryToDamage), flags, null,
+                new[] { typeof(float), typeof(DamageInfo), typeof(bool) }, null);
+            if (method == null || !NativeCode.CanPatch(method, label, out var why))
+            {
+                ModLog.Warn($"Borrowed Time: not patching {label}; the element factor covers the wound's damage only.");
+                return;
+            }
+
+            harmony.Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(DamageHook), nameof(BoltScalePrefix))));
+            ModLog.Info($"Borrowed Time: bolt-hit hook on {label} ({why}): the element factor scales the bolt hit, its burn and its chain.");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn($"Borrowed Time: could not patch {label}: {ex.Message}; the element factor covers the wound's damage only.");
+        }
+    }
+
+    private static int _scaled, _scaleErrors;
+
+    // Harmony binds by name: TryToDamage(float amount, DamageInfo damageInfo, bool hitIsCritical)
+    private static void BoltScalePrefix(ref float amount, DamageInfo damageInfo)
+    {
+        if (_scaleErrors >= 5 || !SpellConfig.ElementScalesBoltHit.Value || WoundSystem.Paying || damageInfo == null) return;
+        try
+        {
+            if (ElementsMod.Bursting) return;
+            var spell = damageInfo.TryCast<PlayerSpellDamageInfo>();
+            if (spell == null || WoundSystem.IsWoundHit(spell)) return;
+            if (spell.Spell != Horatios.Host || !Horatios.IsHoratio(spell.OwnerClientId)) return;
+            bool own = spell.Element != ElementType.None && NotBolt(spell) == null;
+            float f = BoltScale.HitFactor(true, own, WoundSystem.ElementFactor(spell.Element));
+            if (f == 1f) return;
+            if (_scaled++ < 3)
+                ModLog.Info(FormattableString.Invariant($"Borrowed Time: {spell.Element} bolt hit x{f:0.##} ({amount:0.#} -> {amount * f:0.#})."));
+            amount *= f;
+        }
+        catch (Exception ex)
+        {
+            if (++_scaleErrors == 5) ModLog.Warn("Borrowed Time: bolt-hit scaling turned off for this session after repeated errors.");
+            ModLog.ErrorThrottled("bt-boltscale", ex, Time.unscaledTime);
         }
     }
 
@@ -237,7 +301,7 @@ internal static class DamageHook
         return d.GetIl2CppType().Name;
     }
 
-    public static string Stats() => $"{_calls} enemy damage events, {_boltHits} bolt hits";
+    public static string Stats() => $"{_calls} enemy damage events, {_boltHits} bolt hits, {_scaled} bolt hits scaled";
 
     private static void Fail(Exception ex)
     {

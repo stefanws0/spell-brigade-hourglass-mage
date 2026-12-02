@@ -61,7 +61,7 @@ internal static class SpellConfig
     public static ConfigEntry<float> CritPerSize = null!, RadiusPerSize = null!, BounceDamageFactor = null!, TickDamagePerSize = null!, LateScalePerLevel = null!, LateScaleMax = null!;
     public static ConfigEntry<int> LateScaleFrom = null!;
     public static ConfigEntry<string> ElementProcScale = null!, ElementDamageScale = null!;
-    public static ConfigEntry<bool> ExplosionBanks = null!;
+    public static ConfigEntry<bool> ExplosionBanks = null!, ElementScalesBoltHit = null!;
     public static ConfigEntry<float> SplitScale = null!;
 
     public static ConfigEntry<float> BoltSize = null!, BoltVisualScale = null!;
@@ -195,11 +195,16 @@ internal static class SpellConfig
             "0.9.23 (Explosion measured below the base at level 16: its blasts killed wounded neighbours, popping their cogs early for less): " +
             "the Explosion's blast banks into a neighbour's cog instead of hitting it (the cog grows a size step and gains the blast's worth in ticks); " +
             "neighbours without a cog take the hit as before.");
-        ElementDamageScale = cfg.Bind(W, "ElementDamageScale", "1=1.22;10=1.31;6=1.1;15=0.96;101=1.03;103=1.29;2=1.57;4=0.82;5=0.51;7=1.22;8=0.39;11=1.42;13=1.28;16=0.85;18=0.75;19=0.93;20=1.92;102=1.76;105=1.07;106=0.84;107=1.49;108=1.17;111=0.55;113=1.59;114=1.37;115=1.72;17=0.78;112=0.96;9=0.76;110=0.79;104=1.75",
+        ElementDamageScale = cfg.Bind(W, "ElementDamageScale", "1=1.09;2=1.11;4=0.97;5=1.5;6=1.04;7=1.06;8=0.82;9=0.96;10=1.13;11=1.19;13=1.08;15=0.99;16=0.97;17=0.96;18=0.97;19=0.98;20=1.2;101=1.01;102=1.27;103=1.11;104=1.18;105=1.01;106=0.96;107=1.11;108=1.07;110=0.97;111=0.89;112=0.99;113=1.15;114=1.08;115=1.21",
             "0.9.23 (balance matrix with a no-element control before every element, packs at level 10): a per-element factor on the wound's damage " +
+            "(0.9.27: and on the bolt hit, see ElementScalesBoltHit; the map rebased by each combo's wound share so its total stayed, FireLightning raised to ~2.2x plain) " +
             "(small hits, tick procs, bounces, pop), element=factor; unlisted = 1. Targets vs a plain cog: singles 1.1-1.35x, doubles and pairs (two infusions) 1.4-1.7x, " +
             "Lightning pairs at the top; only pairs above ~1.8x trimmed (FireLightning and AirLightning measured ~3x, DarkLightning 2.3x, AcidFire 2.5x, EarthAir, " +
             "EarthLightning, LightningDouble ~2x, DarkDouble 1.9x), the weak ones lifted (EarthDouble 0.5x, FireDouble/IceDouble/DarkIce ~0.75x).");
+        ElementScalesBoltHit = cfg.Bind(W, "ElementScalesBoltHit", true,
+            "0.9.27 (FireLightning didn't follow its factor: most of its damage is the game's burn and chain from the bolt hit): ElementDamageScale also " +
+            "multiplies Borrowed Time's own bolt hit, before the game removes health and runs the element's effects, so the hit, its burn and its chain " +
+            "scale too. The 0.9.27 map was rebased for this (each factor now covers all of a combo's damage). Off = 0.9.26 behaviour (wound damage only).");
         ElementProcScale = cfg.Bind(W, "ElementProcScale", "",
             "Superseded by ElementDamageScale and ignored since 0.9.23 (was: the tick procs' strength per element). " +
             "FireLightning (5) measured 3.7x, DarkDouble (16) 2.3x, DarkFire (17) 1.9x, DarkLightning (18) 1.7x, AcidFire (8) 1.6x, AirLightning (111) 1.5x, " +
