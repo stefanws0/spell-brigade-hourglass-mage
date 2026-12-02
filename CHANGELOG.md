@@ -7,9 +7,15 @@
   chain it starts scale with it. Before, it only reached the wound's own damage (ticks, pop, bounces), 10-50 % of a
   combo's total, which is why FireLightning (mostly the game's burn) barely moved with its factor. New setting
   Wound.ElementScalesBoltHit (on; off = the 0.9.26 behaviour).
-- The factor map is rebased for this: each factor now covers all of a combo's damage, so each was recomputed from the
-  combo's measured wound share to keep its total (1 / (share / old + 1 - share)); FireLightning raised to aim at ~2.2x
-  a plain cog. The factors are closer to 1 than before (the same total effect).
+- The balance matrix now infuses Horatio's bolt with the element too (through the Test Kit, like the other wizards).
+  Before, only his cogs carried it and the bolt hit plain, so his numbers never held the game's own effect of an
+  infused hit: the 0.9.23-0.9.26 Borrowed Time element ratios understated him in real play.
+- Factors retuned for both: rebased (each factor now covers the whole combo), then re-measured (35 combos, 2 windows
+  each, Abstinence x3, boss and elites held) and moved half the way toward Borrowed Time / Hatty 1.0-1.4, FireLightning
+  toward 2.2x a plain cog. Down: AcidFire 0.48 (measured 4.2x Hatty), FireDouble 0.9, DarkDouble 0.81, FireLightning
+  1.18 (3.6x plain), DarkIce, AcidDark, Dark. Up: EarthAir 1.43, EarthDouble 1.49, AirAcid 1.35, AirDouble 1.33, Air,
+  AirDark, EarthAcid, AcidDouble.
+- Test tooling: Debug.SelfTestVariants (Test Kit 0.3.24 red variants for the soak) and the round script's -Variants.
 
 ## 0.9.26
 
