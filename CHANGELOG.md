@@ -1,6 +1,21 @@
 # Changelog
 
-## 0.9.32 (not released yet)
+## 0.9.32
+
+- Fix (Stefan: "check all elements that have a status"): none of the game's element effects on an enemy are
+  networked, so the cogs' own hits (dealt on the host alone) showed their effects only on the host. Clients now see
+  them too: Acid poison and weaken, Ice chill and freeze (applied to the client's copy; no damage), the Fire burn's look
+  (not its damage ticks), the Dark corruption's look and hit flash (the client's copy never turns on other enemies; a
+  corrupting kill was networked already), and the Lightning hit flash on each struck enemy (the bounce lines stay the
+  host's). Combos use the same effects. The Elements mod's Earth and Air need a change in that mod (see its notes).
+- Perf (the friend's laptop should host; tonight's Perf Probe: 5.0 MB/s of game-side garbage from Hourglass, a 98 ms
+  first-bolt hitch, searches of every loaded object): shader properties by cached id (each by-name call made a new
+  game-side string, thousands a second over the cogs), no lists or delegates made per frame, the game's lists walked
+  by index, the enemy lookup on clients rebuilt 4x a second instead of every frame, child lookups by name cached, one
+  tinted spark material per colour instead of one per cog, the first bolt's materials and the sounds' events warmed up
+  as the run starts, the statues and structures tracked as they appear (not searched for every second), and a search
+  that finds nothing runs at most 3 times per scene instead of every 5-10 s for the whole run. Looks and behaviour are
+  unchanged.
 
 - Fix (a friend's log as a joined client: a NullReferenceException in FrenzyMarker.Awake and OnDestroy): the health-bar
   markers copy Spud's Frenzy marker. The copy now loses every game script while it is still inactive (only Unity's

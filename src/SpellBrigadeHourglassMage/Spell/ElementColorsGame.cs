@@ -133,8 +133,7 @@ internal static class ElementColorsGame
             if (_theme == null || _theme.WasCollected)
             {
                 _theme = null;
-                if (Time.realtimeSinceStartup < _nextThemeTry) return null;
-                _nextThemeTry = Time.realtimeSinceStartup + 5f;
+                if (!Searches.Allow("theme")) return null; // 0.9.32: a few searches per scene
                 foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<ThemeResource>()))
                 {
                     _theme = o.TryCast<ThemeResource>();

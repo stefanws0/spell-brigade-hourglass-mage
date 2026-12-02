@@ -1,5 +1,6 @@
 namespace SpellBrigadeHourglassMage.Spell;
 
+using SpellBrigadeHourglassMage.Game;
 using System;
 using System.Collections.Generic;
 using Il2CppInterop.Runtime;
@@ -325,8 +326,7 @@ internal static class TickProcs
 
     private static ElementEffectConfiguration? Config()
     {
-        if (_cfg != null || Time.realtimeSinceStartup < _nextCfgLook) return _cfg;
-        _nextCfgLook = Time.realtimeSinceStartup + 10f;
+        if (_cfg != null || !Searches.Allow("element-config")) return _cfg; // 0.9.32: a few searches per scene
         try
         {
             foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppType.Of<ElementEffectConfiguration>()))

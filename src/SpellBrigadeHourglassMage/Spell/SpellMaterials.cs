@@ -134,8 +134,7 @@ internal static class SpellMaterials
     public static Texture2D? GameTexture(string name)
     {
         if (Textures.TryGetValue(name, out var t) && t != null && !t.WasCollected) return t;
-        if (Textures.ContainsKey(name) && Time.realtimeSinceStartup < _nextSearch) return null;
-        _nextSearch = Time.realtimeSinceStartup + 5f;
+        if (!Searches.Allow("bt-tex|" + name)) return null; // 0.9.32: a few searches per scene, not every 5 s all run
         Texture2D? hit = null;
         foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<Texture2D>()))
         {
@@ -178,8 +177,7 @@ internal static class SpellMaterials
     private static Material? Find(string name)
     {
         if (Found.TryGetValue(name, out var m) && m != null && !m.WasCollected) return m;
-        if (Time.realtimeSinceStartup < _nextSearch && Found.ContainsKey(name)) return null;
-        _nextSearch = Time.realtimeSinceStartup + 5f;
+        if (!Searches.Allow("bt-mat|" + name)) return null;
         Material? hit = null;
         foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<Material>()))
         {

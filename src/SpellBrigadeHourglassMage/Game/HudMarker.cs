@@ -52,6 +52,7 @@ internal static class HudMarker
         {
             if (now < _nextSearch) return;
             _nextSearch = now + 1f;
+            if (!Searches.Allow("hud-frenzy")) return; // 0.9.32: a search by type, a few times per scene
             if (Grain.Go == null) Create(Grain, ModConfig.HpThreshold.Value);
             if (showSave && Save.Go == null) Create(Save, SaveAt);
             if (Grain.Go == null) return;

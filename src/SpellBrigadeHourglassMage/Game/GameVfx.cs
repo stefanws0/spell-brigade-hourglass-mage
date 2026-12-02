@@ -25,7 +25,7 @@ internal static class GameVfx
     private static bool Search()
     {
         if (_searched && _runeTemplate != null) return true;
-        if (_searched && Time.realtimeSinceStartup < _nextTry) return false;
+        if (!Searches.Allow("gamevfx")) return false; // 0.9.32: a few searches per scene, not every 10 s all run
         _searched = true;
         _nextTry = Time.realtimeSinceStartup + 10f;
         try
@@ -108,8 +108,7 @@ internal static class GameVfx
     {
         string key = shader + "|" + prefix;
         if (FoundMaterials.TryGetValue(key, out var hit) && hit != null) return hit;
-        if (NextLook.TryGetValue(key, out var next) && Time.realtimeSinceStartup < next) return null;
-        NextLook[key] = Time.realtimeSinceStartup + 10f;
+        if (!Searches.Allow("mat|" + key)) return null;
         Material? any = null;
         try
         {
@@ -138,8 +137,7 @@ internal static class GameVfx
     public static Mesh? FindMesh(string name)
     {
         if (FoundMeshes.TryGetValue(name, out var hit) && hit != null) return hit;
-        if (NextLook.TryGetValue("mesh|" + name, out var next) && Time.realtimeSinceStartup < next) return null;
-        NextLook["mesh|" + name] = Time.realtimeSinceStartup + 10f;
+        if (!Searches.Allow("mesh|" + name)) return null;
         Mesh? found = null;
         try
         {
@@ -168,8 +166,7 @@ internal static class GameVfx
     {
         var t = Texture(name);
         if (t != null) return t;
-        if (NextLook.TryGetValue("tex|" + name, out var next) && Time.realtimeSinceStartup < next) return null;
-        NextLook["tex|" + name] = Time.realtimeSinceStartup + 10f;
+        if (!Searches.Allow("tex|" + name)) return null;
         try
         {
             foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<Texture2D>()))
