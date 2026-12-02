@@ -9,7 +9,7 @@ Blender 5.3; `W` = `Documents/SpellBrigadeRefs/meshy/skins/<candle|cuckoo>/work`
    `export_skin.sh` writes `HourglassMage_<Key>.{hgm,hga,png}`, then quick review renders.
 3. Candle only: `python candle_drips.py $A/HourglassMage_Candle.hgm <png> $A/HourglassMage_Candle.png` shifts the
    drips from blood red towards crimson-orange wax and keeps the red hour rings (run it on the exported map).
-   `python ../../make_flame_texture.py $A/FlameMask.png`; `$A/CandleFlame.json` = top of the wick.
+   `python ../../make_flame_texture.py $A` (0.8.18: FlameSheet.png + FlameGlow.png); `$A/CandleFlame.json` = top of the wick.
 4. Cuckoo only: `blender -b $W/s3_rigged.blend -P ../skin_pocket_watch/pw_4_hands.py -- $W/s4_hands.blend $A cuckoo_dial.json`
    then export_hgm (`ClockHands` -> `CuckooHands`); `blender -b $W/s3_rigged.blend -P cuckoo_bird.py -- $A $W/s5_bird.blend`
    then export_hgm (`CuckooBird`).

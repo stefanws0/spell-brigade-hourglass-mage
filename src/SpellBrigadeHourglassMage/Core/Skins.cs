@@ -32,14 +32,23 @@ public sealed class SkinInfo
     public string? HandsTexture { get; init; }
     public string? HandsLayout { get; init; }
 
-    /// <summary>Candle flame (Candle Clock): layout json and the card mask.</summary>
+    /// <summary>Candle flame (Candle Clock): layout json, the cards' frame sheet (0.8.18; was a white mask) and the
+    /// halo's soft disc.</summary>
     public string? FlameLayout { get; init; }
     public string? FlameTexture { get; init; }
+    public string? FlameGlowTexture { get; init; }
 
     /// <summary>Cuckoo bird: mesh (group "Bird"), palette texture and layout json.</summary>
     public string? BirdMesh { get; init; }
     public string? BirdTexture { get; init; }
     public string? BirdLayout { get; init; }
+
+    /// <summary>
+    /// 0.8.18: the model's scale against the body it replaces, in every scene (select screen, lobby, run). The Pocket
+    /// Watch's wide coat and big watch covered a third more of the screen than Horatio at the same height (front
+    /// silhouette 1.78 against 1.35 m^2 in MenuIdle; the Candle 1.22, the Cuckoo 1.37); 0.9 brings it to 1.44.
+    /// </summary>
+    public float ModelScale { get; init; } = 1f;
 
     public string Name { get; init; } = "";
     public string Description { get; init; } = "";
@@ -66,6 +75,7 @@ public static class Skins
         SkinId = Ids.PocketWatchSkinId, Key = "PocketWatch", Index = 1, PrefabName = "GameplayPlayer_HourglassMage_Skin1",
         MeshFile = "HourglassMage_PocketWatch.hgm", AnimFile = "HourglassMage_PocketWatch.hga", TextureFile = "HourglassMage_PocketWatch.png",
         HandsMesh = "PocketWatchHands.hgm", HandsTexture = "PocketWatchHands.png", HandsLayout = "PocketWatchHands.json",
+        ModelScale = 0.9f,
         Name = "Pocket Watch", Description = "Always exactly on time. Rarely early.",
     };
 
@@ -73,7 +83,7 @@ public static class Skins
     {
         SkinId = Ids.CandleSkinId, Key = "Candle", Index = 2, PrefabName = "GameplayPlayer_HourglassMage_Skin2",
         MeshFile = "HourglassMage_Candle.hgm", AnimFile = "HourglassMage_Candle.hga", TextureFile = "HourglassMage_Candle.png",
-        FlameLayout = "CandleFlame.json", FlameTexture = "FlameMask.png",
+        FlameLayout = "CandleFlame.json", FlameTexture = "FlameSheet.png", FlameGlowTexture = "FlameGlow.png",
         Name = "Candle Clock", Description = "Burns one hour per ring. Mind the drips.",
     };
 

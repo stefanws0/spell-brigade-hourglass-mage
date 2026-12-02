@@ -15,6 +15,9 @@ using UnityEngine;
 /// Value: "menus,1002" = lobby and select tour, then a run as skin 1002; "menus=1001,1003" = the lobby and select tour
 /// for skin 1001 only, then a run as 1003; "1003" = only a run as skin 1003. "flip" (0.8.16) adds, at the start of the
 /// run, the Flip held at six moments of the head's turn, each shot from the gameplay camera and from close by.
+/// "wizards" (0.8.18) opens the Wizards panel the game's way with Horatio and his Pocket Watch picked and logs the
+/// selection before and after (the panel's Open used to resolve him to Reginald); "close" (0.8.18) adds close-up shots
+/// of the run, standing and moving.
 /// </summary>
 internal static class SkinCaptureTour
 {
@@ -23,7 +26,7 @@ internal static class SkinCaptureTour
     private static Phase _phase = Phase.Menu;
     private static bool _parsed, _menus;
     private static int _menusOnly;
-    private static bool _outfit, _flipShots;
+    private static bool _outfit, _flipShots, _wizards, _closeShots;
     private static int _runSkin;
     private static float _start = -1f, _seen = -1f, _nextTry, _nextLook;
     private static readonly List<(float at, Action act)> Steps = new();
@@ -116,6 +119,8 @@ internal static class SkinCaptureTour
             if (p.Equals("menus", StringComparison.OrdinalIgnoreCase)) _menus = true;
             else if (p.Equals("outfit", StringComparison.OrdinalIgnoreCase)) _outfit = true;
             else if (p.Equals("flip", StringComparison.OrdinalIgnoreCase)) _flipShots = true;
+            else if (p.Equals("wizards", StringComparison.OrdinalIgnoreCase)) _wizards = true;
+            else if (p.Equals("close", StringComparison.OrdinalIgnoreCase)) _closeShots = true;
             else if (p.StartsWith("menus=", StringComparison.OrdinalIgnoreCase) && int.TryParse(p.Substring(6), out var only)) { _menus = true; _menusOnly = only; }
             else if (int.TryParse(p, out var id) && Skins.IsOurs(id)) _runSkin = id;
         }
@@ -160,12 +165,14 @@ internal static class SkinCaptureTour
                 Steps.Add((t + 5f, () => OpenSelect(skin.SkinId)));
                 Steps.Add((t + 5.7f, () => Shoot($"select_{key}_a")));
                 Steps.Add((t + 6.5f, () => Shoot($"select_{key}_b")));
+                Steps.Add((t + 7.1f, () => Shoot($"select_{key}_c")));   // 0.8.18: into the bow (Select 1.55-2.5 s)
                 Steps.Add((t + 9.5f, () => Shoot($"select_{key}_idle")));
                 Steps.Add((t + 10f, CloseSelect));
                 t += 11f;
             }
         }
         if (_outfit) t = BuildOutfitSteps(t);
+        if (_wizards) t = BuildWizardsSteps(t);
         Steps.Add((t + 0.1f, () => Pick(_runSkin)));
         Steps.Add((t + 3f, () => Shoot($"lobby_run_{_runSkin}")));
         Steps.Add((t + 3.5f, () =>
@@ -213,6 +220,32 @@ internal static class SkinCaptureTour
         Steps.Add((t + 5f, () => { OutfitProbe("reginald_open"); Shoot("outfit_reginald_open"); }));
         Steps.Add((t + 5.5f, () => OpenOutfit(false)));
         return t + 6.5f;
+    }
+
+    /// <summary>
+    /// 0.8.18: Horatio with his Pocket Watch picked, then the Wizards panel opened the way its button does
+    /// (CharacterPanel.Open, without the select tour's forced Display): the selection must still be Horatio and 1001
+    /// afterwards (it was Reginald). Then the panel closed, and the same once more.
+    /// </summary>
+    private static float BuildWizardsSteps(float t)
+    {
+        Steps.Add((t, () => { Pick(Ids.PocketWatchSkinId); OutfitProbe("wizards_picked"); }));
+        for (int round = 0; round < 2; round++)
+        {
+            int r = round;
+            Steps.Add((t + 1.5f, () =>
+            {
+                var panel = Find<CharacterPanel>();
+                if (panel == null) { ModLog.Info("Skin tour: no character panel in this scene."); return; }
+                panel.Open();
+                OutfitProbe($"wizards_open_{r}");
+            }));
+            Steps.Add((t + 3.5f, () => { OutfitProbe($"wizards_open_{r}_later"); Shoot($"wizards_open_{r}"); }));
+            Steps.Add((t + 4f, CloseSelect));
+            Steps.Add((t + 5.5f, () => { OutfitProbe($"wizards_closed_{r}"); Shoot($"wizards_closed_{r}"); }));
+            t += 5.5f;
+        }
+        return t + 0.5f;
     }
 
     private static void OutfitProbe(string tag)
@@ -295,10 +328,12 @@ internal static class SkinCaptureTour
         ModLog.Info($"Skin tour: run as {key}; player motor {(_motor != null ? "found" : "missing")}.");
         Steps.Add((t, () => Shoot($"run_{key}_idle_a")));
         Steps.Add((t + 1.5f, () => Shoot($"run_{key}_idle_b")));
+        if (_closeShots) Steps.Add((t + 1.8f, () => CloseShot(me, $"run_{key}_idle_close")));
         if (_flipShots) t = BuildFlipSteps(t + 2f, me, key) - 2f;
         Steps.Add((t + 2f, () => { _moveFrom = Time.realtimeSinceStartup; _moveUntil = _moveFrom + 7f; }));
         Steps.Add((t + 3.5f, () => Shoot($"run_{key}_move_a")));
         Steps.Add((t + 4.1f, () => Shoot($"run_{key}_move_b")));
+        if (_closeShots) Steps.Add((t + 4.6f, () => CloseShot(me, $"run_{key}_move_close")));
         Steps.Add((t + 5.7f, () => Shoot($"run_{key}_move_c")));
         Steps.Add((t + 7.3f, () => Shoot($"run_{key}_move_d")));
         Steps.Add((t + 10.5f, () => Shoot($"run_{key}_stop")));

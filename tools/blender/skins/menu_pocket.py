@@ -5,8 +5,8 @@
 #     range, stopped only where the glove would come within 3 cm of the watch rim (about 1:50 o'clock) or the coat.
 #   Select (2.5 s, 0.8.5; slowed 0.8.12): he presents his watch face. The right hand comes up palm-up beside it while the clock hands put
 #     on their show in game (ClockHandsMotion.Show: a fast spin, a snap back onto 12); a small nod on the snap (0.8.7:
-#     no head tilt, it pulled the collar); then a short gentleman's bow with the hand stopping just in front of the
-#     lapel and the other arm swept out low.
+#     no head tilt, it pulled the collar); then a short gentleman's bow with both arms swept out low (0.8.18: the
+#     right hand no longer comes in to the lapel, under the chain).
 #   blender -b <rigged.blend> -P menu_pocket.py -- <out.blend>
 import bpy, sys, os, math
 from mathutils import Vector, Matrix
@@ -78,6 +78,15 @@ def menu_idle(f):
 # ---------------- Select ----------------
 HEAD_COUNTER = 0.6
 SELECT_FRAMES = 75                                       # 2.5 s (0.8.12; was 1.8 s): Horatio's Select pace
+# 0.8.18: the chain hangs in front of the right shoulder (x -0.39..-0.47, y -0.10..-0.27 from the shoulder up) and
+# across the chest (front at y -0.36, z 0.65-0.80). The presenting hand used to rise through its strand (0.8.17: the
+# forearm crossed the chain in 63 of 75 frames) and the bow put the hand on the chest under it. Now the elbow stays
+# down at the side and the forearm comes forward low and outside the strand, and the bow sweeps this hand out low like
+# the other one: tools/clip_check.py --arms --chain finds no arm edge through the chain in any frame.
+PRESENT = Vector((-0.66, -0.24, 0.76))                  # palm up, out to the side and forward, under the strand's foot
+REST_R = Vector((-0.46, -0.12, 0.60))                   # where it starts and ends: far enough out that the path up
+SWEEP_R = Vector((-0.50, -0.08, 0.62))                  #   and over into the bow never comes in across the chest
+POLE_R = Vector((-1, 0.3, -1))                          # the elbow down and out
 
 
 def select(f):
@@ -89,9 +98,8 @@ def select(f):
     bow_k = bump(t, 1.55, 2.5, 0.42)
     bow = 18 * bow_k
     nod = 5 * bump(t, SPIN1 - 0.05, SNAP1 + 0.25, 0.4)
-    present = Vector((-0.46, -0.17, 0.78)); rest_r = Vector((-0.38, -0.14, 0.64)); chest_r = Vector((-0.12, -0.38, 0.80))
+    hr = REST_R.lerp(PRESENT, up).lerp(SWEEP_R, bow_k)
     hip_l = Vector((0.38, -0.14, 0.64)); sweep_l = Vector((0.46, -0.10, 0.64))
-    hr = rest_r.lerp(present, up).lerp(chest_r, bow_k)
     hl = hip_l.lerp(sweep_l, bow_k)
     return dict(
         pelvis_off=Vector((0, 0.01 * bow_k, 0)),               # 0.8.13: no sink (kept the watch above 4 cm of drop)
@@ -100,7 +108,7 @@ def select(f):
         # above the collar (the full 18 deg read as the face sunk and squashed from the lobby camera)
         head=(nod - 3 * up - HEAD_COUNTER * bow, 0, 0),             # nod only: a tilt dragged the collar along
         hand_R=bowed(hr, bow), hand_L=bowed(hl, bow * 0.5),
-        pole_R=Vector((-0.8, 0.4, -1)), pole_L=Vector((0.9, 0.5, -1)),
+        pole_R=POLE_R, pole_L=Vector((0.9, 0.5, -1)),
         bend_R=(-15 * up, 0, 60 * up), bend_L=(0, 0, -10))
 
 

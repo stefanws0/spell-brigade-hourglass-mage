@@ -8,6 +8,8 @@ using Xunit;
 
 public class FlameMotionTests
 {
+    private static string Asset(string f) => Path.Combine(HgmMeshTests.RepoRoot(), "assets", f);
+
     [Fact]
     public void FlickersAroundOne()
     {
@@ -24,6 +26,45 @@ public class FlameMotionTests
         Assert.InRange(lo, 0.8f, 0.97f);
         Assert.InRange(hi, 1.03f, 1.2f);
         Assert.Equal(0f, f.FlareAmount);
+    }
+
+    /// <summary>0.8.18: the sheet's frames run through one loop at Fps, the inner layer a few frames ahead.</summary>
+    [Fact]
+    public void SheetFramesLoopAtTheirRate()
+    {
+        var f = new FlameMotion();
+        int n = FlameMotion.Columns * FlameMotion.Rows;
+        var seen = new System.Collections.Generic.HashSet<int>();
+        for (int i = 0; i < n; i++)
+        {
+            Assert.Equal(i, f.Frame());
+            Assert.Equal((i + FlameMotion.InnerOffset) % n, f.Frame(FlameMotion.InnerOffset));
+            seen.Add(f.Frame());
+            f.Update(1f / FlameMotion.Fps + 1e-4f);
+        }
+
+        Assert.Equal(n, seen.Count);
+        Assert.Equal(0, f.Frame());                       // back round
+    }
+
+    [Fact]
+    public void FrameOffsetsTileTheSheetTopRowFirst()
+    {
+        Assert.Equal((0f, 0.5f), FlameMotion.FrameOffset(0));          // top-left
+        Assert.Equal((0.75f, 0.5f), FlameMotion.FrameOffset(3));
+        Assert.Equal((0f, 0f), FlameMotion.FrameOffset(4));            // bottom row
+        Assert.Equal((0.75f, 0f), FlameMotion.FrameOffset(7));
+    }
+
+    [Fact]
+    public void FlameSheetHasItsFramesAndTheGlowIsSquare()
+    {
+        var im = File.ReadAllBytes(Asset(Skins.CandleClock.FlameTexture!));
+        int w = (im[16] << 24) | (im[17] << 16) | (im[18] << 8) | im[19], h = (im[20] << 24) | (im[21] << 16) | (im[22] << 8) | im[23];
+        Assert.Equal(w / FlameMotion.Columns * 2, h / FlameMotion.Rows);   // 1:2 frames
+        Assert.Equal(6, im[25]);                                            // RGBA: the colour is in the texture
+        var g = File.ReadAllBytes(Asset(Skins.CandleClock.FlameGlowTexture!));
+        Assert.Equal((g[16] << 24) | (g[17] << 16) | (g[18] << 8) | g[19], (g[20] << 24) | (g[21] << 16) | (g[22] << 8) | g[23]);
     }
 
     [Fact]

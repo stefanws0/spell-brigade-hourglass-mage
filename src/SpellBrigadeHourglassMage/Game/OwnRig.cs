@@ -20,7 +20,7 @@ internal sealed class SkinModel
     public FlameLayout? Flame;
     public HgmMesh? Bird;
     public BirdLayout? BirdAt;
-    public Mesh? BirdMesh, CardMesh;
+    public Mesh? BirdMesh;
 }
 
 /// <summary>
@@ -41,6 +41,8 @@ internal static class OwnRig
     public const string FlameOuterName = "FlameOuter";
     public const string FlameInnerName = "FlameInner";
     public const string EmbersName = "Embers";
+    public const string FlameGlowName = "FlameGlow";
+    public const string FlameLightName = "FlameLight";
     public const string BirdName = "CuckooBird";
 
     private static readonly Dictionary<int, SkinModel?> Models = new();
@@ -195,7 +197,7 @@ internal static class OwnRig
             model.transform.SetParent(parent, false);
             model.transform.localPosition = donor.transform.localPosition;
             model.transform.localRotation = donor.transform.localRotation;
-            model.transform.localScale = donor.transform.localScale;
+            model.transform.localScale = donor.transform.localScale * skin.ModelScale;   // 0.8.18: the Pocket Watch 0.9
 
             var bones = new Il2CppReferenceArray<Transform>(a.BoneCount);
             for (int i = 0; i < a.BoneCount; i++)
@@ -290,13 +292,13 @@ internal static class OwnRig
 
     /// <summary>
     /// The Candle Clock's flame on the wick: three crossed outer cards and three smaller inner ones (their materials are
-    /// made per player by HourglassAnimator: soft LDR cards since 0.8.12), plus a few rising embers.
+    /// made per player by HourglassAnimator: soft LDR cards since 0.8.12, frames of FlameSheet.png since 0.8.18), a few
+    /// rising embers, and (0.8.18) a soft halo and a small warm light.
     /// </summary>
     private static void AttachFlame(SkinModel sm, Il2CppReferenceArray<Transform> bones, int layer)
     {
         if (sm.Hga.IndexOf("Head") < 0) return;
         var l = sm.Flame!;
-        sm.CardMesh ??= CardMesh();
         var parts = HeadSpace(sm, bones, PartsName, layer);
         var flame = new GameObject(FlameName);
         flame.layer = layer;
@@ -310,7 +312,7 @@ internal static class OwnRig
                 card.transform.SetParent(flame.transform, false);
                 card.transform.localRotation = Quaternion.Euler(0f, 60f * i, 0f);
                 card.transform.localScale = new Vector3(l.Height * w, l.Height * h, 1f);
-                card.AddComponent<MeshFilter>().sharedMesh = sm.CardMesh;
+                card.AddComponent<MeshFilter>().sharedMesh = FlameFrameMesh(0);
                 var mr = card.AddComponent<MeshRenderer>();
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 mr.receiveShadows = false;
@@ -323,12 +325,63 @@ internal static class OwnRig
         var em = embers.main;
         em.scalingMode = ParticleSystemScalingMode.Hierarchy;
         embers.transform.localPosition = new Vector3(0f, l.Height * 0.5f, 0f);
+
+        // 0.8.18: a soft warm halo round the flame: one camera-facing particle that lives for good (its material, made
+        // per player by HourglassAnimator, is the LDR glow card material with FlameGlow.png), sized with the model
+        var glow = new GameObject(FlameGlowName);
+        glow.layer = layer;
+        glow.transform.SetParent(flame.transform, false);
+        glow.transform.localPosition = new Vector3(0f, l.Height * GlowCentre, 0f);
+        var ps = glow.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var gm = ps.main;
+        gm.loop = true;
+        gm.playOnAwake = false;
+        gm.duration = 1f;
+        gm.startLifetime = new ParticleSystem.MinMaxCurve(100000f);
+        gm.startSpeed = new ParticleSystem.MinMaxCurve(0f);
+        gm.startSize = new ParticleSystem.MinMaxCurve(l.Height * GlowSize);
+        gm.startColor = new ParticleSystem.MinMaxGradient(Color.white);
+        gm.maxParticles = 1;
+        gm.simulationSpace = ParticleSystemSimulationSpace.Local;
+        gm.scalingMode = ParticleSystemScalingMode.Hierarchy;
+        var ge = ps.emission;
+        ge.enabled = true;
+        ge.rateOverTime = 10f;
+        var gs = ps.shape;
+        gs.enabled = false;
+
+        // 0.8.18: and a small warm light on the wax top and the shoulders (range set per frame from the model's size)
+        var lgo = new GameObject(FlameLightName);
+        lgo.layer = layer;
+        lgo.transform.SetParent(flame.transform, false);
+        lgo.transform.localPosition = new Vector3(0f, l.Height * 0.35f, 0f);
+        var light = lgo.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.shadows = LightShadows.None;
+        light.color = new Color(1f, 0.62f, 0.3f, 1f);
+        light.intensity = 0f;   // HourglassAnimator lights it
+        light.range = 0.01f;
     }
 
-    /// <summary>A double-sided quad, 1 wide and 1 high, standing on its bottom edge's centre.</summary>
-    private static Mesh CardMesh()
+    /// <summary>0.8.18: the halo's centre (share of the flame's height above the wick) and its size (in flame heights):
+    /// it reaches down to the wick, not over the face.</summary>
+    public const float GlowCentre = 0.45f, GlowSize = 0.9f;
+
+    private static readonly Mesh?[] FrameMeshes = new Mesh?[FlameMotion.Columns * FlameMotion.Rows];
+
+    /// <summary>
+    /// The flame card for one frame of FlameSheet.png: a double-sided quad, 1 wide and 1 high, standing on its bottom
+    /// edge's centre, whose UVs cover only that frame. 0.8.18: the frame is picked by swapping these meshes, not by the
+    /// material's tiling and offset, which URP's Particles/Unlit shader ignores (in game every card drew the whole
+    /// 4x2 sheet). Shared by every player.
+    /// </summary>
+    public static Mesh FlameFrameMesh(int frame)
     {
-        var mesh = new Mesh { name = "HourglassMage_FlameCard" };
+        if (FrameMeshes[frame] is { } cached && cached != null) return cached;
+        var (u0, v0) = FlameMotion.FrameOffset(frame);
+        float u1 = u0 + 1f / FlameMotion.Columns, v1 = v0 + 1f / FlameMotion.Rows;
+        var mesh = new Mesh { name = "HourglassMage_FlameCard" + frame };
         mesh.hideFlags = HideFlags.HideAndDontSave;
         var v = new Il2CppStructArray<Vector3>(4);
         v[0] = new Vector3(-0.5f, 0f, 0f);
@@ -336,15 +389,16 @@ internal static class OwnRig
         v[2] = new Vector3(0.5f, 1f, 0f);
         v[3] = new Vector3(-0.5f, 1f, 0f);
         var uv = new Il2CppStructArray<Vector2>(4);
-        uv[0] = new Vector2(0, 0);
-        uv[1] = new Vector2(1, 0);
-        uv[2] = new Vector2(1, 1);
-        uv[3] = new Vector2(0, 1);
+        uv[0] = new Vector2(u0, v0);
+        uv[1] = new Vector2(u1, v0);
+        uv[2] = new Vector2(u1, v1);
+        uv[3] = new Vector2(u0, v1);
         mesh.vertices = v;
         mesh.uv = uv;
         mesh.triangles = (Il2CppStructArray<int>)new[] { 0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3 };
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
+        FrameMeshes[frame] = mesh;
         return mesh;
     }
 
