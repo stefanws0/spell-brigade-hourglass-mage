@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.28
+
+- Fix (Stefan: "a quick flash of a huge cogwheel covering the screen"): a flying cog divided its size by its
+  projectile's scale to keep its world size; the game shrinks a dying bolt towards 0 and sets a pooled one back to full
+  size, so the cog was blown up (x10-x100 and more) and a reused bolt could show it for a frame. The cog is now hidden
+  below projectile scale 0.05, resized right after the game sets a bolt up and once more after every Update. A cog guard
+  checks every cog of ours each frame (wider than 6 m: logged and shrunk; within 3 m of the camera: logged). Check: 12
+  min with Split x3 + Explosion + Chain, 2726 shrunk cogs hidden, 0 guard hits.
+- Fix (Stefan: Reginald's orbs among the cogs with the Split red): the Split red's child bolts come through another
+  pool path the cast hook never saw; the look is now settled in ProjectileController.Setup for every projectile (cast,
+  split, burst, pooled reuse), and a pooled cog bolt taken by another spell gets its own look back.
+- The pops' screen shake is limited to one per 0.6 s (dozens a second with Split + Explosion).
+- Test tooling: Debug.SelfTestBurstCaptures (captures during a soak or matrix with bolt and guard counts).
+
 ## 0.9.27
 
 - Balance (Stefan, option A): the per-element factor (Wound.ElementDamageScale) now also multiplies Borrowed Time's own

@@ -52,6 +52,7 @@ internal sealed class CogVisual
         var go = new GameObject(name);
         Root = go.transform;
         Root.SetParent(parent, false);
+        CogGuard.Register(this, name);
         Spin = new GameObject("Spin").transform;
         Spin.SetParent(Root, false);
         var meshy = FrameMeshes.Get(FrameMeshes.CogName);
@@ -271,6 +272,9 @@ internal sealed class CogVisual
         m.RecalculateBounds();
         return m;
     }
+
+    /// <summary>0.9.28: the cog's first body renderer (the guard reads its world bounds), or null.</summary>
+    public Renderer? BodyRenderer => _bodyR.Count > 0 ? _bodyR[0] : null;
 
     private static void Keep(List<Renderer> list, Transform t)
     {

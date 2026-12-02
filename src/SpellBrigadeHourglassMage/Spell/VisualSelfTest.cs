@@ -194,6 +194,16 @@ internal static partial class VisualSelfTest
     private static void Run(float real)
     {
         if (_step == 301 && ModConfig.SelfTestSingleTarget.Value) KeepOneEnemy();
+        // 0.9.28: a long check of the screen during a matrix: a capture every 5 s, with the bolt and guard counts
+        if (_step == 310 && ModConfig.SelfTestBurstCaptures.Value && real >= _nextLongShot)
+        {
+            _nextLongShot = real + 5f;
+            var (splits, ours, leaks) = ProjectileLook.DebugCounts();
+            ModLog.Info($"Visual self-test: long capture {_longShot}: {ours} bolt(s) of ours flying, {splits} split, {leaks} still showing the Orb; " +
+                        $"shrunk bolts' cogs hidden {ProjectileLook.TinyHidden}, cog guard hits {CogGuard.Hits}, pop shakes {WoundSystem.PopShakes.Allowed}/{WoundSystem.PopShakes.Skipped} skipped.");
+            Shot($"long_{_longShot++:000}");
+        }
+
         if (real < _waitUntil) return;
         float now = Time.time;
         if (ModConfig.SelfTestScope.Value == SelfTestScopeMode.TickProcs && _step < 100) _step = 100;
@@ -508,9 +518,41 @@ internal static partial class VisualSelfTest
                     break;
                 }
 
+                if (ModConfig.SelfTestBurstCaptures.Value)
+                {
+                    // 0.9.28: the screen during a busy stretch (Stefan: whole-screen glitches with Split x3 + Explosion)
+                    _burstShot = 0;
+                    _soakEnd = real + 75f;
+                    _step = 330;
+                    _waitUntil = real + 20f;
+                    break;
+                }
+
                 _step = 301;
                 _waitUntil = real + 75f;
                 break;
+            case 330:
+            {
+                var (splits, ours, leaks) = ProjectileLook.DebugCounts();
+                ModLog.Info($"Visual self-test: burst capture {_burstShot}: {ours} bolt(s) of ours flying, {splits} split, {leaks} still showing the Orb; " +
+                            $"pop shakes {WoundSystem.PopShakes.Allowed} shown, {WoundSystem.PopShakes.Skipped} skipped; split bolts dressed {ProjectileLook.SplitCogs}, pooled restored {ProjectileLook.Restored}; shrunk bolts' cogs hidden {ProjectileLook.TinyHidden}, cog guard hits {CogGuard.Hits}.");
+                Shot($"burst_{_burstShot:00}");
+                if (_burstShot % 4 == 1)
+                {
+                    var sb = ProjectileLook.DebugSplitBolt();
+                    if (sb != null) DebugCapture.CloseUp(_dir, $"splitbolt_{_burstShot:00}", sb.position, SpellConfig.BoltSize.Value * 1.6f);
+                }
+
+                if (++_burstShot >= 16)
+                {
+                    _step = 301;
+                    _waitUntil = _soakEnd;
+                    break;
+                }
+
+                _waitUntil = real + 0.25f;
+                break;
+            }
             case 310:
                 // 0.9.23: a plain (no element) control window before every element, so the run-time drift (enemies get
                 // tougher, less overkill) cancels out: each element is read against the control just before it
@@ -587,7 +629,8 @@ internal static partial class VisualSelfTest
                 _waitUntil = real + 30f;
                 break;
             case 301:
-                ModLog.Info($"Visual self-test: Soak done: {WoundSystem.DebugPopStats()} (grants '{ModConfig.SelfTestGrants.Value}').");
+                ModLog.Info($"Visual self-test: Soak done: {WoundSystem.DebugPopStats()} (grants '{ModConfig.SelfTestGrants.Value}'); " +
+                            $"shrunk bolts' cogs hidden {ProjectileLook.TinyHidden}, cog guard hits {CogGuard.Hits}, split bolts dressed {ProjectileLook.SplitCogs}.");
                 _step = 999;
                 break;
 
@@ -1111,6 +1154,9 @@ internal static partial class VisualSelfTest
     }
 
     private static bool _matrixControl, _matrixControlDone;
+    private static int _burstShot, _longShot;
+    private static float _nextLongShot;
+    private static float _soakEnd;
     private static int _matrixPass;
 
     /// <summary>The Test Kit's name for an element ("Fire", "Fire+Ice", "Earth+Dark"; doubles "Fire+Fire").</summary>

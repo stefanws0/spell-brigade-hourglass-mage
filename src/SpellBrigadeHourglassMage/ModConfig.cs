@@ -91,6 +91,7 @@ internal static class ModConfig
     public static ConfigEntry<int> SelfTestMatrixPasses = null!;
     public static ConfigEntry<string> SelfTestMatrixElements = null!;
     public static ConfigEntry<string> SelfTestGrants = null!, SelfTestVariants = null!;
+    public static ConfigEntry<bool> SelfTestBurstCaptures = null!;
     public static ConfigEntry<bool> SkinCaptures = null!;
     public static ConfigEntry<string> SkinCaptureTour = null!;
     public static ConfigEntry<RigMode> Rig = null!;
@@ -243,6 +244,9 @@ internal static class ModConfig
         SelfTestVariants = cfg.Bind("Debug", "SelfTestVariants", "",
             "Developer check (balance), Soak scope, Test Kit 0.3.24+: red variants granted to the starting attack (slot 0), 'Name=count|Name=count'. " +
             "The attack's variant list is always logged. A leading '~' grants them only after the first control window (that window is the no-reds reference). Empty = none.");
+        SelfTestBurstCaptures = cfg.Bind("Debug", "SelfTestBurstCaptures", false,
+            "Developer check (visual), Soak scope: 20 s into the soak, 16 full-screen captures 0.25 s apart plus close-ups of split bolts, " +
+            "each logged with the flying bolts (ours, splits, ones still showing the Orb) and the pop shakes so far.");
         SelfTestMatrix = cfg.Bind("Debug", "SelfTestMatrix", false,
             "Developer check (balance), Soak scope: instead of one 75 s soak, every element and pair in turn for 30 s (the cogs, their ticks and pops forced to it), " +
             "logged with its run time, so the Test Kit's damage log gives Borrowed Time's damage per element.");

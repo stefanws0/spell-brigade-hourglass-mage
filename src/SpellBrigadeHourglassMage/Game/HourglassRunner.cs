@@ -30,6 +30,14 @@ public class HourglassRunner : MonoBehaviour
         Run("skintour", () => SkinCaptureTour.Tick(real), real);
     }
 
+    /// <summary>0.9.28: after every Update, before the frame is drawn: our bolts' cogs resized, then every cog checked.</summary>
+    public void LateUpdate()
+    {
+        var real = Time.realtimeSinceStartup;
+        Run("bt-late", SpellBrigadeHourglassMage.Spell.ProjectileLook.LateFix, real);
+        Run("cog-guard", SpellBrigadeHourglassMage.Spell.CogGuard.LateCheck, real);
+    }
+
     private static void Run(string key, Action a, float real)
     {
         try

@@ -212,7 +212,7 @@ internal static class CogSync
         bool streaks = BoltTrail.SparkBurst(at + Vector3.up * 0.4f, el, 14, e.Radius);
         BurstFx.Play(at, 1f, (e.Flags & 1) != 0, ElementColorsGame.For(el), sparks: !streaks);
         SpellSound.Pop(at);
-        if ((e.Flags & 2) != 0 && SpellConfig.PopShake.Value)
+        if ((e.Flags & 2) != 0 && SpellConfig.PopShake.Value && WoundSystem.PopShakes.TryShake(Time.unscaledTime))
         {
             try
             {

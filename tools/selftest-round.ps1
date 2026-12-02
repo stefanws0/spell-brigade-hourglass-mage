@@ -49,6 +49,8 @@ param(
     # balance (Test Kit 0.3.24+): red variants for the starting attack, e.g. 'ExtraProjectile=2|Pierce=1'; a leading '~'
     # grants them only after the first control window (that window is the no-reds reference)
     [string]$Variants = '',
+    # visual: 16 full-screen captures 0.25 s apart 20 s into the soak, plus split-bolt close-ups (Debug.SelfTestBurstCaptures)
+    [switch]$BurstCaptures,
     # tuning that STAYS (not put back): Hourglass config values, e.g. 'PopFactor=2;SplitScale=0.4' (set under the lock, game closed)
     [string]$Set = '',
     # balance: every element and pair for 25 s each in one soak (Debug.SelfTestMatrix)
@@ -144,6 +146,7 @@ $text = Set-Key $text 'Debug' 'SelfTestStartLevel' "$StartLevel"
 $text = Set-Key $text 'Debug' 'SelfTestSkin' "$Skin"
 $text = Set-Key $text 'Debug' 'SelfTestGrants' "$Grants"
 $text = Set-Key $text 'Debug' 'SelfTestVariants' "$Variants"
+$text = Set-Key $text 'Debug' 'SelfTestBurstCaptures' ($(if ($BurstCaptures) { 'true' } else { 'false' }))
 $text = Set-Key $text 'Debug' 'SelfTestMatrix' ($(if ($Matrix) { 'true' } else { 'false' }))
 $text = Set-Key $text 'Debug' 'SelfTestMatrixElements' "$MatrixElements"
 $text = Set-Key $text 'Debug' 'SelfTestMatrixPasses' "$MatrixPasses"
@@ -219,7 +222,7 @@ finally {
             $t = [IO.File]::ReadAllText($Cfg)
             foreach ($k in @($armedKeys.Keys)) {
                 $before = $armedKeys[$k][1]
-                $defaults = @{ 'SelfTestMatrixElements' = ''; 'SelfTestMatrixPasses' = '2'; 'SelfTestMatrix' = 'false'; 'SelfTestGrants' = ''; 'SelfTestVariants' = ''; 'SelfTestSkin' = '-1'; 'SelfTestSingleTarget' = 'false'; 'SelfTestCharacter' = '-1'; 'SelfTestStartLevel' = '0' }
+                $defaults = @{ 'SelfTestMatrixElements' = ''; 'SelfTestMatrixPasses' = '2'; 'SelfTestMatrix' = 'false'; 'SelfTestGrants' = ''; 'SelfTestVariants' = ''; 'SelfTestBurstCaptures' = 'false'; 'SelfTestSkin' = '-1'; 'SelfTestSingleTarget' = 'false'; 'SelfTestCharacter' = '-1'; 'SelfTestStartLevel' = '0' }
                 $v = if ($k -in 'VisualSelfTest', 'SelfTestAutoRun') { 'false' } elseif ($null -ne $before) { $before } elseif ($defaults.ContainsKey($k)) { $defaults[$k] } else { $null }
                 if ($null -ne $v) { $t = [regex]::Replace($t, "(?m)^$([regex]::Escape($k)) = .*$", "$k = $v") }
             }

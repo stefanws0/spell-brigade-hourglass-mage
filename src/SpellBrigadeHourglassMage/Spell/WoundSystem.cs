@@ -599,6 +599,9 @@ internal static class WoundSystem
             ModLog.Info(FormattableString.Invariant($"Borrowed Time: pop burst: {damage:0} to {hits.Count} enemy(ies) within {r:0.#} m ({w.Payload.Element})."));
     }
 
+    /// <summary>0.9.28 (Stefan: the whole screen jittered with Split x3 + Explosion): one pop shake per 0.6 s at most.</summary>
+    public static readonly ShakeGate PopShakes = new(0.6f);
+
     private static void Effects(Wound<Refs> w, Vector3 at)
     {
         float r = w.Payload.Cog != null ? w.Payload.Cog.Radius : SpellConfig.StuckSizeMax.Value / 2f;
@@ -606,7 +609,7 @@ internal static class WoundSystem
         BurstFx.Play(at, 1f, WoundMath.Payout(w, _s.Mode) > 0f, w.Payload.Look, sparks: !streaks);
         SpellSound.Pop(at);
         CogSync.HostPop(w.Payload.Enemy, w.Payload.Element, at, r, WoundMath.Payout(w, _s.Mode) > 0f, SpellConfig.PopShake.Value && w.Ticks >= 7);
-        if (SpellConfig.PopShake.Value && w.Ticks >= 7)
+        if (SpellConfig.PopShake.Value && w.Ticks >= 7 && PopShakes.TryShake(Time.unscaledTime))
         {
             try
             {
