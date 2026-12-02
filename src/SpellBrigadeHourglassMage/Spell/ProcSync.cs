@@ -42,6 +42,7 @@ internal static class ProcSync
         Patch(harmony, typeof(CorruptionVisualizer), nameof(CorruptionVisualizer.ShowCorruptionFactor), new[] { typeof(float), typeof(CorruptionState) }, nameof(CorruptionPrefix), "Dark corruption");
         Patch(harmony, typeof(CorruptionVisualizer), nameof(CorruptionVisualizer.PlayHitEffect), new[] { typeof(ElementType) }, nameof(DarkHitPrefix), "Dark hit");
         Patch(harmony, typeof(LightningEffectHandler), nameof(LightningEffectHandler.PlayHitEffect), new[] { typeof(ElementType) }, nameof(LightningHitPrefix), "Lightning hit");
+        Patch(harmony, typeof(ElementEffectExecutor), nameof(ElementEffectExecutor.Execute), new[] { typeof(float), typeof(DamageInfo), typeof(HealthContainer) }, nameof(ExecutePrefix), "Earth and Air (Elements mod)");
     }
 
     private static void Patch(Harmony harmony, Type type, string method, Type[] args, string prefix, string what)
@@ -113,6 +114,36 @@ internal static class ProcSync
 
     private static void LightningHitPrefix(LightningEffectHandler __instance, ElementType element) =>
         Forward(__instance, ProcKind.LightningHit, (ushort)(int)element, 1f, 0f);
+
+    /// <summary>
+    /// 0.9.32 (Elements 0.6.47's look-only API): the host's Earth burst or Air lift from the cogs' hits (the Elements mod
+    /// runs its own on the host from this same call); at most one per enemy per 0.5 s, as the host's own procs.
+    /// </summary>
+    private static void ExecutePrefix(ElementEffectExecutor __instance, DamageInfo damageInfo)
+    {
+        if (_applying || __instance == null || damageInfo == null || !ProcRules.Forward(WoundSystem.IsHost, CogSync.HasClients, ModHit)) return;
+        int el = (int)damageInfo.Element;
+        bool earth = ModPairs.HasEarth(el), air = ModPairs.HasAir(el);
+        if (!earth && !air) return;
+        try
+        {
+            var enemy = __instance.GetComponentInParent<Enemy>();
+            if (enemy == null) return;
+            ulong id = CogSync.NetId(enemy);
+            float now = Time.time;
+            if (earth && ElementCooldown.Allow(id, (byte)ProcKind.EarthBurst, now, 0.5f)) Forward(__instance, ProcKind.EarthBurst, (ushort)el, 1f, 0f);
+            if (air && ElementCooldown.Allow(id, (byte)ProcKind.AirLift, now, 0.5f)) Forward(__instance, ProcKind.AirLift, (ushort)el, AirStrength, 0f);
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("bt-proc-earth", ex, Time.realtimeSinceStartup, 30f);
+        }
+    }
+
+    private static readonly ProcCooldown ElementCooldown = new();
+
+    /// <summary>The Air lift's strength the host is using now (TickProcs' small hop sets it around its call; 1 = a full lift).</summary>
+    public static float AirStrength = 1f;
 
     private static void Forward(Component h, ProcKind kind, ushort element, float x, float amount, bool always = false)
     {
@@ -209,6 +240,10 @@ internal static class ProcSync
                 v.PlayHitEffect((ElementType)e.Element);
                 return true;
             }
+            case ProcKind.EarthBurst:
+                return ElementsVisualsApi.ShowEarth(enemy.gameObject);
+            case ProcKind.AirLift:
+                return ElementsVisualsApi.ShowAir(enemy.gameObject, e.X > 0f ? e.X : 1f);
             case ProcKind.LightningHit:
             {
                 var h = enemy.GetComponentInChildren<LightningEffectHandler>();
@@ -248,4 +283,54 @@ internal static class ProcSync
     }
 
     public static void Clear() => Burning.Clear();
+}
+
+/// <summary>
+/// 0.9.32: the Elements mod's look-only API (0.6.47+: SpellBrigadeElements.ElementsVisuals.ShowEarth / ShowAir), by
+/// reflection (a soft dependency: without it, or with an older Elements, nothing is shown and it is logged once).
+/// </summary>
+internal static class ElementsVisualsApi
+{
+    private static bool _looked;
+    private static MethodInfo? _earth, _air;
+
+    private static void Look()
+    {
+        if (_looked) return;
+        _looked = true;
+        try
+        {
+            var t = Type.GetType("SpellBrigadeElements.ElementsVisuals, SpellBrigadeElements");
+            _earth = t?.GetMethod("ShowEarth", new[] { typeof(GameObject), typeof(float) });
+            _air = t?.GetMethod("ShowAir", new[] { typeof(GameObject), typeof(float) });
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn($"Borrowed Time: the Elements mod's visuals API isn't reachable ({ex.Message}).");
+        }
+
+        ModLog.Info(_earth != null && _air != null
+            ? "Borrowed Time: clients show the cogs' Earth and Air through the Elements mod's ElementsVisuals."
+            : "Borrowed Time: no Elements ElementsVisuals (Elements older than 0.6.47, or not loaded): clients don't see the cogs' Earth and Air.");
+    }
+
+    public static bool ShowEarth(GameObject enemy) => Call(enemy, 0f, true);
+
+    public static bool ShowAir(GameObject enemy, float strength) => Call(enemy, strength, false);
+
+    private static bool Call(GameObject enemy, float value, bool earth)
+    {
+        Look();
+        var method = earth ? _earth : _air;
+        if (method == null || enemy == null) return false;
+        try
+        {
+            return method.Invoke(null, new object[] { enemy, value }) is true;
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("bt-elements-visuals", ex, Time.realtimeSinceStartup, 30f);
+            return false;
+        }
+    }
 }

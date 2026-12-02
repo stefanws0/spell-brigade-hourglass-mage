@@ -130,6 +130,23 @@ public enum ProcKind : byte
     DarkFactor = 5,
     DarkHit = 6,
     LightningHit = 7,
+    EarthBurst = 8,
+    AirLift = 9,
+}
+
+/// <summary>0.9.32: at most one forwarded effect per key (enemy and kind) per <c>gap</c> seconds. Pure, tested.</summary>
+public sealed class ProcCooldown
+{
+    private readonly System.Collections.Generic.Dictionary<(ulong, byte), float> _at = new();
+
+    public bool Allow(ulong enemy, byte kind, float now, float gap)
+    {
+        var key = (enemy, kind);
+        if (_at.TryGetValue(key, out var last) && now >= last && now - last < gap) return false;
+        if (_at.Count > 1024) _at.Clear();
+        _at[key] = now;
+        return true;
+    }
 }
 
 /// <summary>0.9.32: when the host sends a corruption look's new factor (it changes every frame while it decays). Pure, tested.</summary>

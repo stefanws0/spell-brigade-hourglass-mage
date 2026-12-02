@@ -284,10 +284,12 @@ internal static class TickProcs
             try
             {
                 _scaleSet.Invoke(null, new object[] { 0.4f * s, true });
+                ProcSync.AirStrength = 0.4f * s; // 0.9.32: clients show the same small hop
                 exec.Execute(dmg, info, hc);
             }
             finally
             {
+                ProcSync.AirStrength = 1f;
                 _scaleReset.Invoke(null, null);
             }
         });

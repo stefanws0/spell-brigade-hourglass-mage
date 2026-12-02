@@ -30,6 +30,10 @@ public static class ModPairs
     public static bool HasLightning(int element) =>
         element is 3 or 4 or 5 or 9 or 14 or 18 || Halves(element) is { } h && (h.First == 3 || h.Second == 3);
 
+    /// <summary>0.9.32: makes an Air lift (Air, Air + Air, an Air pair, Earth + Air).</summary>
+    public static bool HasAir(int element) =>
+        element is Air or AirDouble || Halves(element) is { } h && (h.First == Air || h.Second == Air);
+
     /// <summary>Makes Earth cracks (Earth, Earth + Earth, an Earth pair, Earth + Air).</summary>
     public static bool HasEarth(int element) =>
         element is Earth or EarthDouble || Halves(element) is { } h && (h.First == Earth || h.Second == Earth);

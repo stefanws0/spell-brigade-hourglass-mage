@@ -7,7 +7,8 @@
   them too: Acid poison and weaken, Ice chill and freeze (applied to the client's copy; no damage), the Fire burn's look
   (not its damage ticks), the Dark corruption's look and hit flash (the client's copy never turns on other enemies; a
   corrupting kill was networked already), and the Lightning hit flash on each struck enemy (the bounce lines stay the
-  host's). Combos use the same effects. The Elements mod's Earth and Air need a change in that mod (see its notes).
+  host's). Combos use the same effects. The Elements mod's Earth bursts and Air lifts from the cogs' hits show on
+  clients through that mod's look-only ElementsVisuals (Elements 0.6.47 or newer; at most one per enemy per 0.5 s).
 - Perf (the friend's laptop should host; tonight's Perf Probe: 5.0 MB/s of game-side garbage from Hourglass, a 98 ms
   first-bolt hitch, searches of every loaded object): shader properties by cached id (each by-name call made a new
   game-side string, thousands a second over the cogs), no lists or delegates made per frame, the game's lists walked
