@@ -53,4 +53,19 @@ public class SkinAssetTests
             Assert.Equal(386, (im[20] << 24) | (im[21] << 16) | (im[22] << 8) | im[23]);
         }
     }
+
+    /// <summary>0.8.17: the repainted thumbnails keep the game's sprite sizes: locked 416x386, in-run 256x256.</summary>
+    [Fact]
+    public void LockedAndInRunPortraitsHaveTheGamesSizes()
+    {
+        foreach (var s in Skins.All)
+        {
+            foreach (var (file, w, h) in new[] { (s.PortraitLockedFile, 416, 386), (s.PortraitGameplayFile, 256, 256) })
+            {
+                var im = File.ReadAllBytes(Path.Combine(HgmMeshTests.RepoRoot(), "assets", file));
+                Assert.Equal(w, (im[16] << 24) | (im[17] << 16) | (im[18] << 8) | im[19]);
+                Assert.Equal(h, (im[20] << 24) | (im[21] << 16) | (im[22] << 8) | im[23]);
+            }
+        }
+    }
 }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.17
+
+- New outfit thumbnails for the Pocket Watch, Candle Clock and Cuckoo Clock, painted in the vanilla wizards' thumbnail
+  style (Stefan: "badges ... generated in chat"): a tight head-and-shoulders crop on a painted diagonal gradient with
+  chunky shapes and dark painted outlines, each skin its own background (teal-blue, plum, forest green), as the
+  vanilla skins have. The old ones were small 3D renders on the Sandglass's purple. Painted in ChatGPT from the
+  skins' renders with vanilla thumbnails as the style reference (art/thumbnails/*_painting.jpg), with 8 % less
+  saturation; the locked thumbnails are flat black silhouettes (from ChatGPT mattes, art/thumbnails/*_matte.jpg) on
+  the vanilla locked backdrop's charcoal, and the in-run portraits the face's square
+  (tools/make_skin_thumbnails.py). Sizes as the game's sprites: 416x386, 416x386, 256x256.
+- The Sandglass's thumbnails (outfit/select and in-run) have 12 % less saturation (mean 0.69 to 0.60; the vanilla
+  skins' median is 0.63), tools/thumb_saturation.py.
+
 ## 0.8.16
 
 - Pocket Watch: the watch chain follows the head through the Flip. The head turns 180 degrees against the chest there;
