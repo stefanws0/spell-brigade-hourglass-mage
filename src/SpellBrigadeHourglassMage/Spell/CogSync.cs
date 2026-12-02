@@ -138,14 +138,22 @@ internal static class CogSync
     public static bool HasClients => ModClients.Count > 0;
 
     /// <summary>0.9.31: a damage number the host showed for a hit the clients can't see (<see cref="DamagePopupSync"/>).</summary>
-    public static void HostDamage(ulong id, ulong owner, float display, float effective, ElementType element, bool crit, byte popupType)
+    /// <param name="hostOnly">0.9.32: a hit only the host simulates (Flags bit 1): the client plays its crit sound.</param>
+    public static void HostDamage(ulong id, ulong owner, float display, float effective, ElementType element, bool crit, byte popupType, bool hostOnly)
     {
         if (ModClients.Count == 0 || PendingTicks.Count > 512) return;
         PendingTicks.Add(new CogEvent
         {
             Kind = CogEventKind.Damage, Enemy = id, Owner = owner, Radius = display, X = effective, Element = (ushort)(int)element,
-            Flags = (byte)(crit ? 1 : 0), Fill = popupType,
+            Flags = (byte)((crit ? 1 : 0) | (hostOnly ? 2 : 0)), Fill = popupType,
         });
+    }
+
+    /// <summary>0.9.32: an element effect of the cogs' own hits (<see cref="ProcSync"/>), for the clients' copies.</summary>
+    public static void HostProc(ulong id, byte kind, float duration, float amount)
+    {
+        if (ModClients.Count == 0 || PendingTicks.Count > 512) return;
+        PendingTicks.Add(new CogEvent { Kind = CogEventKind.Proc, Enemy = id, Element = 6, Flags = kind, X = duration, Radius = amount });
     }
 
     // ------------------------------------------------------------------ ally cogs (0.9.31): owner <-> host
@@ -415,6 +423,7 @@ internal static class CogSync
                     case CogEventKind.Flight: ShowFlight(e); break;
                     case CogEventKind.Tick: ShowTick(e); break;
                     case CogEventKind.Damage: DamagePopupSync.Show(e, EnemyTransform(e.Enemy)); break;
+                    case CogEventKind.Proc: ProcSync.Show(e, EnemyTransform(e.Enemy)); break;
                 }
 
             Cogs.Apply(events, full, Create, c => c.Vanish());

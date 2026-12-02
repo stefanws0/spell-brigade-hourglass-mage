@@ -9,6 +9,13 @@
 - Fix (the same log: ~370 pairs of "Particle Velocity curves must all be in the same mode" and the Orbital one per
   session): Last Grain's orbiting sand set only Y of its velocity and orbital velocity as a random range; X and Z are
   now the same mode (0..0), so the look is unchanged. Needs the VFX bundle rebuilt from the Unity project.
+- Fix (Stefan as a joined client: "acid didn't trigger on chained cogs' mobs"): the cogs' own hits (small hits, pops,
+  Chain arrivals) are dealt on the host alone, and the game's Acid effect is local to each machine, so a client never
+  saw it on mobs only the cogs hit. The host now forwards each Acid poison and weaken of those hits; the client applies
+  it to its copy (look only; health stays the host's). Cog sync protocol 3: host and clients need 0.9.32.
+- Fix (same session: "sounded like it missed some sounds"): the game's crit sound for the cogs' own hits played only
+  on the host (it sits inside the game's damage path). Clients now play the same game sound when the crit's damage
+  number arrives.
 
 ## 0.9.31
 

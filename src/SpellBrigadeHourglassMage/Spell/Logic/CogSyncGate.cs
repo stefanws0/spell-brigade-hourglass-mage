@@ -119,6 +119,14 @@ public sealed class NetIdIndex<T> where T : class
     public T? Get(ulong id) => _map.TryGetValue(id, out var t) ? t : null;
 }
 
+/// <summary>0.9.32: when the host forwards an element effect to clients. Pure, tested.</summary>
+public static class ProcRules
+{
+    /// <param name="modHit">The effect comes from the mod's own hit (a cog's small hit or proc, a pop, a Chain arrival):
+    /// those run on the host alone; a bolt's own hit is simulated (and shown) on every machine.</param>
+    public static bool Forward(bool isHost, bool hasClients, bool modHit) => isHost && hasClients && modHit;
+}
+
 /// <summary>0.9.31: which damage numbers the host forwards to clients (Net.ClientDamageNumbers). Pure, tested.</summary>
 public static class PopupRules
 {

@@ -21,6 +21,7 @@ internal static class BorrowedTime
         DamageHook.Install(harmony);
         AllyHitHook.Install(harmony);
         DamagePopupSync.Install(harmony);
+        ProcSync.Install(harmony);
         DotGuard.Install(harmony);
         CogHitGuard.Install(harmony);
         VariantDetailsGuard.Install(harmony);

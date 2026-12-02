@@ -18,7 +18,8 @@ internal static class DamagePopupSync
 {
     private const string Label = "EnemyHealthContainer.ShowDamagePopup(HealthRemovalData, DamageInfo)";
     private static bool _showing;
-    private static int _sent, _shown;
+    private static int _sent, _shown, _critSounds;
+    private static float _lastCrit = -10f;
 
     public static void Install(Harmony harmony)
     {
@@ -59,7 +60,7 @@ internal static class DamagePopupSync
             if (enemy == null) return;
             CogSync.HostDamage(CogSync.NetId(enemy), player != null ? player.OwnerClientId : NetworkManager.ServerClientId, healthRemovalData.DisplayDamage,
                 healthRemovalData.EffectiveDamage, damageInfo != null ? damageInfo.Element : ElementType.None, healthRemovalData.IsCritical,
-                (byte)(int)healthRemovalData.DamagePopupType);
+                (byte)(int)healthRemovalData.DamagePopupType, hostOnly);
             if (_sent++ == 0) ModLog.Info("Borrowed Time: first damage number sent to clients.");
         }
         catch (Exception ex)
@@ -94,6 +95,19 @@ internal static class DamagePopupSync
             }
 
             if (_shown++ == 0) ModLog.Info("Borrowed Time: first damage number from the host shown.");
+
+            // 0.9.32 (Stefan, client: "sounded like it missed some sounds"): the game plays its crit sound inside its
+            // own damage path (HealthContainer.RemoveHealth -> soundPlayer.criticalHitSound), so a crit of the cogs' own
+            // hits (dealt on the host alone) only sounded on the host. The client plays the same game sound for them.
+            if ((e.Flags & 3) == 3 && SpellConfig.Sounds.Value && SoundGate.Allow(ref _lastCrit, Time.time, 0.05f))
+            {
+                var sp = hc.soundPlayer;
+                if (sp != null)
+                {
+                    sp.PlayCriticalHitSound();
+                    if (_critSounds++ == 0) ModLog.Info("Borrowed Time: first crit sound for a host-only hit played.");
+                }
+            }
         }
         catch (Exception ex)
         {

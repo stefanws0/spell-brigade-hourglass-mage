@@ -34,7 +34,7 @@ public class CoopSync931Tests
         var back = CogSyncCodec.Decode(CogSyncCodec.Encode(new[] { tick }, false));
         Assert.NotNull(back);
         Assert.Equal(tick, back!.Value.Events[0]);
-        Assert.Equal(2, CogSyncCodec.Protocol);
+        Assert.Equal(3, CogSyncCodec.Protocol);
         Assert.False(CogSyncCodec.IsCompatibleHello(new byte[] { 1 })); // a 0.9.30 client: no cogs, nothing breaks
     }
 
@@ -253,5 +253,31 @@ public class CoopSync931Tests
         Assert.True(PopupRules.Send(ClientDamageNumbers.All, hostOnly: false, bolt: true));
         Assert.False(PopupRules.Send(ClientDamageNumbers.All, hostOnly: false, bolt: false)); // other spells: never
         Assert.False(PopupRules.Send(ClientDamageNumbers.Off, hostOnly: true, bolt: true));
+    }
+
+    [Fact]
+    public void AnAcidProcRoundTrips()
+    {
+        var p = new CogEvent { Kind = CogEventKind.Proc, Enemy = 91, Element = 6, Flags = 1, X = 3.5f, Radius = 0.25f };
+        var back = CogSyncCodec.Decode(CogSyncCodec.Encode(new[] { p }, false));
+        Assert.Equal(p, back!.Value.Events[0]);
+    }
+
+    [Fact]
+    public void ADamageNumberKeepsItsHostOnlyFlag()
+    {
+        // 0.9.32: bit 1 marks a hit only the host simulates (the client plays its crit sound)
+        var d = new CogEvent { Kind = CogEventKind.Damage, Enemy = 5, Owner = 0, Radius = 80f, X = 80f, Element = 6, Flags = 3, Fill = 0 };
+        var back = CogSyncCodec.Decode(CogSyncCodec.Encode(new[] { d }, false))!.Value.Events[0];
+        Assert.Equal(3, back.Flags & 3);
+    }
+
+    [Fact]
+    public void OnlyTheModsOwnAcidGoesToClients()
+    {
+        Assert.True(ProcRules.Forward(isHost: true, hasClients: true, modHit: true));   // a cog's proc, a pop, a Chain arrival
+        Assert.False(ProcRules.Forward(isHost: true, hasClients: true, modHit: false)); // a bolt: every machine applies its own
+        Assert.False(ProcRules.Forward(isHost: true, hasClients: false, modHit: true));
+        Assert.False(ProcRules.Forward(isHost: false, hasClients: true, modHit: true));
     }
 }

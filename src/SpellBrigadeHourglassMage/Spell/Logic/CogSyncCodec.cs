@@ -31,6 +31,13 @@ public enum CogEventKind : byte
     /// X = the effective damage, Element, Flags (bit 0 a crit), Fill = the game's popup type.
     /// </summary>
     Damage = 6,
+
+    /// <summary>
+    /// 0.9.32: an element effect the cogs' own hits put on an enemy on the host (they are local to each machine): the
+    /// client applies it to its copy. Element = the effect (6 Acid), Flags = which call (0 poison, 1 weaken),
+    /// X = duration, Radius = amount.
+    /// </summary>
+    Proc = 7,
 }
 
 /// <summary>Which damage numbers the host sends its clients (Net.ClientDamageNumbers).</summary>
@@ -75,8 +82,8 @@ public struct CogEvent
 /// </summary>
 public static class CogSyncCodec
 {
-    /// <summary>2 (0.9.31): the Tick event; a Stick plants the cog at once.</summary>
-    public const byte Protocol = 2;
+    /// <summary>2 (0.9.31): the Tick event; a Stick plants the cog at once. 3 (0.9.32): the Proc event.</summary>
+    public const byte Protocol = 3;
     public const int MaxEvents = 1024;
 
     public static byte[] Encode(IReadOnlyList<CogEvent> events, bool fullSnapshot)
@@ -115,6 +122,9 @@ public static class CogSyncCodec
                     break;
                 case CogEventKind.Damage:
                     w.Write(e.Enemy); w.Write(e.Owner); w.Write(e.Radius); w.Write(e.X); w.Write(e.Element); w.Write(e.Flags); w.Write(e.Fill);
+                    break;
+                case CogEventKind.Proc:
+                    w.Write(e.Enemy); w.Write(e.Element); w.Write(e.Flags); w.Write(e.X); w.Write(e.Radius);
                     break;
                 default:
                     throw new ArgumentException($"unknown cog event kind {(int)e.Kind}");
@@ -165,6 +175,9 @@ public static class CogSyncCodec
                     case CogEventKind.Damage:
                         e.Enemy = r.ReadUInt64(); e.Owner = r.ReadUInt64(); e.Radius = r.ReadSingle(); e.X = r.ReadSingle();
                         e.Element = r.ReadUInt16(); e.Flags = r.ReadByte(); e.Fill = r.ReadByte();
+                        break;
+                    case CogEventKind.Proc:
+                        e.Enemy = r.ReadUInt64(); e.Element = r.ReadUInt16(); e.Flags = r.ReadByte(); e.X = r.ReadSingle(); e.Radius = r.ReadSingle();
                         break;
                     default:
                         return null;
