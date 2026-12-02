@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.9.31
+
+- New (Stefan): **friendly-fire cogs.** With friendly fire on, a Borrowed Time bolt that hurts a teammate sticks a cog
+  in them like in an enemy: it records (teammates' spell hits on them are ticks), deals its small hits, grows with
+  Borrowed Time hits and pops for what an enemy's cog would. The damage is the game's own friendly-fire hit, dealt on
+  the teammate's own game through their hitbox (the friendly-fire multiplier, armour and dodge apply). Only real
+  friendly-fire damage plants one: with friendly fire off, or when the bolt heals teammates instead (the "heals
+  instead" red), nothing changes. Never on Horatio himself. The reds (Chain, Explosion, Overkill, Haste) and the
+  element tick effects stay enemy-only. Setting BorrowedTime.Wound.AllyCog (on).
+- Co-op fixes (Stefan as the joining client: cogs lagged behind hits, a hit on a second enemy showed its cog over the
+  first, Dark's ticks weren't visible):
+  - Clients map a cog to the live enemy with that network id. A pooled enemy that is inactive or despawned keeps its
+    old id in the game's enemy list and no longer wins over the enemy that has the id now; a cog whose enemy is gone
+    on the client is dropped after 0.75 s.
+  - A Stick plants the client's cog at once, instead of at the next state message.
+  - Each recorded tick, size step and small hit is sent as a small event: the client's cog pulses and fills with it,
+    and small hits (Dark's corruption ticks among them) throw a few sparks in the element's colour.
+  - Less network traffic (Stefan's co-op ran on an Epic relay): the full cog state went to every client 10 times a
+    second, reliably. Now plants, pops and flights go reliably the frame they happen, ticks go unreliably (batched,
+    at most 10 a second), and the full state only goes when something changed that no event said (at most 5 a
+    second), as a keep-alive every 1.5 s, or not at all without cogs. Simulated fight (~16 cogs at a time): about
+    5,400 bytes/s per client before, 820 after. Setting Net.CogSyncMode (Delta; Legacy = the old way).
+  - Damage numbers for clients (Stefan hosting: the joining player missed numbers): the game shows on each machine
+    only the hits that machine simulates, and the cogs' hits (small hits, pops, Chain arrivals, Explosion, Lightning
+    ricochets, element procs) happen on the host alone. The host now sends each number it shows for such a hit and the
+    client shows it through the game's own popup on its copy of the enemy. Setting Net.ClientDamageNumbers (Mod; All
+    also sends the bolts' hits, which clients may then see twice; Off).
+  - The cog sync's protocol is now 2: every player in a lobby needs 0.9.31.
+
 ## 0.9.30
 
 - Store page only: the description now names the four skins and the +3 XP gain passive. Nothing changed in the mod itself.

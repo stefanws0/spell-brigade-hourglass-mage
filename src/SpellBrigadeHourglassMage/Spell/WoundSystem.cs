@@ -308,7 +308,11 @@ internal static class WoundSystem
         {
             int before = w.Size;
             w.Size = CogSize.Grow(w.Size, MaxSize(owner));
-            if (w.Size > before) w.Payload.Cog?.Hit();
+            if (w.Size > before)
+            {
+                w.Payload.Cog?.Hit();
+                CogSync.HostTick(w.Payload.Enemy, w.Payload.Element, FillOf(w), dot: false); // 0.9.31: clients see it grow
+            }
         }
 
         // 0.9.23: the thrown cog bounces on, enemy to enemy (each bounce a hit: a cog or a size step)
@@ -363,6 +367,7 @@ internal static class WoundSystem
         float weight = CoopRules.TickWeight(player, w.Owner, SpellConfig.OtherPlayerTickWeight.Value);
         if (!Book.Record(w.Enemy, lost, _s.Mode, _s.WoundRecord, _s.MaxTicks, weight)) return;
         w.Payload.Cog?.Hit();
+        CogSync.HostTick(w.Payload.Enemy, w.Payload.Element, FillOf(w), dot: false);
         w.Payload.TicksBy[kind] = (w.Payload.TicksBy.TryGetValue(kind, out var had) ? had : 0) + 1;
         LogFeed(w);
         if (SpellConfig.VerboseLog.Value)
@@ -394,12 +399,44 @@ internal static class WoundSystem
 
     private static int _loggedDots;
 
+    /// <summary>0.9.31: a cog's small hit now (also the ally cogs'): the DotMode's share of its tick damage, by size, run and element.</summary>
+    public static float DotAmountOf<T>(Wound<T> w, ElementType element) =>
+        WoundMath.DotDamage(_s.DotMode, w.TickDamage * w.Scale, _s.DotFraction, w.Ticks)
+        * CogSize.TickMultiplier(w.Size, SpellConfig.TickDamagePerSize.Value) // 0.9.23: bigger cogs tick harder
+        * LateScale() // and everything grows late in the run
+        * ElementFactor(element); // per-element balance
+
+    /// <summary>0.9.31: a cog's pop now (also the ally cogs'): its recording with the floor, by run and element.</summary>
+    public static float PopAmountOf<T>(Wound<T> w, ElementType element, bool arcCog)
+    {
+        int floor = WoundMath.FloorAt(Math.Min(_s.MaxTicks, SpellConfig.PopMinTicks.Value), PartyLevel(),
+            SpellConfig.PopFloorFullUntilLevel.Value, SpellConfig.PopFloorGoneAtLevel.Value);
+        // 0.9.29: a Chain bounce's cog (not a Lightning arc's) keeps ChainPopFloor of the first pop's floor
+        int bounceFloor = arcCog ? 0 : (int)Math.Round(floor * Math.Max(0f, SpellConfig.ChainPopFloor.Value), MidpointRounding.AwayFromZero);
+        return WoundMath.PopAmount(w, _s.Mode, floor, bounceFloor) * WoundMath.PopShare(_s.DotMode) * SpellConfig.PopFactor.Value * LateScale() * ElementFactor(element);
+    }
+
+    /// <summary>0.9.31: how full a cog looks (ticks or recording, or its size), 0..1.</summary>
+    public static float FillOf<T>(Wound<T> w) =>
+        VisualSelfTest.DebugFill ?? Math.Max(WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp), CogSize.Fill(w.Size, MaxSize(w.Owner)));
+
+    /// <summary>0.9.31: how long a fresh cog of <paramref name="owner"/> lasts (Wound.Duration by his LifeTime stat).</summary>
+    public static float DurationFor(ulong owner)
+    {
+        var (lifeNow, lifeBase) = Horatios.Stat(Horatios.Get(owner), StatType.LifeTime);
+        return BorrowedTimeMath.ScaleByStat(_s.WoundDuration, lifeNow, lifeBase);
+    }
+
+    /// <summary>0.9.31: a tick's worth for a fresh cog of <paramref name="owner"/> (the host spell's damage now).</summary>
+    public static float TickDamageFor(ulong owner)
+    {
+        var identity = Horatios.Get(owner);
+        return identity?.stats != null ? identity.stats.GetSpellValue(Horatios.Host, StatType.Damage) : 0f;
+    }
+
     private static void Dot(Wound<Refs> w)
     {
-        float dmg = WoundMath.DotDamage(_s.DotMode, w.TickDamage * w.Scale, _s.DotFraction, w.Ticks)
-                    * CogSize.TickMultiplier(w.Size, SpellConfig.TickDamagePerSize.Value) // 0.9.23: bigger cogs tick harder
-                    * LateScale() // and everything grows late in the run
-                    * ElementFactor(w.Payload.Element); // per-element balance
+        float dmg = DotAmountOf(w, w.Payload.Element);
         var hc = w.Payload.Health;
         var hb = w.Payload.Hitbox ?? HitboxOf(hc, w.Payload.Enemy);
         var id = Horatios.Get(w.Owner);
@@ -413,6 +450,7 @@ internal static class WoundSystem
             dotInfo.CriticalChance = CogSize.AddChance(dotInfo.CriticalChance, CogSize.CritBonus(w.Size, SpellConfig.CritPerSize.Value));
             Strike(hb, hc, dotInfo);
             w.Payload.LastTick = dmg;
+            CogSync.HostTick(w.Payload.Enemy, w.Payload.Element, FillOf(w), dot: true);
             // 0.9.6: and the tick's mini element effect, growing with the fill (TickProcs)
             if (SpellConfig.TickProcs.Value && Alive(hc)) TickProcs.Run(w, dmg, w.Owner, id.Stats, _s.MaxTicks, Time.time);
         }
@@ -485,11 +523,7 @@ internal static class WoundSystem
     /// <summary>The recording as one hit of the cast's element on <paramref name="target"/>.</summary>
     private static void Payout(Wound<Refs> w, HealthContainer target, Enemy? targetEnemy, Vector3 at)
     {
-        int floor = WoundMath.FloorAt(Math.Min(_s.MaxTicks, SpellConfig.PopMinTicks.Value), PartyLevel(),
-            SpellConfig.PopFloorFullUntilLevel.Value, SpellConfig.PopFloorGoneAtLevel.Value);
-        // 0.9.29: a Chain bounce's cog (not a Lightning arc's) keeps ChainPopFloor of the first pop's floor
-        int bounceFloor = w.Payload.ArcCog ? 0 : (int)Math.Round(floor * Math.Max(0f, SpellConfig.ChainPopFloor.Value), MidpointRounding.AwayFromZero);
-        float amount = WoundMath.PopAmount(w, _s.Mode, floor, bounceFloor) * WoundMath.PopShare(_s.DotMode) * SpellConfig.PopFactor.Value * LateScale() * ElementFactor(w.Payload.Element);
+        float amount = PopAmountOf(w, w.Payload.Element, w.Payload.ArcCog);
         if (amount <= 0f || !Alive(target)) return;
         _pops++;
         _popTicks += w.Ticks;
@@ -910,10 +944,10 @@ internal static class WoundSystem
             if (e == null || cog == null) continue;
             var at = cog.Position;
             var off = at - e.transform.position;
-            float fill = VisualSelfTest.DebugFill ?? Math.Max(WoundMath.Fill(w, _s.Mode, _s.MaxTicks, _s.GrowAtFractionOfMaxHp), CogSize.Fill(w.Size, MaxSize(w.Owner)));
+            float fill = FillOf(w);
             into.Add(new CogEvent
             {
-                Kind = CogEventKind.State, Enemy = e.NetworkObjectId, Element = (ushort)(int)w.Payload.Element, Fill = CogEvent.FillByte(fill),
+                Kind = CogEventKind.State, Enemy = CogSync.NetId(e), Element = (ushort)(int)w.Payload.Element, Fill = CogEvent.FillByte(fill),
                 OffX = off.x, OffY = off.y, OffZ = off.z, X = at.x, Y = at.y, Z = at.z,
             });
         }

@@ -83,6 +83,9 @@ internal static class SpellConfig
     public static ConfigEntry<float> EarthTickCooldown = null!, TickNearFullAt = null!;
     public static ConfigEntry<int> LightningTickBounces = null!;
     public static ConfigEntry<float> OtherPlayerTickWeight = null!;
+    public static ConfigEntry<bool> AllyCog = null!;
+    public static ConfigEntry<CogSyncMode>? CogSyncModeSetting;
+    public static ConfigEntry<ClientDamageNumbers>? ClientDamageNumbersSetting;
     public static ConfigEntry<float> TickProcEvery = null!, TickPairFactor = null!, PopFactor = null!, PopBurstFactor = null!, PopBurstRadius = null!;
     public static ConfigEntry<bool> Sounds = null!;
     public static ConfigEntry<bool> PopShake = null!;
@@ -165,6 +168,12 @@ internal static class SpellConfig
             new ConfigDescription("0.9.22: the pop pays this x its ticks x the cog's damage (paying for the loosened tick procs).", new AcceptableValueRange<float>(0f, 3f)));
         OtherPlayerTickWeight = cfg.Bind(W, "OtherPlayerTickWeight", 0.5f,
             new ConfigDescription("0.9.22 co-op: how much of a tick a teammate's hit adds to a cog (1 = a whole tick, as the owner's own hits). Part ticks add up.", new AcceptableValueRange<float>(0f, 1f)));
+        AllyCog = cfg.Bind(W, "AllyCog", true,
+            "0.9.31 co-op: with friendly fire on, a Borrowed Time bolt that hurts a teammate sticks a cog in them like in an enemy (it records, ticks and pops on them through the game's friendly-fire damage). With friendly fire off, or when the bolt heals teammates instead, nothing changes. Never on Horatio himself.");
+        ClientDamageNumbersSetting = cfg.Bind("Net", "ClientDamageNumbers", ClientDamageNumbers.Mod,
+            "0.9.31 co-op (host): damage numbers for clients. The game shows a number on each machine for the hits that machine simulates; the cogs' own hits (small hits, pops, Chain arrivals, Explosion, element procs) happen only on the host, so their numbers are sent. Mod: those. All: also every Borrowed Time bolt hit as the host saw it (clients may see some twice). Off: none.");
+        CogSyncModeSetting = cfg.Bind("Net", "CogSyncMode", CogSyncMode.Delta,
+            "0.9.31: how the host sends the stuck cogs to clients. Delta: plants and pops at once, ticks as small unreliable events, the full state only when it changed (at most 5 a second, a keep-alive every 1.5 s, nothing without cogs). Legacy: the full state 10 times a second, reliable (0.9.22-0.9.30).");
         TickProcMin = cfg.Bind(W, "TickProcMin", 1.0f,
             new ConfigDescription("The tick procs' strength at an empty cog (x the small hit's damage). 0.9.22: 1 = full strength from the first tick (was 0.5).", new AcceptableValueRange<float>(0f, 3f)));
         TickProcMax = cfg.Bind(W, "TickProcMax", 1.0f,

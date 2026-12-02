@@ -18,6 +18,31 @@ public enum CogEventKind : byte
 
     /// <summary>A cog flying for show to an enemy (Chain bounce, Overkill jump, +1 cog).</summary>
     Flight = 4,
+
+    /// <summary>
+    /// 0.9.31: a cog recorded a tick or dealt its small hit (Flags: bit 0 a damage-over-time hit): the client pulses it,
+    /// sets its fill and shows the tick (Dark's corruption ticks weren't visible on clients). Visual only.
+    /// </summary>
+    Tick = 5,
+
+    /// <summary>
+    /// 0.9.31: a damage number the host showed for a hit only the host deals (the cogs' small hits, pops, bounces,
+    /// bursts, procs): the client shows the game's own popup for it. Enemy, Owner (the player), Radius = the number,
+    /// X = the effective damage, Element, Flags (bit 0 a crit), Fill = the game's popup type.
+    /// </summary>
+    Damage = 6,
+}
+
+/// <summary>Which damage numbers the host sends its clients (Net.ClientDamageNumbers).</summary>
+public enum ClientDamageNumbers
+{
+    Off,
+
+    /// <summary>The hits only the host deals (the mod's cogs: small hits, pops, Chain arrivals, Explosion, procs).</summary>
+    Mod,
+
+    /// <summary>Those, and every hit of a Horatio's bolt as the host saw it (clients may then see some twice).</summary>
+    All,
 }
 
 /// <summary>One cog-sync event. Positions are world space; Offset is the cog's place relative to its enemy.</summary>
@@ -25,12 +50,15 @@ public struct CogEvent
 {
     public CogEventKind Kind;
     public ulong Enemy;
+
+    /// <summary>Damage: the player whose hit it was.</summary>
+    public ulong Owner;
     public ushort Element;
     public byte Fill;
     public float OffX, OffY, OffZ;
     public float X, Y, Z;
 
-    /// <summary>Pop: bit 0 paid something, bit 1 shake. Flight: 0 Chain, 1 Overkill, 2 +1 cog.</summary>
+    /// <summary>Pop: bit 0 paid something, bit 1 shake. Flight: 0 Chain, 1 Overkill, 2 +1 cog. Tick: bit 0 a small hit.</summary>
     public byte Flags;
 
     /// <summary>Pop: the cog's radius.</summary>
@@ -47,7 +75,8 @@ public struct CogEvent
 /// </summary>
 public static class CogSyncCodec
 {
-    public const byte Protocol = 1;
+    /// <summary>2 (0.9.31): the Tick event; a Stick plants the cog at once.</summary>
+    public const byte Protocol = 2;
     public const int MaxEvents = 1024;
 
     public static byte[] Encode(IReadOnlyList<CogEvent> events, bool fullSnapshot)
@@ -80,6 +109,12 @@ public static class CogSyncCodec
                 case CogEventKind.Flight:
                     w.Write(e.Enemy); w.Write(e.Flags);
                     w.Write(e.X); w.Write(e.Y); w.Write(e.Z);
+                    break;
+                case CogEventKind.Tick:
+                    w.Write(e.Enemy); w.Write(e.Element); w.Write(e.Fill); w.Write(e.Flags);
+                    break;
+                case CogEventKind.Damage:
+                    w.Write(e.Enemy); w.Write(e.Owner); w.Write(e.Radius); w.Write(e.X); w.Write(e.Element); w.Write(e.Flags); w.Write(e.Fill);
                     break;
                 default:
                     throw new ArgumentException($"unknown cog event kind {(int)e.Kind}");
@@ -124,6 +159,13 @@ public static class CogSyncCodec
                         e.Enemy = r.ReadUInt64(); e.Flags = r.ReadByte();
                         e.X = r.ReadSingle(); e.Y = r.ReadSingle(); e.Z = r.ReadSingle();
                         break;
+                    case CogEventKind.Tick:
+                        e.Enemy = r.ReadUInt64(); e.Element = r.ReadUInt16(); e.Fill = r.ReadByte(); e.Flags = r.ReadByte();
+                        break;
+                    case CogEventKind.Damage:
+                        e.Enemy = r.ReadUInt64(); e.Owner = r.ReadUInt64(); e.Radius = r.ReadSingle(); e.X = r.ReadSingle();
+                        e.Element = r.ReadUInt16(); e.Flags = r.ReadByte(); e.Fill = r.ReadByte();
+                        break;
                     default:
                         return null;
                 }
@@ -162,6 +204,16 @@ public sealed class CogRegistry<T> where T : class
     }
 
     private readonly Dictionary<ulong, Entry> _cogs = new();
+    private readonly Dictionary<ulong, float> _poppedAt = new();
+
+    /// <summary>
+    /// 0.9.31: for this many seconds after a pop, a snapshot's State for that enemy is ignored (a snapshot sent before
+    /// the pop can arrive after it on the unreliable channel); a new Stick lifts it. 0 = off.
+    /// </summary>
+    public float PopGuard;
+
+    /// <summary>The caller's clock (set before Apply / Take / Plant).</summary>
+    public float Now;
 
     public int Count => _cogs.Count;
 
@@ -181,6 +233,7 @@ public sealed class CogRegistry<T> where T : class
         foreach (var ev in events)
         {
             if (ev.Kind != CogEventKind.State) continue;
+            if (Guarded(ev.Enemy)) continue;
             seen?.Add(ev.Enemy);
             if (_cogs.TryGetValue(ev.Enemy, out var e) && e.Element != ev.Element)
             {
@@ -220,8 +273,57 @@ public sealed class CogRegistry<T> where T : class
         return made;
     }
 
+    private bool Guarded(ulong enemy)
+    {
+        if (PopGuard <= 0f || !_poppedAt.TryGetValue(enemy, out var at)) return false;
+        if (Now - at < PopGuard) return true;
+        _poppedAt.Remove(enemy);
+        return false;
+    }
+
     /// <summary>A pop: removes the enemy's cog and returns it (null when there was none here).</summary>
     public Entry? Take(ulong enemy)
+    {
+        if (PopGuard > 0f)
+        {
+            _poppedAt[enemy] = Now;
+            if (_poppedAt.Count > 2048) _poppedAt.Clear();
+        }
+
+        if (!_cogs.TryGetValue(enemy, out var e)) return null;
+        _cogs.Remove(enemy);
+        return e;
+    }
+
+    /// <summary>
+    /// 0.9.31: a Stick plants the cog at once (not at the next snapshot), fill 0, at the host's place and
+    /// <paramref name="off"/> from its enemy. A cog already there is kept. Returns the entry, or null when none was made.
+    /// </summary>
+    public Entry? Plant(CogEvent stick, (float X, float Y, float Z) off, Func<CogEvent, T?> create)
+    {
+        _poppedAt.Remove(stick.Enemy);
+        if (_cogs.TryGetValue(stick.Enemy, out var e)) return e;
+        var v = create(stick);
+        if (v == null) return null;
+        e = new Entry
+        {
+            Visual = v, Enemy = stick.Enemy, Element = stick.Element, Fill = 0f, OffX = off.X, OffY = off.Y, OffZ = off.Z,
+            X = stick.X, Y = stick.Y, Z = stick.Z,
+        };
+        _cogs[stick.Enemy] = e;
+        return e;
+    }
+
+    /// <summary>0.9.31: a Tick: the cog's fill as the host has it now (never backwards). Null when there is no cog here.</summary>
+    public Entry? Tick(CogEvent tick)
+    {
+        if (!_cogs.TryGetValue(tick.Enemy, out var e)) return null;
+        e.Fill = Math.Max(e.Fill, tick.FillValue);
+        return e;
+    }
+
+    /// <summary>0.9.31: a cog whose enemy is gone here (despawned or pooled): removed without a pop.</summary>
+    public Entry? Drop(ulong enemy)
     {
         if (!_cogs.TryGetValue(enemy, out var e)) return null;
         _cogs.Remove(enemy);

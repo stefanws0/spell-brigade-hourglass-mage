@@ -19,6 +19,8 @@ internal static class BorrowedTime
         }
 
         DamageHook.Install(harmony);
+        AllyHitHook.Install(harmony);
+        DamagePopupSync.Install(harmony);
         DotGuard.Install(harmony);
         CogHitGuard.Install(harmony);
         VariantDetailsGuard.Install(harmony);
@@ -48,6 +50,7 @@ public class BorrowedTimeRunner : MonoBehaviour
         Run("bt-ui", () => SpellUi.Tick(real), real);
         Run("bt-icons", SpellIconHook.EndFrame, real);
         Run("bt-wounds", () => WoundSystem.Tick(now), real);
+        Run("bt-allywounds", () => AllyWounds.Tick(now), real);
         Run("bt-bursts", () => BurstFx.Tick(now), real);
         Run("bt-popping", () => StuckCog.TickPopping(now), real);
         Run("bt-gears", () => ProjectileLook.Tick(Time.deltaTime), real);
@@ -68,6 +71,7 @@ public class BorrowedTimeRunner : MonoBehaviour
     {
         var real = Time.realtimeSinceStartup;
         Run("bt-cogs", () => WoundSystem.LateTick(Time.time), real);
+        Run("bt-allywounds-late", () => AllyWounds.LateTick(Time.time), real);
         Run("bt-cogsync-late", () => CogSync.LateTick(Time.time), real);
     }
 
