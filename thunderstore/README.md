@@ -1,7 +1,10 @@
 # Hourglass Mage
 
-A new playable wizard: **Horatio**, *Keeper of the Last Grain*, the hourglass mage. It has its own 3D model, skeleton,
-animations and skins, and plays like Eugenie (her stats and emotes).
+A new playable wizard: **Horatio**, *Keeper of the Last Grain*, the hourglass mage. It has its own 3D model, skeleton
+and animations, and plays like Eugenie (her stats and emotes) with its own passive: +3 XP gain.
+
+**Skins:** the Sandglass, plus the Pocket Watch (its hands rewind on Last Grain), the Candle Clock (its flame flares
+on Last Grain) and the Cuckoo Clock (the bird pops out on Last Grain and on level-ups).
 
 **Borrowed Time** (starting spell): Horatio throws cogwheel bolts. A bolt's hit sticks a cog in the enemy; the cog
 records the damage it takes for a few seconds, then pops for a share of it (the bigger the cog, the bigger the pop).
@@ -25,7 +28,8 @@ marker on your health bar shows it.
 bubble at once (even while it recharges) and makes you immune for half a second. A gold marker at the left end of
 your health bar shows when it is ready again. The one-hit curse still kills.
 
-**Every player in a co-op lobby needs this mod** (same version), or joining fails.
+**Every player in a co-op lobby needs this mod** (same version), or joining fails. Co-op hasn't been tested with
+real players yet.
 
 Your save stays clean: the game's save file never contains the Hourglass Mage. Its selection and rank are kept in
 `BepInEx/config/SpellBrigadeHourglassMage/save.json`.
