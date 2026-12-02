@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.30
+
+- Store page only: the description now names the four skins and the +3 XP gain passive. Nothing changed in the mod itself.
+
 ## 0.9.29
 
 - New (Stefan): **Last Grain's save.** Once every 180 s, a hit that would take Horatio to 0 health leaves him at 1,
