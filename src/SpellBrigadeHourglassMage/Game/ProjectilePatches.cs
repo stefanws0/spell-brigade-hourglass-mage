@@ -56,9 +56,31 @@ internal static class ProjectilePatches
         var tr = __instance.transform;
         if (tr == null) return;
         var cur = tr.position;
-        if (!LastGrainSystem.IsInAnyBubble(cur)) return;
+        if (!LastGrainSystem.IsInAnyBubble(cur))
+        {
+            if (Probe) ProbeNormal(false, __state, cur, cur);
+            return;
+        }
+
         float k = LastGrainSystem.SpeedMultiplier;
-        tr.position = new Vector3(BubbleMath.Slowed(__state.x, cur.x, k), BubbleMath.Slowed(__state.y, cur.y, k), BubbleMath.Slowed(__state.z, cur.z, k));
+        var slowed = new Vector3(BubbleMath.Slowed(__state.x, cur.x, k), BubbleMath.Slowed(__state.y, cur.y, k), BubbleMath.Slowed(__state.z, cur.z, k));
+        tr.position = slowed;
+        if (Probe) ProbeNormal(true, __state, cur, slowed);
+    }
+
+    /// <summary>
+    /// 0.9.33: the self-test's projectile check (on only while it measures, under Debug.VisualSelfTest): the speed
+    /// factors real enemy projectiles get inside an open dial and outside it.
+    /// </summary>
+    public static bool Probe;
+
+    public static readonly SpellBrigadeHourglassMage.Spell.SpeedSamples Normal = new(), Homing = new();
+
+    private static void ProbeNormal(bool inside, Vector3 from, Vector3 raw, Vector3 moved)
+    {
+        float rawStep = (raw - from).magnitude;
+        if (rawStep < 1e-5f) return; // not moving this frame
+        Normal.Add(inside, (moved - from).magnitude / rawStep, 1f);
     }
 
     [HarmonyPostfix]
@@ -66,6 +88,9 @@ internal static class ProjectilePatches
     private static void HomingSpeed(HomingProjectile __instance, ref float __result)
     {
         if (LastGrainSystem.ActiveCenters.Count == 0 || !ModConfig.SlowProjectiles.Value || __instance == null) return;
-        if (LastGrainSystem.IsInAnyBubble(__instance.transform.position)) __result *= LastGrainSystem.SpeedMultiplier;
+        float before = __result;
+        bool inside = LastGrainSystem.IsInAnyBubble(__instance.transform.position);
+        if (inside) __result *= LastGrainSystem.SpeedMultiplier;
+        if (Probe) Homing.Add(inside, __result, before);
     }
 }

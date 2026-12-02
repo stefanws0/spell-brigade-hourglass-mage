@@ -31,6 +31,9 @@ internal static class WoundUpgrades
     private static string _banner = "";
     private static float _bannerUntil;
 
+    /// <summary>0.9.33: when the last hotkey message was set (unscaled time; the self-test's banner check).</summary>
+    public static float LastSayAt { get; private set; } = -100f;
+
     public static string TitleKey(int v) => $"HourglassMage_BT_Variant{v}";
 
     public static string DescKey(int v) => $"HourglassMage_BT_Variant{v}_Description";
@@ -185,7 +188,8 @@ internal static class WoundUpgrades
     {
         ModLog.Info(msg);
         _banner = msg;
-        _bannerUntil = Time.unscaledTime + 3f;
+        LastSayAt = Time.unscaledTime;
+        _bannerUntil = LastSayAt + 3f;
     }
 
     /// <summary>The last hotkey message, for 3 s (BorrowedTimeRunner.OnGUI draws it).</summary>

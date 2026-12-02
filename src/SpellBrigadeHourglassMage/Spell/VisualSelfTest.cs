@@ -171,6 +171,7 @@ internal static partial class VisualSelfTest
         }
 
         TickLineup();
+        TickChecks();
         try
         {
             Run(real);
@@ -867,6 +868,7 @@ internal static partial class VisualSelfTest
                 // 0.9.4: one enemy corrupted BEFORE the slow (its gold rim must never appear: corruption wins)
                 ModLog.Info($"Visual self-test: corrupted before Last Grain: {WoundSystem.DebugCorrupt(2, wounded: false)}.");
                 LastGrainSystem.DebugRequest = true;
+                StartProjectileCheck();
                 Next(real, 0.1f);
                 break;
             // 0.9.3: the Last Grain shots go by the bubble's own (game) time: the 0.8.5/0.9.2 runs shot them during a
@@ -943,6 +945,7 @@ internal static partial class VisualSelfTest
                 if (!active && _closedAt < 0f) _closedAt = real;
                 if (_closedAt >= 0f && real - _closedAt >= 0.08f)
                 {
+                    EndProjectileCheck();
                     Shot("lastgrain_end_flash");
                     _step = 4;
                     _waitUntil = real + 2.5f;
@@ -1056,7 +1059,8 @@ internal static partial class VisualSelfTest
             case 20: // Overkill: kill a wounded enemy, the cog jumps
                 DebugElement = null;
                 WoundUpgrades.Grant(-1);
-                WoundUpgrades.Grant(WoundVariants.Overkill);
+                WoundUpgrades.Grant(WoundVariants.Overkill); // the Ctrl+1 hotkey's own call
+                StartBannerCheck();
                 WoundSystem.DebugWoundNearest(now, 2);
                 Next(real, 0.6f);
                 break;

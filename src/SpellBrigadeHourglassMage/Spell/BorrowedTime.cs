@@ -119,6 +119,9 @@ internal static class BannerSwitch
         gui.enabled = false;
     }
 
+    /// <summary>0.9.33: whether the banner component is switched on now (the self-test's banner check).</summary>
+    public static bool IsOn => _on && _gui != null && _gui.enabled;
+
     public static void Sync()
     {
         bool want = WoundUpgrades.Banner.Length > 0;
