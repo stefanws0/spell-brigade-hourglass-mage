@@ -195,9 +195,9 @@ internal static class SpellConfig
             "0.9.23 (Explosion measured below the base at level 16: its blasts killed wounded neighbours, popping their cogs early for less): " +
             "the Explosion's blast banks into a neighbour's cog instead of hitting it (the cog grows a size step and gains the blast's worth in ticks); " +
             "neighbours without a cog take the hit as before.");
-        ElementDamageScale = cfg.Bind(W, "ElementDamageScale", "1=1.09;2=0.9;4=0.97;5=1.18;6=1.04;7=1.16;8=0.48;9=0.95;10=1.13;11=1.17;12=0.99;13=1.05;15=0.92;16=0.81;17=0.96;18=0.97;19=0.89;20=1.02;101=0.98;102=1.49;103=1.28;104=1.33;105=0.96;106=0.96;107=1.19;108=1.07;109=1.03;110=0.97;111=0.89;112=1.35;113=1.15;114=1.22;115=1.43",
+        ElementDamageScale = cfg.Bind(W, "ElementDamageScale", "1=1.09;2=1.11;4=0.97;5=1.5;6=1.04;7=1.06;8=0.82;9=0.96;10=1.13;11=1.19;13=1.08;15=0.99;16=0.97;17=0.96;18=0.97;19=0.98;20=1.2;101=1.01;102=1.27;103=1.11;104=1.18;105=1.01;106=0.96;107=1.11;108=1.07;110=0.97;111=0.89;112=0.99;113=1.15;114=1.08;115=1.21",
             "0.9.23 (balance matrix with a no-element control before every element, packs at level 10): a per-element factor on the wound's damage " +
-            "(0.9.27: and on the bolt hit, see ElementScalesBoltHit; then retuned half the way toward Borrowed Time / Hatty 1.0-1.4 from a matrix with the bolt infused too, FireLightning toward 2.2x plain) " +
+            "(0.9.27: and on the bolt hit, see ElementScalesBoltHit; measured with the bolt infused too and kept as measured) " +
             "(small hits, tick procs, bounces, pop), element=factor; unlisted = 1. Targets vs a plain cog: singles 1.1-1.35x, doubles and pairs (two infusions) 1.4-1.7x, " +
             "Lightning pairs at the top; only pairs above ~1.8x trimmed (FireLightning and AirLightning measured ~3x, DarkLightning 2.3x, AcidFire 2.5x, EarthAir, " +
             "EarthLightning, LightningDouble ~2x, DarkDouble 1.9x), the weak ones lifted (EarthDouble 0.5x, FireDouble/IceDouble/DarkIce ~0.75x).");

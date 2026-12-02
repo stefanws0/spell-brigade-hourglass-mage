@@ -10,11 +10,11 @@
 - The balance matrix now infuses Horatio's bolt with the element too (through the Test Kit, like the other wizards).
   Before, only his cogs carried it and the bolt hit plain, so his numbers never held the game's own effect of an
   infused hit: the 0.9.23-0.9.26 Borrowed Time element ratios understated him in real play.
-- Factors retuned for both: rebased (each factor now covers the whole combo), then re-measured (35 combos, 2 windows
-  each, Abstinence x3, boss and elites held) and moved half the way toward Borrowed Time / Hatty 1.0-1.4, FireLightning
-  toward 2.2x a plain cog. Down: AcidFire 0.48 (measured 4.2x Hatty), FireDouble 0.9, DarkDouble 0.81, FireLightning
-  1.18 (3.6x plain), DarkIce, AcidDark, Dark. Up: EarthAir 1.43, EarthDouble 1.49, AirAcid 1.35, AirDouble 1.33, Air,
-  AirDark, EarthAcid, AcidDouble.
+- Factors rebased for this (each factor now covers the whole combo, recomputed from each combo's measured wound share
+  so its total stayed) and then kept as measured (Stefan: the spread per element is in line with the vanilla wizards).
+  Re-measured (35 combos, 2 windows each, Abstinence x3, boss and elites held, level 10; corrupted minions' hits left
+  out), x a plain cog: FireLightning 3.6, AcidFire 3.4, AirLightning 3.4, EarthFire 3.1, AirFire 3.0, FireDouble 2.9,
+  AcidLightning 2.5, LightningDouble 2.5, FireIce 2.2, IceLightning 2.0, DarkFire 2.0; singles 1.0-1.7.
 - Test tooling: Debug.SelfTestVariants (Test Kit 0.3.24 red variants for the soak) and the round script's -Variants.
 
 ## 0.9.26
