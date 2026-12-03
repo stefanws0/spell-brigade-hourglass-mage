@@ -17,7 +17,9 @@ using UnityEngine;
 /// run, the Flip held at six moments of the head's turn, each shot from the gameplay camera and from close by.
 /// "wizards" (0.8.18) opens the Wizards panel the game's way with Horatio and his Pocket Watch picked and logs the
 /// selection before and after (the panel's Open used to resolve him to Reginald); "close" (0.8.18) adds close-up shots
-/// of the run, standing and moving.
+/// of the run, standing and moving. "unlocks" (0.8.20) keeps the skin locks on (every other tour opens all skins) and
+/// shows the outfit menu at rank 1, rank 3, rank 6 and Prestige 1 (Horatio's live rank set for each, put back at the
+/// end), each skin highlighted; "grain" (0.8.20) logs the run's spells and opens Last Grain in the run.
 /// </summary>
 internal static class SkinCaptureTour
 {
@@ -26,7 +28,8 @@ internal static class SkinCaptureTour
     private static Phase _phase = Phase.Menu;
     private static bool _parsed, _menus;
     private static int _menusOnly;
-    private static bool _outfit, _flipShots, _wizards, _closeShots;
+    private static bool _outfit, _flipShots, _wizards, _closeShots, _unlocks, _grain;
+    private static int _origRank = -1, _origPrestige;
     private static int _runSkin;
     private static float _start = -1f, _seen = -1f, _nextTry, _nextLook;
     private static readonly List<(float at, Action act)> Steps = new();
@@ -93,7 +96,7 @@ internal static class SkinCaptureTour
             }
             case Phase.Run:
             {
-                var me = SpellBrigadeHourglassMage.Spell.Horatios.LocalHoratio;
+                var me = SpellBrigadeHourglassMage.Spell.Horatios.LocalAny;
                 if (me == null) { _seen = -1f; return; }
                 if (_seen < 0f) { _seen = real; ModLog.Info("Skin tour: in the run."); }
                 if (real - _seen < 5f) return;
@@ -106,6 +109,18 @@ internal static class SkinCaptureTour
     }
 
     private static bool _runBuilt;
+
+    /// <summary>0.8.20: the tour value asks for the skin locks to stay on ("unlocks"); read straight from the config.</summary>
+    public static bool ControlsUnlocks
+    {
+        get
+        {
+            foreach (var part in (ModConfig.SkinCaptureTour.Value ?? "").Split(','))
+                if (part.Trim().Equals("unlocks", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
+        }
+    }
 
     private static bool Parse()
     {
@@ -121,6 +136,8 @@ internal static class SkinCaptureTour
             else if (p.Equals("flip", StringComparison.OrdinalIgnoreCase)) _flipShots = true;
             else if (p.Equals("wizards", StringComparison.OrdinalIgnoreCase)) _wizards = true;
             else if (p.Equals("close", StringComparison.OrdinalIgnoreCase)) _closeShots = true;
+            else if (p.Equals("unlocks", StringComparison.OrdinalIgnoreCase)) _unlocks = true;
+            else if (p.Equals("grain", StringComparison.OrdinalIgnoreCase)) _grain = true;
             else if (p.StartsWith("menus=", StringComparison.OrdinalIgnoreCase) && int.TryParse(p.Substring(6), out var only)) { _menus = true; _menusOnly = only; }
             else if (int.TryParse(p, out var id) && Skins.IsOurs(id)) _runSkin = id;
         }
@@ -172,6 +189,7 @@ internal static class SkinCaptureTour
             }
         }
         if (_outfit) t = BuildOutfitSteps(t);
+        if (_unlocks) t = BuildUnlockSteps(t);
         if (_wizards) t = BuildWizardsSteps(t);
         Steps.Add((t + 0.1f, () => Pick(_runSkin)));
         Steps.Add((t + 3f, () => Shoot($"lobby_run_{_runSkin}")));
@@ -326,6 +344,7 @@ internal static class SkinCaptureTour
                 if (gp != null && gp.IsOwner && gp.isActiveAndEnabled) { _motor = gp.PlayerMotor; break; }
             }
         ModLog.Info($"Skin tour: run as {key}; player motor {(_motor != null ? "found" : "missing")}.");
+        if (_grain) Steps.Add((t, () => LogSpells(me)));
         Steps.Add((t, () => Shoot($"run_{key}_idle_a")));
         Steps.Add((t + 1.5f, () => Shoot($"run_{key}_idle_b")));
         if (_closeShots) Steps.Add((t + 1.8f, () => CloseShot(me, $"run_{key}_idle_close")));
@@ -337,6 +356,15 @@ internal static class SkinCaptureTour
         Steps.Add((t + 5.7f, () => Shoot($"run_{key}_move_c")));
         Steps.Add((t + 7.3f, () => Shoot($"run_{key}_move_d")));
         Steps.Add((t + 10.5f, () => Shoot($"run_{key}_stop")));
+        if (_grain)
+        {
+            Steps.Add((t + 11f, () => { LastGrainSystem.DebugRequest = true; ModLog.Info("Skin tour: Last Grain requested."); }));
+            Steps.Add((t + 12f, () => Shoot($"run_{key}_grain_a")));
+            Steps.Add((t + 13.5f, () => Shoot($"run_{key}_grain_b")));
+            if (_closeShots) Steps.Add((t + 14f, () => CloseShot(me, $"run_{key}_grain_close")));
+            Steps.Add((t + 15f, () => { LogSpells(me); Shoot($"run_{key}_grain_c"); }));
+            t += 4f;
+        }
         Steps.Add((t + 12f, () => Finish("done")));
     }
 
@@ -411,6 +439,85 @@ internal static class SkinCaptureTour
         }
     }
 
+    /// <summary>
+    /// 0.8.20: the outfit menu at each unlock stage: Horatio's live rank and prestige set, the menu opened, every skin
+    /// highlighted the way the mouse does it (the panel shows the lock line for a locked one), and a click on the
+    /// Cuckoo at rank 1 must leave the selection alone. The stages end at Prestige 1, so a Cuckoo run can follow.
+    /// </summary>
+    private static float BuildUnlockSteps(float t)
+    {
+        Steps.Add((t, () =>
+        {
+            var (rank, prestige) = SkinLocks.Progress();
+            _origRank = rank; _origPrestige = prestige;
+            ModLog.Info($"Skin tour: unlocks: Horatio is rank {rank}, prestige {prestige}; put back at the end.");
+            Pick(Ids.SkinId);
+        }));
+        t += 1.5f;
+        foreach (var (rank, prestige, tag) in new[] { (1, 0, "rank1"), (3, 0, "rank3"), (6, 0, "rank6"), (1, 1, "prestige1") })
+        {
+            int r = rank, pr = prestige; string tg = tag;
+            Steps.Add((t, () => SetProgress(r, pr, tg)));
+            Steps.Add((t + 0.3f, () => OpenOutfit(true)));
+            Steps.Add((t + 1.8f, () => { UnlockProbe(tg); Shoot($"unlock_{tg}_open"); }));
+            t += 2.3f;
+            foreach (var s in Skins.All)
+            {
+                if (!CharacterSetup.IsOurSkin(s.SkinId)) continue;
+                var id = s.SkinId; var key = s.Key;
+                Steps.Add((t, () => Find<OutfitPanel>()?.OnHighlightStarted((SkinId)id)));
+                Steps.Add((t + 1.2f, () => Shoot($"unlock_{tg}_{key}")));
+                t += 1.6f;
+            }
+            if (tg == "rank1" && CharacterSetup.IsOurSkin(Ids.CuckooSkinId))
+            {
+                Steps.Add((t, () => ClickOutfit(Ids.CuckooSkinId)));
+                Steps.Add((t + 1f, () => { UnlockProbe("rank1_after_cuckoo_click"); Shoot("unlock_rank1_cuckoo_click"); }));
+                t += 1.5f;
+            }
+            Steps.Add((t, () => OpenOutfit(false)));
+            t += 1f;
+        }
+        return t;
+    }
+
+    private static void SetProgress(int rank, int prestige, string why)
+    {
+        var p = SingletonPersistent<LocalPlayer>.Instance?.GetCharacterRankManager()?.GetOrCreateProgressForCharacter(CharacterSetup.Id);
+        if (p == null) { ModLog.Info("Skin tour: no rank progress for Horatio."); return; }
+        p.CurrentRank = rank;
+        p.Prestige = prestige;
+        SkinLocks.Reset();
+        ModLog.Info($"Skin tour: Horatio's rank {rank}, prestige {prestige} ({why}).");
+    }
+
+    private static void UnlockProbe(string tag)
+    {
+        var parts = new List<string>();
+        foreach (var s in Skins.All)
+        {
+            var res = CharacterSetup.SkinResource(s.SkinId);
+            parts.Add($"{s.SkinId} {(res == null ? "missing" : res.IsLockedByProgression() ? "locked" : "open")}");
+        }
+        var lp = SingletonPersistent<LocalPlayer>.Instance;
+        int sel = lp != null ? (int)lp.GetSelectedSkin() : -1;
+        ModLog.Info($"Skin tour: unlocks {tag}: {string.Join(", ", parts)}; selected skin {sel}.");
+    }
+
+    /// <summary>0.8.20: the local player's spells in the run, and whether Borrowed Time counts them as its Horatio.</summary>
+    private static void LogSpells(GameplayPlayerIdentity me)
+    {
+        var names = new List<string>();
+        try
+        {
+            var dict = me.stats?.attributeForSpells;
+            if (dict != null) foreach (var kv in dict) names.Add(kv.Key.ToString());
+        }
+        catch (Exception ex) { names.Add("? " + ex.Message); }
+        ModLog.Info($"Skin tour: run spells [{string.Join(", ", names)}]; skin {(me.SkinResource != null ? (int)me.SkinResource.SkinId : -1)}; " +
+                    $"Borrowed Time holder {(SpellBrigadeHourglassMage.Spell.Horatios.LocalHoratio != null)}; Last Grain state {LastGrainSystem.LocalState?.State.ToString() ?? "none"}.");
+    }
+
     private static void Pick(int skin)
     {
         var lp = SingletonPersistent<LocalPlayer>.Instance;
@@ -449,6 +556,7 @@ internal static class SkinCaptureTour
                 lp.SetSelectedCharacter(_origChar);
                 ModLog.Info($"Skin tour: put back character {(int)_origChar}, Hourglass skin {(int)_origSkin}.");
             }
+            if (_origRank >= 0) SetProgress(_origRank, _origPrestige, "put back");
         }
         catch (Exception ex) { ModLog.Info($"Skin tour: could not put the selection back: {ex.Message}"); }
         _phase = Phase.Done; Steps.Clear();

@@ -58,7 +58,7 @@ internal static class EndScreenHook
             var id = playerData?.PlayerIdentification;
             if (id == null) return;
             ulong local = Unity.Netcode.NetworkManager.Singleton != null ? Unity.Netcode.NetworkManager.Singleton.LocalClientId : 0UL;
-            __state = EndScreen.IsHoratioRow((int)id.CharacterId, (int)CharacterSetup.Id, id.ClientId, local, Horatios.LastRunHoratio);
+            __state = EndScreen.IsHoratioRow((int)id.CharacterId, (int)CharacterSetup.Id, id.ClientId, local, Horatios.LastRunHoratio, (int)id.SkinId);
             if (__state) Drawing++;
         }
         catch (Exception ex)

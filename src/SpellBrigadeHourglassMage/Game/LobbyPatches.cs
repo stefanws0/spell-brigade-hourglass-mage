@@ -28,13 +28,13 @@ internal static class LobbyPatches
         if ((int)character == Ids.CharacterId) __result = SelectionFix.CharacterAvailable((int)character, __result, CharacterSetup.Ensure());
     }
 
-    /// <summary>0.8.18: the same for his skins (ResolveSkin falls back to the default skin).</summary>
+    /// <summary>0.8.18: the same for his skins (ResolveSkin falls back to the default skin). 0.8.20: a locked skin is not available.</summary>
     [HarmonyPostfix]
     [HarmonyPatch(typeof(CharacterAvailabilityChecker), nameof(CharacterAvailabilityChecker.IsSkinAvailable))]
     private static void SkinAvailable(SkinId skin, ref bool __result)
     {
         if (Skins.IsOurs((int)skin))
-            __result = SelectionFix.SkinAvailable((int)skin, __result, CharacterSetup.Ensure(), CharacterSetup.IsOurSkin);
+            __result = SelectionFix.SkinAvailable((int)skin, __result, CharacterSetup.Ensure(), SkinLocks.Wearable);
     }
 
     /// <summary>
@@ -51,13 +51,16 @@ internal static class LobbyPatches
         __result = (CharacterId)SelectionFix.Character(field, (int)__result, CharacterSetup.Ensure());
     }
 
-    /// <summary>0.8.14: the same for the skin: while the Hourglass Mage is selected, his stored skin.</summary>
+    /// <summary>
+    /// 0.8.14: the same for the skin: while the Hourglass Mage is selected, his stored skin. 0.8.20: the Sandglass while
+    /// the stored skin is locked.
+    /// </summary>
     [HarmonyPostfix]
     [HarmonyPatch(typeof(LocalPlayer), nameof(LocalPlayer.GetSelectedSkin), new Type[0])]
     private static void SelectedSkin(LocalPlayer __instance, ref SkinId __result)
     {
         if ((int)__instance.selectedCharacter != Ids.CharacterId || !CharacterSetup.Ensure()) return;
-        __result = (SkinId)SelectionFix.Skin(Ids.CharacterId, (int)__result, StoredSkin(__instance), CharacterSetup.IsOurSkin);
+        __result = (SkinId)SelectionFix.Skin(Ids.CharacterId, (int)__result, StoredSkin(__instance), SkinLocks.Wearable);
     }
 
     [HarmonyPostfix]
@@ -65,7 +68,7 @@ internal static class LobbyPatches
     private static void SelectedSkinOf(LocalPlayer __instance, CharacterId character, ref SkinId __result)
     {
         if ((int)character != Ids.CharacterId || !CharacterSetup.Ensure()) return;
-        __result = (SkinId)SelectionFix.Skin(Ids.CharacterId, (int)__result, StoredSkin(__instance), CharacterSetup.IsOurSkin);
+        __result = (SkinId)SelectionFix.Skin(Ids.CharacterId, (int)__result, StoredSkin(__instance), SkinLocks.Wearable);
     }
 
     private static int StoredSkin(LocalPlayer lp)

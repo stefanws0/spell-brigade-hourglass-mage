@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.20
+
+- Horatio's skins now unlock as he gains rank, like the other wizards' skins unlock through play. The Pocket Watch
+  opens at rank 3 and the Candle Clock at rank 6 (the same ranks that give a title). Both stay open once he has
+  prestiged, though his rank starts again at 1. The Cuckoo Clock opens at Prestige 1.
+- A locked skin shows its locked thumbnail in the outfit menu and can't be picked, the game's own way. Where the game
+  shows a challenge, the panel says what to do instead: "Reach rank 3 as Horatio", "Reach rank 6 as Horatio" or
+  "Reach Prestige 1 as Horatio". A saved choice of a skin that is still locked wears the Sandglass until it opens.
+- The Cuckoo Clock is Horatio's prestige skin. Like every wizard's prestige skin it starts the run with another spell:
+  the Fist (Clobbery) instead of Borrowed Time. In that skin there are no Borrowed Time clocks, red upgrade cards,
+  cog bolts or Borrowed Time icons, and an Orb bought in the store is a plain Orb. Last Grain works as always.
+- Debug.UnlockAllSkins (off) opens every skin for testing. The self-test and the skin capture tour open them too; the
+  tour's new "unlocks" step keeps the locks on and shows the outfit menu at rank 1, 3, 6 and Prestige 1, and its
+  "grain" step logs the run's spells and opens Last Grain.
+
 ## 0.9.34
 
 - Candle Clock flame (skins 0.8.19, 2d6bf6d): on the select screen and in the lobby the flame showed an orange band

@@ -44,11 +44,18 @@ internal static class Horatios
 
     public static GameplayPlayerIdentity? Get(ulong clientId) => ByClient.TryGetValue(clientId, out var i) ? i : null;
 
+    /// <summary>
+    /// 0.8.20: the local player when they play Horatio in any skin, Borrowed Time or not (the skin tour and the self-test
+    /// auto-run look for it). <see cref="LocalHoratio"/> and <see cref="IsHoratio"/> only count the Horatios that hold
+    /// Borrowed Time: the prestige skin starts with the Fist and is left out of everything Borrowed Time does.
+    /// </summary>
+    public static GameplayPlayerIdentity? LocalAny { get; private set; }
+
     public static void Tick()
     {
         ByClient.Clear();
         LocalHoratio = null;
-        if (!Active) return;
+        LocalAny = null;
         var mgr = GameplayPlayerManager.Instance;
         if (mgr == null || mgr.Identities == null) return;
         // 0.9.32 (perf): index loops (a foreach over the game's list makes a game-side enumerator every frame)
@@ -60,14 +67,23 @@ internal static class Horatios
             if (identity == null) continue;
             if (identity.IsOwner) localKnown = true;
             if (!CharacterSetup.IsOurs(identity.Character)) continue;
+            if (identity.IsOwner) LocalAny = identity;
+            if (!Active || !Core.SkinUnlocks.HoldsBorrowedTime(SkinOf(identity))) continue;
             ByClient[identity.OwnerClientId] = identity;
             if (identity.IsOwner) LocalHoratio = identity;
             Tune(identity);
         }
 
+        if (!Active) return;
         // the local player is known: remember whether it is Horatio (only a run as someone else clears it)
         if (localKnown) LastRunHoratio = LocalHoratio != null;
         if (ByClient.Count > 0) Warmup.Once(); // 0.9.32: the first bolt's hitch, paid while the mission loads in
+    }
+
+    private static int SkinOf(GameplayPlayerIdentity identity)
+    {
+        var skin = identity.SkinResource;
+        return skin != null ? (int)skin.SkinId : Core.Ids.SkinId;
     }
 
     /// <summary>

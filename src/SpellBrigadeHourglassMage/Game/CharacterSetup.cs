@@ -129,6 +129,7 @@ internal static class CharacterSetup
             ModLog.Info($"{Texts.Name} passive: {(res.Modifiers.Count > 0 ? $"{ModConfig.PassiveStat.Value} {ModConfig.PassiveValue.Value:+0.##;-0.##}" : "none")}.");
             res.CharacterSelectionOrder = 18;
             if (Spell.BorrowedTime.InitialSpell is { } spell) res.InitialSpell = spell; // Borrowed Time (0.7.0)
+            res.InitialPrestigeSpell = (SpellType)SkinUnlocks.PrestigeSpell; // 0.8.20: the Cuckoo Clock starts with the Fist
             if (portrait != null) res.MainMenuPortrait = portrait;
             if (locked != null) res.MainMenuLockedPortrait = locked;
             var icon = TextureFiles.Sprite("TraitIcon.png");
@@ -144,6 +145,7 @@ internal static class CharacterSetup
             Skin = built[0].Item2;
             Resource = res;
             AddTo(chars, skins);
+            RegisterPrestigeSkin();
             BuiltSkins = string.Join(", ", built.ConvertAll(b => $"{b.Item1.Key} {b.Item1.SkinId}"));
             ModLog.Info($"{Texts.Name} added: CharacterId {Ids.CharacterId}, skins {string.Join(", ", built.ConvertAll(b => $"{b.Item1.Key} {b.Item1.SkinId}"))}, initial spell {res.InitialSpell}, " +
                         $"prestige spell {res.InitialPrestigeSpell}. Every co-op player needs this mod.");
@@ -221,6 +223,29 @@ internal static class CharacterSetup
             if (x != null && x.Pointer == item.Pointer)
                 return true;
         return false;
+    }
+
+    /// <summary>
+    /// 0.8.20: the Cuckoo Clock is Horatio's prestige skin. The game keeps the prestige skins in two static sets: the
+    /// one on SkinIdExtensions decides the starting spell (CharacterResource.GetInitialSpell: InitialPrestigeSpell for a
+    /// prestige skin) and the select screen's spell panel; the one on CharacterSkinResource answers IsPrestigeSkin.
+    /// </summary>
+    private static void RegisterPrestigeSkin()
+    {
+        if (!IsOurSkin(Ids.CuckooSkinId)) return;
+        try
+        {
+            var id = (SkinId)Ids.CuckooSkinId;
+            var a = SkinIdExtensions.PrestigeSkins;
+            if (a != null && !a.Contains(id)) a.Add(id);
+            var b = CharacterSkinResource.PrestigeSkins;
+            if (b != null && !b.Contains(id)) b.Add(id);
+            ModLog.Info($"Skin {Ids.CuckooSkinId} registered as {Texts.Name}'s prestige skin (starts with {(SpellType)SkinUnlocks.PrestigeSpell}).");
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error($"Could not register the prestige skin: {ex}");
+        }
     }
 
     public static bool IsOurs(CharacterResource? r) => r != null && (int)r.Id == Ids.CharacterId;

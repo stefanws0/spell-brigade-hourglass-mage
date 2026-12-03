@@ -47,6 +47,9 @@ public static class Texts
         (Skins.Cuckoo.NameKey, Skins.Cuckoo.Name),
         (Skins.Cuckoo.DescriptionKey, Skins.Cuckoo.Description),
         (TraitKey, Trait(s)),
+        (SkinUnlocks.LockKey(Ids.PocketWatchSkinId), SkinUnlocks.LockText(Ids.PocketWatchSkinId)),
+        (SkinUnlocks.LockKey(Ids.CandleSkinId), SkinUnlocks.LockText(Ids.CandleSkinId)),
+        (SkinUnlocks.LockKey(Ids.CuckooSkinId), SkinUnlocks.LockText(Ids.CuckooSkinId)),
     };
 
     private static string Pct(float f) => $"{f * 100f:0}%";

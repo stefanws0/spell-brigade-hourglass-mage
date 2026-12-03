@@ -56,12 +56,12 @@ internal static class SelfTestAutoRun
 
         if (!ModConfig.VisualSelfTest.Value || !ModConfig.SelfTestAutoRun.Value || real < _nextLook) return;
         _nextLook = real + (_outfitStep >= 0 && _outfitStep < 99 ? 0.25f : 1f); // the object search is slow: once a second
-        if (SpellBrigadeHourglassMage.Spell.Horatios.LocalHoratio != null || SpellBrigadeHourglassMage.Spell.VisualSelfTest.Started)
+        if (SpellBrigadeHourglassMage.Spell.Horatios.LocalAny != null || SpellBrigadeHourglassMage.Spell.VisualSelfTest.Started)
         {
             if (!_inRunLogged)
             {
                 _inRunLogged = true;
-                var who = SpellBrigadeHourglassMage.Spell.Horatios.LocalHoratio?.currentGameplayPlayer;
+                var who = SpellBrigadeHourglassMage.Spell.Horatios.LocalAny?.currentGameplayPlayer;
                 ModLog.Info($"Self-test auto-run: in a run as Horatio ('{(who != null ? who.gameObject.name : "?")}'); the self-test takes over.");
             }
 

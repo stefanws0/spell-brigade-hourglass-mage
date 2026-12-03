@@ -52,9 +52,11 @@ internal static class SpellUi
         }
     }
 
-    private static void DisplayPostfix(CharacterInfoDisplay __instance, CharacterId characterId)
+    private static void DisplayPostfix(CharacterInfoDisplay __instance, CharacterId characterId, SkinId selectedSkin)
     {
         if ((int)characterId != Ids.CharacterId || !Horatios.Active) return;
+        // 0.8.20: the prestige skin starts with the Fist; the game's own panel already shows it
+        if (!SkinUnlocks.HoldsBorrowedTime((int)selectedSkin)) return;
         try
         {
             var data = Data();
