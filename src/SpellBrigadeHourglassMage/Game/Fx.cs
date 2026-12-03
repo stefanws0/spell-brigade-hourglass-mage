@@ -55,7 +55,7 @@ internal static class Fx
     /// screen's UI camera drew the HDR MagicGlow and UI/Default copies black, and the lobby's bloom blew the HDR one up
     /// into a disc. Colours stay at or under 1, so bloom never picks them up. Falls back to <see cref="TexturedMaterial"/>.
     /// </summary>
-    public static Material? GlowCardMaterial(string name, Texture2D? tex, Color color, int queue, bool clip = true)
+    public static Material? GlowCardMaterial(string name, Texture2D? tex, Color color, int queue)
     {
         if (!_searchedParticleUnlit)
         {
@@ -82,13 +82,9 @@ internal static class Fx
         if (m.HasProperty(Props.Id("_Cull"))) m.SetFloat(Props.Id("_Cull"), 0f);
         m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         // 0.8.13: the texture's near-transparent border showed as a faint box round the flame in game: clip it.
-        // 0.8.18: not for the flame's halo, whose tint is mostly transparent: the clip drew a hard ring round it.
-        if (clip)
-        {
-            if (m.HasProperty(Props.Id("_AlphaClip"))) m.SetFloat(Props.Id("_AlphaClip"), 1f);
-            if (m.HasProperty(Props.Id("_Cutoff"))) m.SetFloat(Props.Id("_Cutoff"), 0.05f);
-            m.EnableKeyword("_ALPHATEST_ON");
-        }
+        if (m.HasProperty(Props.Id("_AlphaClip"))) m.SetFloat(Props.Id("_AlphaClip"), 1f);
+        if (m.HasProperty(Props.Id("_Cutoff"))) m.SetFloat(Props.Id("_Cutoff"), 0.05f);
+        m.EnableKeyword("_ALPHATEST_ON");
         m.renderQueue = queue;
         SetColor(m, Clamp(color));
         return m;

@@ -6,7 +6,7 @@
 #                   through one loop of 8 frames; the colour is in the texture (a white-yellow core low in the middle,
 #                   yellow, orange edges, a red-orange tip fading out, a hint of blue at the base), all at or under 1
 #                   so no bloom picks it up. HourglassAnimator steps through the frames on the cards' materials.
-#   FlameGlow.png   64x64 RGBA, a soft white disc (Gaussian falloff) for the warm halo particle, tinted in code.
+# (0.8.18 also wrote FlameGlow.png for a halo particle, taken off in 0.8.19.)
 # Up to 0.8.17 the flame was one white teardrop mask (FlameMask.png) tinted gold and orange.
 import os, sys
 import numpy as np
@@ -55,9 +55,4 @@ for i in range(N):
     sheet[r * FH:(r + 1) * FH, c * FW:(c + 1) * FW] = frame(i)
 Image.fromarray((sheet * 255 + 0.5).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'FlameSheet.png'))
 
-G = 64
-gy, gx = np.mgrid[0:G, 0:G].astype(np.float32)
-rr = np.hypot((gx + 0.5) / G * 2 - 1, (gy + 0.5) / G * 2 - 1)
-glow = np.exp(-(rr / 0.42) ** 2) * (1 - smooth(0.85, 1.0, rr))
-Image.fromarray((np.dstack([np.ones((G, G, 3)), glow[..., None]]) * 255 + 0.5).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'FlameGlow.png'))
-print('wrote FlameSheet.png and FlameGlow.png in', OUT)
+print('wrote FlameSheet.png in', OUT)

@@ -41,7 +41,6 @@ internal static class OwnRig
     public const string FlameOuterName = "FlameOuter";
     public const string FlameInnerName = "FlameInner";
     public const string EmbersName = "Embers";
-    public const string FlameGlowName = "FlameGlow";
     public const string FlameLightName = "FlameLight";
     public const string BirdName = "CuckooBird";
 
@@ -293,7 +292,8 @@ internal static class OwnRig
     /// <summary>
     /// The Candle Clock's flame on the wick: three crossed outer cards and three smaller inner ones (their materials are
     /// made per player by HourglassAnimator: soft LDR cards since 0.8.12, frames of FlameSheet.png since 0.8.18), a few
-    /// rising embers, and (0.8.18) a soft halo and a small warm light.
+    /// rising embers, and (0.8.18) a small warm light. (0.8.18 also had a halo particle; 0.8.19 took it off: in game it
+    /// drew a faint box round the flame on the select screen and in the lobby.)
     /// </summary>
     private static void AttachFlame(SkinModel sm, Il2CppReferenceArray<Transform> bones, int layer)
     {
@@ -326,32 +326,7 @@ internal static class OwnRig
         em.scalingMode = ParticleSystemScalingMode.Hierarchy;
         embers.transform.localPosition = new Vector3(0f, l.Height * 0.5f, 0f);
 
-        // 0.8.18: a soft warm halo round the flame: one camera-facing particle that lives for good (its material, made
-        // per player by HourglassAnimator, is the LDR glow card material with FlameGlow.png), sized with the model
-        var glow = new GameObject(FlameGlowName);
-        glow.layer = layer;
-        glow.transform.SetParent(flame.transform, false);
-        glow.transform.localPosition = new Vector3(0f, l.Height * GlowCentre, 0f);
-        var ps = glow.AddComponent<ParticleSystem>();
-        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        var gm = ps.main;
-        gm.loop = true;
-        gm.playOnAwake = false;
-        gm.duration = 1f;
-        gm.startLifetime = new ParticleSystem.MinMaxCurve(100000f);
-        gm.startSpeed = new ParticleSystem.MinMaxCurve(0f);
-        gm.startSize = new ParticleSystem.MinMaxCurve(l.Height * GlowSize);
-        gm.startColor = new ParticleSystem.MinMaxGradient(Color.white);
-        gm.maxParticles = 1;
-        gm.simulationSpace = ParticleSystemSimulationSpace.Local;
-        gm.scalingMode = ParticleSystemScalingMode.Hierarchy;
-        var ge = ps.emission;
-        ge.enabled = true;
-        ge.rateOverTime = 10f;
-        var gs = ps.shape;
-        gs.enabled = false;
-
-        // 0.8.18: and a small warm light on the wax top and the shoulders (range set per frame from the model's size)
+        // 0.8.18: a small warm light on the wax top and the shoulders (range set per frame from the model's size)
         var lgo = new GameObject(FlameLightName);
         lgo.layer = layer;
         lgo.transform.SetParent(flame.transform, false);
@@ -363,10 +338,6 @@ internal static class OwnRig
         light.intensity = 0f;   // HourglassAnimator lights it
         light.range = 0.01f;
     }
-
-    /// <summary>0.8.18: the halo's centre (share of the flame's height above the wick) and its size (in flame heights):
-    /// it reaches down to the wick, not over the face.</summary>
-    public const float GlowCentre = 0.45f, GlowSize = 0.9f;
 
     private static readonly Mesh?[] FrameMeshes = new Mesh?[FlameMotion.Columns * FlameMotion.Rows];
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.34
+
+- Candle Clock flame (skins 0.8.19, 2d6bf6d): on the select screen and in the lobby the flame showed an orange band
+  along its top and a faint square box behind it. The band came from the flame sheet's smaller mipmaps blending each
+  frame with its neighbour at those small sizes; the sheet now loads without mipmaps. The box was the halo particle's
+  edge; the halo is gone (FlameGlow.png removed). The warm point light stays and lights the wax top.
+
 ## 0.9.33
 
 - Self-test (for the Test Kit's all-mods rounds, which press no keys): two checks under Debug.VisualSelfTest.

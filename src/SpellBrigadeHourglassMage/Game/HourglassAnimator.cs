@@ -43,7 +43,6 @@ public class HourglassAnimator : MonoBehaviour
     private string _skinKey = "?";
     private float _nextGlowTry;
     private readonly FlameMotion _flameMotion = new();
-    private ParticleSystem? _flameGlow;
     private Light? _flameLight;
     private int _flameFrame = -1;
 
@@ -62,8 +61,7 @@ public class HourglassAnimator : MonoBehaviour
     // core), and a Last Grain flare deepens both towards gold. Up to 0.8.17 a white mask tinted gold and orange.
     private static readonly Color FlameOuterTint = Color.white, FlameInnerTint = new(1f, 0.93f, 0.75f, 1f);
     private static readonly Color FlareGold = new(1f, 0.82f, 0.42f, 1f);
-    // the halo (alpha-blended, LDR) and the light, normal and at the full flare
-    private static readonly Color GlowColor = new(1f, 0.62f, 0.24f, 0.26f), GlowFlare = new(1f, 0.72f, 0.3f, 0.36f);
+    // the light, normal and at the full flare
     public const float LightIntensity = 0.7f, LightFlare = 1.2f, LightRange = 1.2f;   // range in model units
     private readonly MotionTracker _motion = new();
     private bool _broken, _hasMoving, _hasSpeed, _menu;
@@ -168,12 +166,10 @@ public class HourglassAnimator : MonoBehaviour
                     var mf = c.GetComponent<MeshFilter>();
                     if (r != null && mf != null) _cards.Add((r, mf, c.name == OwnRig.FlameOuterName));
                 }
-                _flameGlow = FindDeep(_flame, OwnRig.FlameGlowName)?.GetComponent<ParticleSystem>();
                 _flameLight = FindDeep(_flame, OwnRig.FlameLightName)?.GetComponent<Light>();
                 MakeFlameMaterials();
                 var embers = FindDeep(_flame, OwnRig.EmbersName)?.GetComponent<ParticleSystem>();
                 if (embers != null) embers.Play();
-                _flameGlow?.Play();
             }
 
             _bird = FindDeep(model, OwnRig.BirdName);
@@ -315,20 +311,17 @@ public class HourglassAnimator : MonoBehaviour
     private void MakeFlameMaterials()
     {
         _nextGlowTry = Time.realtimeSinceStartup + 3f;
-        var sheet = TextureFiles.Texture(Skins.CandleClock.FlameTexture!, true);
-        var halo = TextureFiles.Texture(Skins.CandleClock.FlameGlowTexture!, true);
+        // 0.8.19: no mipmaps: at the lobby and select sizes the smaller mips blended each frame with its neighbours
+        // in the sheet, which drew the next frame's flame base as an orange band along the top of the cards
+        var sheet = TextureFiles.Texture(Skins.CandleClock.FlameTexture!, false);
         foreach (var m in _cardMats) if (m != null) Destroy(m);
         _cardMats.Clear();
         var outer = Fx.GlowCardMaterial("HourglassMage_FlameOuter", sheet, FlameOuterTint, 3100);
         var inner = Fx.GlowCardMaterial("HourglassMage_FlameInner", sheet, FlameInnerTint, 3101);
-        var glow = Fx.GlowCardMaterial("HourglassMage_FlameGlow", halo, GlowColor, 3099, clip: false);
         if (outer == null || inner == null) return;
         _cardMats.Add(outer);
         _cardMats.Add(inner);
-        if (glow != null) _cardMats.Add(glow);
         foreach (var (r, _, isOuter) in _cards) r.sharedMaterial = isOuter ? outer : inner;
-        var gr = _flameGlow != null ? _flameGlow.GetComponent<ParticleSystemRenderer>() : null;
-        if (gr != null && glow != null) gr.sharedMaterial = glow;
         _flameFrame = -1;
         _cardsGlow = true;                      // made: no retry
     }
@@ -361,7 +354,6 @@ public class HourglassAnimator : MonoBehaviour
 
         Fx.SetColor(_cardMats[0], Fx.Clamp(Color.Lerp(FlameOuterTint, FlareGold, f)));
         Fx.SetColor(_cardMats[1], Fx.Clamp(Color.Lerp(FlameInnerTint, FlareGold, f)));
-        if (_cardMats.Count > 2) Fx.SetColor(_cardMats[2], Fx.Clamp(Color.Lerp(GlowColor, GlowFlare, f)));
     }
 
     private void UpdateBird(float dt)
