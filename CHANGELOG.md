@@ -63,7 +63,7 @@
   corrupting kill was networked already), and the Lightning hit flash on each struck enemy (the bounce lines stay the
   host's). Combos use the same effects. The Elements mod's Earth bursts and Air lifts from the cogs' hits show on
   clients through that mod's look-only ElementsVisuals (Elements 0.6.47 or newer; at most one per enemy per 0.5 s).
-- Perf (the friend's laptop should host; tonight's Perf Probe: 5.0 MB/s of game-side garbage from Hourglass, a 98 ms
+- Perf (so slower PCs can host; measured: 5.0 MB/s of game-side garbage from Hourglass, a 98 ms
   first-bolt hitch, searches of every loaded object): shader properties by cached id (each by-name call made a new
   game-side string, thousands a second over the cogs), no lists or delegates made per frame, the game's lists walked
   by index, the enemy lookup on clients rebuilt 4x a second instead of every frame, child lookups by name cached, one
@@ -72,7 +72,7 @@
   that finds nothing runs at most 3 times per scene instead of every 5-10 s for the whole run. Looks and behaviour are
   unchanged.
 
-- Fix (a friend's log as a joined client: a NullReferenceException in FrenzyMarker.Awake and OnDestroy): the health-bar
+- Fix (seen on a joining player: a NullReferenceException in FrenzyMarker.Awake and OnDestroy): the health-bar
   markers copy Spud's Frenzy marker. The copy now loses every game script while it is still inactive (only Unity's
   own UI and animator stay), so the copied FrenzyMarker can never wake; if one can't be removed, the marker is left
   out instead.
