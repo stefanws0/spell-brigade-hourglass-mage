@@ -2,6 +2,32 @@
 
 The versions trimmed from CHANGELOG.md (Thunderstore's 100,000 character limit), newest first.
 
+## 0.9.25
+
+- Balance from the 5-mage element matrix (Borrowed Time, Hatty, Reginald, StarMage, Smithy; each combo against a plain
+  control window, Abstinence x3, boss and elites held, 2 windows each): per-element factors moved halfway toward
+  Borrowed Time / Hatty 1.0-1.4 per combo. Down: AcidDouble 1.59->1.22, IceDouble 1.87->1.42, EarthDouble 2.3->1.76,
+  AcidFire 0.62->0.46, DarkDouble 1.01->0.85, AcidDark 1.09->0.93. Up: AirDouble 1->1.75, EarthAir 0.88->1.42,
+  FireLightning 0.32->0.41. Re-measured: 8 of 9 moved into or toward the range (AcidFire and EarthAir still outside,
+  FireLightning noisy).
+
+## 0.9.24
+
+- Merged the skins' 0.8.16 (fe05bb6, skins branch):
+  - Pocket Watch: the watch chain follows the head through the Flip. The head turns 180 degrees against the chest there;
+    the chain's watch part was rigid on the head and its foot on the shoulder, so the 25 cm between them stretched into
+    a gold shard across the collar (26.8x). The strand from the crown to the shoulder (about 1.2 m) is now freed from
+    the watch's side (Meshy had fused them) and blends from the head at the crown to the chest at the shoulder, so the
+    turn is spread along all of it: it swings round with the watch and no chain edge passes 1.92x in any frame of any
+    clip (Idle, Run, MenuIdle and Select look as before: within 1.13x). The two sides of the cut are closed with lids
+    (navy on the watch, gold on the strand), hidden at rest, and the coat under the chain's foot no longer takes a share
+    of the head's turn (tools/blender/skins/chain_follow.py, run by build_menu.sh after the weight clean-up).
+    ChainStretchTests checks every frame; stretch_check.py has a --box option to check one area.
+  - Debug.SkinCaptureTour takes "flip": at the start of the run the Flip is held at frames 8-13 and each is shot from
+    the gameplay camera and from close by (ClipMixer.HoldFlip, a capture aid only).
+
+Older versions: docs/CHANGELOG-archive.md in the GitHub repository.
+
 ## 0.9.23
 
 - Fix (seen in a run): cogs did nothing on the spider statue objectives. A statue (PetrifiedEnemy) has a health
