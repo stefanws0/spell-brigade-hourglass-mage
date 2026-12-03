@@ -55,4 +55,27 @@ public static class SkinUnlocks
     /// </summary>
     public static int Wearable(int stored, System.Func<int, bool> enabled, System.Func<int, bool> unlocked) =>
         Skins.IsOurs(stored) && enabled(stored) && unlocked(stored) ? stored : Ids.SkinId;
+
+    /// <summary>
+    /// 0.9.37: one line for the log: Horatio's rank and prestige and which of his skins are open and locked
+    /// ("rank 3, prestige 0: open 1000, 1001; locked 1002, 1003").
+    /// </summary>
+    public static string Summary(int rank, int prestige, bool unlockAll)
+    {
+        var open = new System.Collections.Generic.List<int>();
+        var locked = new System.Collections.Generic.List<int>();
+        foreach (var s in Skins.All) (IsUnlocked(s.SkinId, rank, prestige, unlockAll) ? open : locked).Add(s.SkinId);
+        return $"rank {rank}, prestige {prestige}{(unlockAll ? " (all unlocked for testing)" : "")}: open {string.Join(", ", open)}; " +
+               $"locked {(locked.Count == 0 ? "none" : string.Join(", ", locked))}";
+    }
+
+    /// <summary>
+    /// 0.9.37: whether the game may set this character's rank now. The game keeps an interrupted run's rank in a
+    /// recovery note (RunProgressMemento, in PlayerPrefs) and writes it back at the next start (RunProgressOriginator.
+    /// Restore). PlayerPrefs is one per PC, while the mod keeps Horatio's rank per r2modman profile, so a run broken
+    /// off in one profile (or in a test tour that sets his rank) overwrote his rank in the next profile started: his
+    /// rank 10 in "test" became the 1 of a skin tour's run. Horatio's rank comes from the mod's save only; the recovery
+    /// keeps setting the game's own wizards.
+    /// </summary>
+    public static bool RankMaySet(int character, bool recoveringRun) => !(recoveringRun && character == Ids.CharacterId);
 }

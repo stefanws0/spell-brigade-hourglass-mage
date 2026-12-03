@@ -96,3 +96,23 @@ public class SkinUnlocksTests
         Assert.False(EndScreen.IsHoratioRow(1000, 1000, 5, 0, false, Cuckoo));
     }
 }
+
+public class SkinRankGuardTests
+{
+    [Fact]
+    public void RecoveredRunNeverSetsHoratiosRank()
+    {
+        Assert.False(SkinUnlocks.RankMaySet(1000, recoveringRun: true));
+        Assert.True(SkinUnlocks.RankMaySet(1000, recoveringRun: false)); // the end of a run raises his rank as usual
+        Assert.True(SkinUnlocks.RankMaySet(16, recoveringRun: true));    // the game's own wizards keep their recovery
+    }
+
+    [Fact]
+    public void SummaryNamesRankPrestigeAndLocks()
+    {
+        Assert.Equal("rank 1, prestige 0: open 1000; locked 1001, 1002, 1003", SkinUnlocks.Summary(1, 0, false));
+        Assert.Equal("rank 3, prestige 0: open 1000, 1001; locked 1002, 1003", SkinUnlocks.Summary(3, 0, false));
+        Assert.Equal("rank 1, prestige 1: open 1000, 1001, 1002, 1003; locked none", SkinUnlocks.Summary(1, 1, false));
+        Assert.Contains("all unlocked for testing", SkinUnlocks.Summary(1, 0, true));
+    }
+}

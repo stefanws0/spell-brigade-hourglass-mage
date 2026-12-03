@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.37
+
+- Fix: Horatio's rank could be overwritten by another run's. When a run is broken off, the game keeps a recovery note
+  with the run's rank and writes it back at the next start. That note is kept once per PC, while the mod keeps Horatio's
+  rank per r2modman profile, so a run broken off in one profile set his rank in the next profile started (his rank 10
+  in one profile became the rank 1 of a test run in another). The recovery no longer sets Horatio's rank: it comes from
+  the mod's save, and the end of a run raises it as before. The game's own wizards keep their recovery.
+- The skin locks log Horatio's rank, prestige and which skins are locked: once each time the outfit menu opens, and
+  whenever that changes.
+
 ## 0.9.36
 
 - Fix: the Haste red did nothing a player could feel. Solo, a pop hasted Horatio for 1.5 s, shorter than the 3.4 s

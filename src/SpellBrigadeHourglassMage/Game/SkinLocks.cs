@@ -15,7 +15,6 @@ using SpellBrigadeHourglassMage.Core;
 internal static class SkinLocks
 {
     private static ModSave? _save;
-    private static int _logged;
 
     /// <summary>Every skin open: the Debug switch, or a test run that needs all skins (self-test, skin tour without "unlocks").</summary>
     public static bool UnlockAll
@@ -81,11 +80,7 @@ internal static class SkinLocks
             int id = (int)__instance.SkinId;
             if (!Skins.IsOurs(id)) return true;
             __result = !Unlocked(id);
-            if (__result && _logged++ < 3)
-            {
-                var (rank, prestige) = Progress();
-                ModLog.Info($"Skin locks: skin {id} is locked (rank {rank}, prestige {prestige}): {SkinUnlocks.LockText(id)}.");
-            }
+            LogState("lock check");
 
             return false;
         }
@@ -116,6 +111,64 @@ internal static class SkinLocks
         {
             ModLog.ErrorThrottled("skinlock-text", ex, UnityEngine.Time.realtimeSinceStartup);
         }
+    }
+
+    private static (int, int, bool) _lastState = (-1, -1, false);
+    private static bool _menuOpened = true;
+
+    /// <summary>
+    /// 0.9.37: logs Horatio's live rank and prestige and which skins are locked: once each time the outfit menu opens,
+    /// and whenever the answer changes (never every frame).
+    /// </summary>
+    private static void LogState(string where)
+    {
+        var (rank, prestige) = Progress();
+        var state = (rank, prestige, UnlockAll);
+        if (!_menuOpened && state == _lastState) return;
+        _menuOpened = false;
+        _lastState = state;
+        ModLog.Info($"Skin locks ({where}): {SkinUnlocks.Summary(rank, prestige, state.Item3)}.");
+    }
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(OutfitPanel), nameof(OutfitPanel.Open))]
+    private static void PanelOpen()
+    {
+        try
+        {
+            _menuOpened = true;
+            LogState("outfit menu opened");
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("skinlock-log", ex, UnityEngine.Time.realtimeSinceStartup);
+        }
+    }
+
+    private static bool _recovering;
+
+    /// <summary>0.9.37: a broken-off run is being recovered (see <see cref="SkinUnlocks.RankMaySet"/>).</summary>
+    [HarmonyPrefix]
+    [HarmonyPatch(typeof(RunProgressOriginator), nameof(RunProgressOriginator.Restore))]
+    private static void RecoveryStart() => _recovering = true;
+
+    [HarmonyPostfix]
+    [HarmonyPatch(typeof(RunProgressOriginator), nameof(RunProgressOriginator.Restore))]
+    private static void RecoveryEnd() => _recovering = false;
+
+    /// <summary>
+    /// 0.9.37: the recovery writes the broken-off run's rank back. For Horatio it may come from another r2modman
+    /// profile or a test tour (the note is one per PC), so his rank stays the one from this profile's mod save.
+    /// </summary>
+    [HarmonyPrefix]
+    [HarmonyPatch(typeof(CharacterRankProgression), nameof(CharacterRankProgression.SetRankProgression))]
+    private static bool SetRank(CharacterId characterId, int rank, float rankProgress)
+    {
+        if (SkinUnlocks.RankMaySet((int)characterId, _recovering)) return true;
+        _recovering = false; // the recovery sets one rank; never hold up a later one (the end of a run) if its postfix didn't run
+        var (now, prestige) = Progress();
+        ModLog.Info($"Skin locks: a recovered run wanted {Texts.Name}'s rank set to {rank} ({rankProgress:0.##}); kept rank {now}, prestige {prestige} from the mod's save.");
+        return false;
     }
 
     /// <summary>Forget the cached mod save (the skin tour changes the live numbers; the save is re-read when they are missing).</summary>

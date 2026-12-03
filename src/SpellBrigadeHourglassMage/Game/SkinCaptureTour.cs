@@ -115,12 +115,17 @@ internal static class SkinCaptureTour
     {
         get
         {
+            if (_controlsUnlocks is { } known) return known;
+            bool on = false;
             foreach (var part in (ModConfig.SkinCaptureTour.Value ?? "").Split(','))
                 if (part.Trim().Equals("unlocks", StringComparison.OrdinalIgnoreCase))
-                    return true;
-            return false;
+                    on = true;
+            _controlsUnlocks = on; // 0.9.37: read once (the lock check asks often)
+            return on;
         }
     }
+
+    private static bool? _controlsUnlocks;
 
     private static bool Parse()
     {
