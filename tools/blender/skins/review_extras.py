@@ -1,7 +1,7 @@
 # Extra moving parts for skin_pocket_watch/pw_review.py (exec'd into its namespace when REVIEW_EXTRA points here):
 #   REVIEW_FLAME=<CandleFlame.json>|<FlameSheet.png>  the Candle Clock's flame cards (Python copy of Core/FlameMotion);
 #     0.8.18: the sheet's 4x2 frames stepped at FlameMotion.Fps like the game, the texture's own colours times the
-#     tints (the halo particle and the light are not drawn here); an older FlameMask.png is drawn as before
+#     tints (the light is not drawn here); an older FlameMask.png is drawn as before
 #   REVIEW_BIRD=<CuckooBird.hgm>:<CuckooBird.json>:<CuckooBird.png>  the Cuckoo's bird (copy of Core/CuckooMotion)
 # In GIF mode both react to the Last Grain moment like the game: the flame flares for the hold, the bird pops out.
 import os, json, math

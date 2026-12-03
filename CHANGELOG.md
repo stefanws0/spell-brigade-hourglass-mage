@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.19
+
+- Candle Clock flame, from the first in-game captures of 0.8.18 (Hourglass 0.9.33): in the run the flame now reads as
+  one flickering tongue, but on the select screen and in the lobby two things showed. An orange band along the top of
+  the cards: at those small sizes the sheet's smaller mipmaps blended each frame with its neighbour, whose flame base
+  sits right above; the sheet now loads without mipmaps. And a faint square box round the flame, the size of the
+  halo particle: the halo is taken off (FlameGlow.png is gone). The warm point light stays, and lights the wax top.
+
 ## 0.8.18
 
 - Choosing Horatio, then opening the Wizards panel, switched the pick back to Reginald (Stefan, in a co-op lobby). The

@@ -32,11 +32,9 @@ public sealed class SkinInfo
     public string? HandsTexture { get; init; }
     public string? HandsLayout { get; init; }
 
-    /// <summary>Candle flame (Candle Clock): layout json, the cards' frame sheet (0.8.18; was a white mask) and the
-    /// halo's soft disc.</summary>
+    /// <summary>Candle flame (Candle Clock): layout json and the cards' frame sheet (0.8.18; was a white mask).</summary>
     public string? FlameLayout { get; init; }
     public string? FlameTexture { get; init; }
-    public string? FlameGlowTexture { get; init; }
 
     /// <summary>Cuckoo bird: mesh (group "Bird"), palette texture and layout json.</summary>
     public string? BirdMesh { get; init; }
@@ -83,7 +81,7 @@ public static class Skins
     {
         SkinId = Ids.CandleSkinId, Key = "Candle", Index = 2, PrefabName = "GameplayPlayer_HourglassMage_Skin2",
         MeshFile = "HourglassMage_Candle.hgm", AnimFile = "HourglassMage_Candle.hga", TextureFile = "HourglassMage_Candle.png",
-        FlameLayout = "CandleFlame.json", FlameTexture = "FlameSheet.png", FlameGlowTexture = "FlameGlow.png",
+        FlameLayout = "CandleFlame.json", FlameTexture = "FlameSheet.png",
         Name = "Candle Clock", Description = "Burns one hour per ring. Mind the drips.",
     };
 

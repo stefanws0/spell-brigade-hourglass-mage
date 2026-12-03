@@ -57,14 +57,12 @@ public class FlameMotionTests
     }
 
     [Fact]
-    public void FlameSheetHasItsFramesAndTheGlowIsSquare()
+    public void FlameSheetHasItsFrames()
     {
         var im = File.ReadAllBytes(Asset(Skins.CandleClock.FlameTexture!));
         int w = (im[16] << 24) | (im[17] << 16) | (im[18] << 8) | im[19], h = (im[20] << 24) | (im[21] << 16) | (im[22] << 8) | im[23];
         Assert.Equal(w / FlameMotion.Columns * 2, h / FlameMotion.Rows);   // 1:2 frames
         Assert.Equal(6, im[25]);                                            // RGBA: the colour is in the texture
-        var g = File.ReadAllBytes(Asset(Skins.CandleClock.FlameGlowTexture!));
-        Assert.Equal((g[16] << 24) | (g[17] << 16) | (g[18] << 8) | g[19], (g[20] << 24) | (g[21] << 16) | (g[22] << 8) | g[23]);
     }
 
     [Fact]
