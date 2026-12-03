@@ -74,6 +74,13 @@
     </PropertyGroup>
     <Error Condition="'$(_Manifest.Contains(&quot;&quot;version_number&quot;: &quot;$(Version)&quot;&quot;))' != 'True'"
            Text="thunderstore/manifest.json's version_number doesn't match the project Version $(Version)." />
+    <!-- 0.9.33: Thunderstore's limits (it refused the 0.9.32 zip: CHANGELOG.md over 100,000 characters); trim with tools/trim_changelog.py -->
+    <PropertyGroup>
+      <_ChangelogChars>$([System.IO.File]::ReadAllText('$(RepoRoot)CHANGELOG.md').Length)</_ChangelogChars>
+      <_ReadmeChars>$([System.IO.File]::ReadAllText('$(RepoRoot)thunderstore\README.md').Length)</_ReadmeChars>
+    </PropertyGroup>
+    <Error Condition="$(_ChangelogChars) &gt;= 100000" Text="CHANGELOG.md is $(_ChangelogChars) characters; Thunderstore allows under 100,000. Run: python tools/trim_changelog.py" />
+    <Error Condition="$(_ReadmeChars) &gt;= 100000" Text="thunderstore/README.md is $(_ReadmeChars) characters; Thunderstore allows under 100,000." />
     <RemoveDir Directories="$(StageDir)" />
     <Copy SourceFiles="$(TargetPath);@(ModAsset)" DestinationFolder="$(StageDir)" />
     <Copy SourceFiles="$(RepoRoot)thunderstore\manifest.json;$(RepoRoot)thunderstore\icon.png;$(RepoRoot)thunderstore\README.md;$(RepoRoot)CHANGELOG.md" DestinationFolder="$(StageDir)" />

@@ -1,6 +1,6 @@
 # Pocket Watch skin pipeline (0.8.0)
 
-From Stefan's Meshy OBJ to the mod's files. Blender 5.3, run from this folder; `W` = `Documents/SpellBrigadeRefs/meshy/skins/pocket-watch`.
+From the Meshy OBJ to the mod's files. Blender 5.3, run from this folder; `W` = `Documents/SpellBrigadeRefs/meshy/skins/pocket-watch`.
 
 1. `blender -b -P pw_1_decimate.py -- <meshy.obj> $W/work/pw_1_low.blend 6200 0.85`
    normalise (Z up, faces -Y, feet at 0, 2.084 m tall) and decimate; the watch face's dents, bezel, ring, chain and

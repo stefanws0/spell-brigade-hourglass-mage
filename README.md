@@ -161,7 +161,7 @@ If the game crashes, the last `STEP` line shows what the mod was doing; the prev
 - **Model:**
   - The `.blend` has the arms fitted to Eugenie's arm bones (`tools/blender/fit_arms.py`). The original sleeves were
     about 1.8 times as long as her upper arm and swung wide in her run animation.
-  - Portraits and the TRAITS icon come from Stefan's painted `art/portrait_source_chatgpt.png`
+  - Portraits and the TRAITS icon come from the painted `art/portrait_source_chatgpt.png`
     (`tools/make_portraits_from_art.py`); the dial's brush masks come from `tools/make_dial_masks.py` (drawn in game with the game's MagicGlow shader, found
     in memory) and the fallback dial's textures from `tools/make_clock_textures.py`;
     `tools/blender/render_clock_preview.py` + `tools/finish_clock_preview.py` render the preview in `docs/concepts/last-grain/`.
