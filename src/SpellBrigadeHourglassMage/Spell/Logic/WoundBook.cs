@@ -165,7 +165,7 @@ public static class WoundVariants
     {
         Overkill => "When a wounded enemy dies early, its cog jumps to the nearest enemy within 4 m, keeping what it recorded; its timer starts again.",
         Chain => "When a wound pops, its cog splits on to the 2 nearest enemies without a cog (60% as much each), up to 2 times; when a wounded enemy dies early, its cog moves on to the nearest one, keeping its ticks.",
-        Haste => "Each cast also throws a cog at a teammate: +25% cast speed for 3 s. Solo: each pop hastes you for 1.5 s.",
+        Haste => "Each cast also throws a cog at a teammate: +25% cast speed for 3 s. Solo: each pop hastes you through your next cast.",
         ExtraCog => "A popping cog explodes, hitting the enemies around it; the bigger the cog, the wider the blast.",
         _ => "",
     };

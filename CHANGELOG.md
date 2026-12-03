@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.36
+
+- Fix: the Haste red did nothing a player could feel. Solo, a pop hasted Horatio for 1.5 s, shorter than the 3.4 s
+  between his casts, so the bonus usually ended before his next cast. In co-op only a player on the host's own machine
+  could be picked, so a remote teammate never got it. Haste now uses the game's own timed fire-rate buff (the one the
+  super pickups give): it reaches every teammate's own game, adds a real cast-speed modifier for the duration and plays
+  the game's own buff effect. Solo, a pop now hastes Horatio for at least one cast interval plus 0.5 s (4.5 s by
+  default), so it always covers his next cast. The orbiting cog is bigger. New settings: BorrowedTime.HastePercent (25),
+  HasteSeconds (3), HasteSoloSeconds (4.5). Without the game's buff it falls back to the old per-spell boost.
+
 ## 0.9.35
 
 Skin unlocks (skins 0.8.20, 9e850cb and 5804087):
@@ -214,12 +224,5 @@ Skin unlocks (skins 0.8.20, 9e850cb and 5804087):
   out), x a plain cog: FireLightning 3.6, AcidFire 3.4, AirLightning 3.4, EarthFire 3.1, AirFire 3.0, FireDouble 2.9,
   AcidLightning 2.5, LightningDouble 2.5, FireIce 2.2, IceLightning 2.0, DarkFire 2.0; singles 1.0-1.7.
 - Test tooling: Debug.SelfTestVariants (Test Kit 0.3.24 red variants for the soak) and the round script's -Variants.
-
-## 0.9.26
-
-- Balance, a second damped step for the three combos still out of range after 0.9.25: AcidFire 0.46->0.39 (target
-  ~1.3x Hatty), EarthAir 1.42->1.72 (~1.0x Hatty), FireLightning 0.41->0.51 (~2.2x a plain cog). Measured with 4
-  windows each: AcidFire 1.89x->1.49x Hatty, FireLightning 1.17x->1.33x a plain cog; EarthAir read 0.70x->0.60x
-  Hatty (within the noise, its factor went up).
 
 Older versions: docs/CHANGELOG-archive.md in the GitHub repository.

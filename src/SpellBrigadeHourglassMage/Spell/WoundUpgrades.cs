@@ -121,7 +121,7 @@ internal static class WoundUpgrades
         ulong local = nm != null ? nm.LocalClientId : 0UL;
         foreach (var p in mgr.AlivePlayers)
         {
-            if (p == null || !CoopRules.HasteTarget(p.OwnerClientId, owner, local, Hasted.IsHasted(p.OwnerClientId))) continue;
+            if (p == null || !CoopRules.HasteTarget(p.OwnerClientId, owner, local, Hasted.IsHasted(p.OwnerClientId), GameBuff.Available())) continue;
             float d = (p.transform.position - from).sqrMagnitude;
             if (d < bestD)
             {
@@ -130,7 +130,7 @@ internal static class WoundUpgrades
             }
         }
 
-        if (best != null) Hasted.Start(best, WoundVariants.HasteDuration, look);
+        if (best != null) Hasted.Start(best, SpellConfig.HasteSeconds.Value, look);
     }
 
     /// <summary>A wound of <paramref name="owner"/> popped: solo Haste hastes Horatio himself for 1.5 s.</summary>
@@ -141,7 +141,7 @@ internal static class WoundUpgrades
         if (mgr == null || mgr.AlivePlayers == null || mgr.AlivePlayers.Count > 1) return; // solo only
         foreach (var p in mgr.AlivePlayers)
             if (p != null && p.OwnerClientId == owner)
-                Hasted.Start(p, WoundVariants.HasteSoloDuration, ElementLook.Gold);
+                Hasted.Start(p, CoopRules.HasteSoloSeconds(SpellConfig.HasteSoloSeconds.Value, SpellConfig.Cooldown.Value), ElementLook.Gold);
     }
 
     // ------------------------------------------------------------------ test hotkeys (Debug.Hotkey)
@@ -485,6 +485,7 @@ internal static class WoundUpgrades
             public float Until;
             public GameObject? Orbit;
             public Transform? Spin;
+            public bool ViaGame;
             public readonly List<(Stat Stat, float Before)> Boosted = new();
         }
 
@@ -506,6 +507,7 @@ internal static class WoundUpgrades
                 if (e.Player != null && e.Player.Pointer == p.Pointer)
                 {
                     e.Until = Math.Max(e.Until, Time.time + seconds);
+                    if (e.ViaGame) GameBuff.Apply(p.OwnerClientId, SpellConfig.HastePercent.Value, e.Until - Time.time); // refreshed
                     return;
                 }
 
@@ -522,7 +524,7 @@ internal static class WoundUpgrades
                     // about 0.3 m across, at hip height (0.8.1 review: the small cog at the feet was lost)
                     var body = MeshBuild.Part(entry.Spin, "Cog", cog, FrameMeshes.Material(FrameMeshes.CogName), new Vector3(0.6f, 0.9f, 0f));
                     body.localRotation = Quaternion.Euler(70f, 0f, 0f);
-                    body.localScale = Vector3.one * 0.15f;
+                    body.localScale = Vector3.one * 0.25f; // 0.9.36: bigger, it was easy to miss
                 }
 
                 var sparks = Fx.Sand(entry.Orbit.transform, "Sparkles", 0.6f, 18f, 0.05f, 0.05f, new Color(1.4f, 1.1f, 0.4f, 1f), ParticleSystemShapeType.Circle, 0.5f, speed: 0.4f);
@@ -534,9 +536,12 @@ internal static class WoundUpgrades
                 ModLog.ErrorThrottled("bt-haste-fx", ex, Time.unscaledTime, 30f);
             }
 
-            Boost(entry);
+            // 0.9.36: the game's own fire-rate buff (networked to the player's own game, its own pickup effect); the
+            // old per-spell edit only as a fallback, for this machine's own player
+            entry.ViaGame = GameBuff.Apply(p.OwnerClientId, SpellConfig.HastePercent.Value, seconds);
+            if (!entry.ViaGame) Boost(entry);
             Live.Add(entry);
-            ModLog.Info(FormattableString.Invariant($"Borrowed Time: Haste on player {p.OwnerClientId} for {seconds:0.#} s ({entry.Boosted.Count} spell(s) x{WoundVariants.HasteCastSpeed:0.##} cast speed)."));
+            ModLog.Info(FormattableString.Invariant($"Borrowed Time: Haste on player {p.OwnerClientId} for {seconds:0.#} s: +{SpellConfig.HastePercent.Value:0}% cast speed {(entry.ViaGame ? "through the game's fire-rate buff" : $"on {entry.Boosted.Count} spell(s) (fallback)")}."));
         }
 
         public static void Tick(float now)
@@ -575,7 +580,7 @@ internal static class WoundUpgrades
                     var stat = kv.Value?.GetStat(StatType.FireRate);
                     if (stat == null) continue;
                     e.Boosted.Add((stat, stat.baseValue));
-                    stat.baseValue *= WoundVariants.HasteCastSpeed;
+                    stat.baseValue *= 1f + SpellConfig.HastePercent.Value / 100f;
                 }
             }
             catch (Exception ex)
@@ -590,6 +595,61 @@ internal static class WoundUpgrades
                 if (stat != null)
                     stat.baseValue = before;
             e.Boosted.Clear();
+        }
+    }
+}
+
+/// <summary>
+/// 0.9.36: the game's own timed stat buff (BuffApplier.ApplyStatBuff: an RPC to the player's own game, where its
+/// PlayerBuffer adds a fire-rate modifier for the duration and its pickup buff effect plays). Host only.
+/// </summary>
+internal static class GameBuff
+{
+    private static BuffApplier? _applier;
+    private static bool _logged;
+
+    public static bool Available() => Find() != null;
+
+    private static BuffApplier? Find()
+    {
+        if (_applier != null && !_applier.WasCollected) return _applier;
+        _applier = null;
+        if (!Searches.Allow("buff-applier")) return null;
+        try
+        {
+            _applier = UObject.FindObjectOfType<BuffApplier>();
+        }
+        catch (Exception ex)
+        {
+            ModLog.WarnOnce("bt-buffapplier", $"Borrowed Time: the game's buff applier isn't reachable ({ex.Message}); Haste uses its fallback.");
+        }
+
+        if (!_logged)
+        {
+            _logged = true;
+            ModLog.Info(_applier != null
+                ? "Borrowed Time: Haste uses the game's own fire-rate buff (BuffApplier)."
+                : "Borrowed Time: no game BuffApplier in this scene yet; Haste falls back to this machine's own player.");
+        }
+
+        return _applier;
+    }
+
+    public static bool Apply(ulong clientId, float percent, float seconds)
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm == null || !nm.IsServer || seconds <= 0f) return false;
+        var a = Find();
+        if (a == null) return false;
+        try
+        {
+            a.ApplyStatBuff(clientId, StatType.FireRate, percent, seconds);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ModLog.ErrorThrottled("bt-haste-buff", ex, Time.unscaledTime, 30f);
+            return false;
         }
     }
 }

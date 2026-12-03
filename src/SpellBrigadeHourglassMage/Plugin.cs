@@ -13,7 +13,7 @@ public class Plugin : BasePlugin
 {
     public const string Guid = "com.stefanws0.spellbrigadehourglassmage";
     public const string Name = "SpellBrigadeHourglassMage";
-    public const string Version = "0.9.35";
+    public const string Version = "0.9.36";
 
     public override void Load()
     {

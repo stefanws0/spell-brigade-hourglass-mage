@@ -91,6 +91,7 @@ internal static class SpellConfig
     public static ConfigEntry<bool> PopShake = null!;
     public static ConfigEntry<string> SoundStick = null!, SoundHit = null!, SoundPop = null!;
     public static ConfigEntry<float> HitSoundVolume = null!, HitSoundsPerSecond = null!;
+    public static ConfigEntry<float> HastePercent = null!, HasteSeconds = null!, HasteSoloSeconds = null!;
     public static ConfigEntry<float> Intensity = null!;
 
     public static void Init(ConfigFile cfg)
@@ -300,6 +301,10 @@ internal static class SpellConfig
         HitSoundVolume = cfg.Bind(S, "HitSoundVolume", 0.5f, "0.9.32: volume of the cogs' small-hit sound (0..1; the bolt's own hit is the game's, at full).");
         HitSoundsPerSecond = cfg.Bind(S, "HitSoundsPerSecond", 4f, "0.9.32: at most this many small-hit sounds a second over all cogs (the closest cog first); 0 = none.");
         SoundPop = cfg.Bind(S, "PopSound", "bell detonate", "FMOD event for the pop.");
+        // 0.9.36: Haste through the game's own buff (the one the super pickups use)
+        HastePercent = cfg.Bind(S, "HastePercent", 25f, "0.9.36: the Haste red's cast speed bonus in percent (the game's own fire-rate buff, as the super pickups give).");
+        HasteSeconds = cfg.Bind(S, "HasteSeconds", 3f, "0.9.36: how long a teammate hit by Haste's cog keeps the bonus.");
+        HasteSoloSeconds = cfg.Bind(S, "HasteSoloSeconds", 4.5f, "0.9.36: solo, how long a pop hastes Horatio (never shorter than one cast interval plus 0.5 s, so it always covers the next cast).");
 
         // 0.7.24 (Stefan: too many casts): 2.5 s -> 4 s between casts; a value he set himself stays
         if (Math.Abs(Cooldown.Value - 2.5f) < 0.001f) Cooldown.Value = 4f;

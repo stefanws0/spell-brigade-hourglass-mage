@@ -66,6 +66,19 @@ public class CoopTests
         // a client's Horatio (1) hastes the host (0), whose game runs here
         Assert.True(CoopRules.HasteTarget(0, 1, 0, false));
         Assert.False(CoopRules.HasteTarget(0, 1, 0, true));
+        // 0.9.36: through the game's networked buff a remote teammate qualifies too, never the caster or one hasted
+        Assert.True(CoopRules.HasteTarget(2, 0, 0, false, networked: true));
+        Assert.False(CoopRules.HasteTarget(0, 0, 0, false, networked: true));
+        Assert.False(CoopRules.HasteTarget(2, 0, 0, true, networked: true));
+    }
+
+    [Theory]
+    [InlineData(1.5f, 3.4f, 3.9f)]  // the old 1.5 s covered no cast
+    [InlineData(4.5f, 3.4f, 4.5f)]
+    [InlineData(4.5f, 6f, 6.5f)]    // a slower cast still gets one
+    public void SoloHasteAlwaysCoversTheNextCast(float configured, float interval, float expected)
+    {
+        Assert.Equal(expected, CoopRules.HasteSoloSeconds(configured, interval), 3);
     }
 
     [Fact]
