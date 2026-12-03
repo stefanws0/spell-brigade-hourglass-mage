@@ -459,20 +459,20 @@ internal static class SkinCaptureTour
             int r = rank, pr = prestige; string tg = tag;
             Steps.Add((t, () => SetProgress(r, pr, tg)));
             Steps.Add((t + 0.3f, () => OpenOutfit(true)));
-            Steps.Add((t + 1.8f, () => { UnlockProbe(tg); Shoot($"unlock_{tg}_open"); }));
+            Steps.Add((t + 1.8f, () => { UnlockProbe(tg); DebugCapture.ShootUi("tour", $"unlock_{tg}_open"); }));
             t += 2.3f;
             foreach (var s in Skins.All)
             {
                 if (!CharacterSetup.IsOurSkin(s.SkinId)) continue;
                 var id = s.SkinId; var key = s.Key;
                 Steps.Add((t, () => Find<OutfitPanel>()?.OnHighlightStarted((SkinId)id)));
-                Steps.Add((t + 1.2f, () => Shoot($"unlock_{tg}_{key}")));
+                Steps.Add((t + 1.2f, () => DebugCapture.ShootUi("tour", $"unlock_{tg}_{key}")));
                 t += 1.6f;
             }
             if (tg == "rank1" && CharacterSetup.IsOurSkin(Ids.CuckooSkinId))
             {
                 Steps.Add((t, () => ClickOutfit(Ids.CuckooSkinId)));
-                Steps.Add((t + 1f, () => { UnlockProbe("rank1_after_cuckoo_click"); Shoot("unlock_rank1_cuckoo_click"); }));
+                Steps.Add((t + 1f, () => { UnlockProbe("rank1_after_cuckoo_click"); DebugCapture.ShootUi("tour", "unlock_rank1_cuckoo_click"); }));
                 t += 1.5f;
             }
             Steps.Add((t, () => OpenOutfit(false)));

@@ -13,7 +13,8 @@
   cog bolts or Borrowed Time icons, and an Orb bought in the store is a plain Orb. Last Grain works as always.
 - Debug.UnlockAllSkins (off) opens every skin for testing. The self-test and the skin capture tour open them too; the
   tour's new "unlocks" step keeps the locks on and shows the outfit menu at rank 1, 3, 6 and Prestige 1, and its
-  "grain" step logs the run's spells and opens Last Grain.
+  "grain" step logs the run's spells and opens Last Grain. The "unlocks" shots include the menus (the screen is read
+  whole, as the outfit self-test does).
 
 ## 0.9.34
 

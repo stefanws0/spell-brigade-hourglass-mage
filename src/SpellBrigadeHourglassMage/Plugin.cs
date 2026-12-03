@@ -34,7 +34,7 @@ public class Plugin : BasePlugin
         foreach (var t in new[]
                  {
                      typeof(RepositoryPatches), typeof(NetworkSetup), typeof(MenuPatches), typeof(LobbyPatches),
-                     typeof(SavePatches),
+                     typeof(SavePatches), typeof(SkinLocks),
                  }.Concat(ModConfig.VisualSelfTest.Value && ModConfig.SelfTestMatrix.Value ? new[] { typeof(LevelFreezePatch) } : System.Type.EmptyTypes)) // OneSpellPatch replaced by the covenant Abstinence
         {
             ModLog.Step($"Load: patching {t.Name}");
